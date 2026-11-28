@@ -87,6 +87,20 @@ export const fetchDaily = sym => fetchChart(sym, "1d", "2y");
 
 // DEĞERLEME VERİSİ — toplu kotasyon (≤ 40 sembol/istek): F/K (izleyen, ileri), PD/DD, piyasa değeri, sektör yok.
 // Dönüş: { SYM: { price, pe, fpe, pb, eps, mcap } }
+// AÇILIŞ ÖNCESİ fiyatlar (Yahoo v7 quote): seans öncesinde regularMarketPrice = dünkü kapanış, preMarketPrice = şimdiki fiyat.
+// Dönüş: { SYM: { price, ts, prev } } — yalnız açılış öncesi fiyatı olan semboller (liveQuotes ile aynı biçim)
+export async function premarketQuotes(symbols) {
+  const out = {};
+  for (let i = 0; i < symbols.length; i += 40) {
+    const chunk = symbols.slice(i, i + 40).map(toYahoo);
+    const j = await yget(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(chunk.join(","))}`, { auth: true }).catch(() => null);
+    for (const q of j?.quoteResponse?.result || []) {
+      if (!(q.preMarketPrice > 0) || !(q.regularMarketPrice > 0)) continue;
+      out[String(q.symbol).replace(/-/g, ".")] = { price: +q.preMarketPrice.toFixed(2), ts: q.preMarketTime ? q.preMarketTime * 1000 : null, prev: q.regularMarketPrice };
+    }
+  }
+  return out;
+}
 export async function valuationQuotes(symbols) {
   const out = {};
   for (let i = 0; i < symbols.length; i += 40) {

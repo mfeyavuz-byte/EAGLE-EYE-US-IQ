@@ -13,7 +13,7 @@ import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
 import { paperEnabled, runPaper, paperSummary } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR } from "../data/market.mjs";
-import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats } from "../data/yahoo.mjs";
+import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
@@ -281,12 +281,16 @@ export async function myPosStep(st, today) {
 const FS = k => (process.env.FORCE_STEPS || "").split(",").includes(k);
 async function premarketStep(st) {
   const { mins, wd } = nyParts(), today = nyDate();
-  if (!alpacaEnabled() || (!FS("premarket") && (st.pmDay === today || mins < 540 || mins >= 565 || wd === "Sat" || wd === "Sun"))) return;
+  if (!FS("premarket") && (st.pmDay === today || mins < 540 || mins >= 565 || wd === "Sat" || wd === "Sun")) return;
   st.pmDay = today;
   if (!isOn(st.prefs, "premarket") || (!FS("premarket") && (await isTradingDay(today)) === false)) return;
   const syms = Object.entries(UNI.meta || {}).filter(([, m]) => m?.dv > 0).sort((a, b) => b[1].dv - a[1].dv).slice(0, 400).map(([s]) => s);
-  const q = await liveQuotes(syms).catch(() => ({}));
-  const list = pmMovers(q, Date.now(), 8);
+  // İki kaynak: Alpaca IEX (seans öncesi işlem seyrek olabilir) + Yahoo seans öncesi fiyatı; taze olan (≤ 30 dk) kullanılır
+  const now = Date.now(), fresh = v => v?.ts && now - v.ts <= 30 * 60e3;
+  const [qa, qy] = await Promise.all([liveQuotes(syms).catch(() => ({})), premarketQuotes(syms).catch(() => ({}))]);
+  const q = { ...qy }; for (const [s, v] of Object.entries(qa)) if (fresh(v) || !fresh(q[s])) q[s] = v;
+  const list = pmMovers(q, now, 8);
+  console.log(`[Açılış öncesi] Alpaca ${Object.values(qa).filter(fresh).length} · Yahoo ${Object.values(qy).filter(fresh).length} taze fiyat · hareketli ${list.length}`);
   if (!list.length) return;
   for (const x of list) x.news = (await news(x.sym, 1).catch(() => []))[0]?.headline || null;
   await sendTG(fmtPmMovers(list), { panel: "premarket" });

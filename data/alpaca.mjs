@@ -19,6 +19,7 @@ async function getJSON(url, timeout = 10000) {
 }
 
 // { SYM: { price, ts } } — sembolleri 100'lük gruplarla çeker.
+const nyDay = ms => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(ms));   // YYYY-MM-DD (NY)
 export async function liveQuotes(symbols) {
   const out = {};
   if (!alpacaEnabled()) return out;
@@ -29,7 +30,9 @@ export async function liveQuotes(symbols) {
     for (const [sym, s] of Object.entries(j)) {
       const p = s?.latestTrade?.p, t = s?.latestTrade?.t;
       // ts: son işlemin zamanı (yoksa null — "şimdi" varsayılmaz; tazelik denetimi yanılmasın) · prev: önceki gün kapanışı
-      if (typeof p === "number" && p > 0) out[sym] = { price: +p.toFixed(2), ts: Date.parse(t) || null, prev: s?.prevDailyBar?.c ?? null };
+      // prev = DÜNKÜ kapanış: seans öncesinde en son günlük mum (dailyBar) dünündür → o; seans içinde dailyBar bugünündür → prevDailyBar
+      const db = s?.dailyBar, prev = db?.c > 0 && db.t && nyDay(Date.parse(db.t)) < nyDay(Date.now()) ? db.c : (s?.prevDailyBar?.c ?? null);
+      if (typeof p === "number" && p > 0) out[sym] = { price: +p.toFixed(2), ts: Date.parse(t) || null, prev };
     }
   }
   return out;
