@@ -54,6 +54,16 @@ import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { SECTOR_ETF } from "./edge.mjs";
 import { writeTaKarne, writeTaRecent } from "./panel.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
+import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
+// VIX'in 2–3 günlük olası yönü (tamamlanmış günler) — yalnız research/vix.mjs testini geçen koşullarla
+export async function vixLine(today) {
+  const f = await loadFiles([VIX_FILE]).catch(() => READ_FAILED), stats = f === READ_FAILED ? null : f[VIX_FILE]?.stats;
+  const done = rows => (rows || []).filter(r => nyParts(new Date(r.ts)).date < today);
+  const vx = done(await fetchDaily("^VIX").catch(() => [])), v3r = done(await fetchDaily("^VIX3M").catch(() => []));
+  if (vx.length < 50) return null;
+  const m3 = new Map(v3r.map(r => [nyParts(new Date(r.ts)).date, r.close])), c = vx.map(r => r.close), v3 = vx.map(r => m3.get(nyParts(new Date(r.ts)).date) ?? null);
+  return fmtVix(c.at(-1), vixCall(vixConds(c, v3, c.length - 1), stats));
+}
 let CUR_FAST = [];                                                       // o anki gün içi defter (/aldim bot fikri mi?)
 import { fetchChart } from "../data/yahoo.mjs";
 import { pickTenor } from "./morning.mjs";
@@ -521,7 +531,8 @@ async function morningStep(st, ctx) {
     fg: fgNow?.fg ?? null,
   });
   const macro = fmtMacroDay(await macroEvents().catch(() => []), today);   // CPI / istihdam / FOMC günü uyarısı
-  if (await sendTG(macro ? `${text}\n\n${macro}` : text, { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
+  const vl = await vixLine(today).catch(() => null);
+  if (await sendTG([text, vl, macro].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
     st.morning.day = today;
     st.morning.book.push(...calls);
     st.om ||= initOptModel(today);

@@ -22,6 +22,7 @@ jobs:
           GIST_ID: ${{ secrets.GIST_ID }}
         run: |
           set -o pipefail
+          node research/vix.mjs | tee vix.txt
           TA_DUMP=ta_signals.json node research/ta.mjs | tee out.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Gerçek opsiyon fiyatıyla test (Alpaca)
@@ -40,4 +41,5 @@ jobs:
           BT_INFO: "Teknik formasyon testi · commit ${{ github.sha }}"
         run: |
           node options/send-report.mjs out.txt
+          [ -s vix.txt ] && BT_INFO="VIX yön testi · commit ${{ github.sha }}" node options/send-report.mjs vix.txt || true
           [ -s opt.txt ] && BT_INFO="Formasyonlar opsiyon fiyatıyla · commit ${{ github.sha }}" node options/send-report.mjs opt.txt || true
