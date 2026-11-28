@@ -55,6 +55,16 @@ import { SECTOR_ETF } from "./edge.mjs";
 import { writeTaKarne, writeTaRecent } from "./panel.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
+import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
+// RİSK RADARI (tamamlanmış günler): göstergeler + ölçümde güvenilir çıkanlardan alarm varsa ⚠
+export async function radarLine(today) {
+  const f = await loadFiles([RADAR_FILE]).catch(() => READ_FAILED), stats = f === READ_FAILED ? null : f[RADAR_FILE];
+  const d = r => nyParts(new Date(r.ts)).date, raw = Object.fromEntries(await Promise.all(RADAR_SYMS.map(async s => [s, (await fetchDaily(s).catch(() => [])).filter(r => d(r) < today)])));
+  const dates = raw.SPY.map(d);
+  if (dates.length < 45) return null;
+  const S = Object.fromEntries(RADAR_SYMS.map(s => { const m = new Map(raw[s].map(r => [d(r), r.close])); return [s, dates.map(x => m.get(x) ?? null)]; }));
+  return fmtRadar(radarAt(S, dates.length - 1), stats);
+}
 // VIX'in 2–3 günlük olası yönü (tamamlanmış günler) — yalnız research/vix.mjs testini geçen koşullarla
 export async function vixLine(today) {
   const f = await loadFiles([VIX_FILE]).catch(() => READ_FAILED), stats = f === READ_FAILED ? null : f[VIX_FILE]?.stats;
@@ -535,8 +545,8 @@ async function morningStep(st, ctx) {
     fg: fgNow?.fg ?? null,
   });
   const macro = fmtMacroDay(await macroEvents().catch(() => []), today);   // CPI / istihdam / FOMC günü uyarısı
-  const vl = await vixLine(today).catch(() => null);
-  if (await sendTG([text, vl, macro].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
+  const vl = await vixLine(today).catch(() => null), rl = await radarLine(today).catch(() => null);
+  if (await sendTG([text, vl, rl, macro].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
     st.morning.day = today;
     st.morning.book.push(...calls);
     st.om ||= initOptModel(today);
