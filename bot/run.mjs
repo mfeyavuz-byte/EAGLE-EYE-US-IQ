@@ -987,7 +987,7 @@ export async function main() {
   if ((wd === "Fri" && mins >= 930 && st.lastWeekly !== today) || process.env.WEEKLY_FORCE === "1") {
     st.lastWeekly = today;
     await sendTG(weeklyReport(st, today, await paperSummary(st), fmtIdeaReport(ideaBooks) + await weeklyIdeaExtras(st)));
-    await sendTG(fmtVerdict(verdictGroups({ fast: ideaBooks.fast?.ideas, ta: st.taBook }), st.myTrades), { panel: "karne" });   // kal / kapat kararı
+    await sendTG(fmtVerdict(verdictGroups({ fast: ideaBooks.fast?.ideas, ta: st.taBook }), st.myTrades), { panel: "karar" });   // kal / kapat kararı
     if (st.model) {
       const px = new Map(all.map(a => [a.sym, a.price]));
       await sendTG(fmtModel(st.model, `📊 MODEL PORTFÖY — HAFTALIK RAPOR (${today})`, shiftDays(today, -7), s => px.get(s)) + "\n\n" + fmtOptModel(st.om, shiftDays(today, -7)) + "\n\n" + fmtValue(st.vmodel, st.vmodel && periodStats(st.vmodel, shiftDays(today, -7)), "💎 DEĞER (UCUZ HİSSE) PORTFÖYÜ — haftalık"));

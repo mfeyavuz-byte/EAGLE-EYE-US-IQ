@@ -8,7 +8,7 @@ import { fetchHistory, weeklyFromDaily } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { holdUniverse, indicators, holdPick } from "../bot/hold.mjs";
 import { SECTOR_ETF } from "../bot/edge.mjs";
-import { TA, TA_FILE, TA_LABEL, TF_LABEL, WMA_LABEL, prep, taSignals, taOutcome, wmaArr, wmaEvent, tfMatch, sectorLead20, riskOff } from "../bot/ta.mjs";
+import { TA, TA_FILE, TA_LABEL, TF_LABEL, WMA_LABEL, prep, taSignals, taOutcome, wmaArr, wmaEvent, tfMatch, sectorLead20, riskOff, horOf } from "../bot/ta.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 import { writeFileSync } from "node:fs";
 
@@ -64,7 +64,7 @@ for (const [s, x] of Object.entries(D)) {
       const short = sg.name === "DIV", f10 = x.rows[j + (short ? 3 : 10)].close / x.rows[j].close - 1;
       const rec = { train: t < split, name: sg.name, dir: sg.dir, r: taOutcome(x.rows, j, sg), ex: (sg.dir === "C" ? 1 : -1) * (f10 - (short ? base3 : base10).get(t)), trend: sg.trend, fl };
       if (DUMP && dates[t] >= "2024-02-20") {                                  // opsiyon testi için (Alpaca geçmiş opsiyon verisi Şubat 2024'ten)
-        let k = j + 1; for (; k < x.rows.length - 1 && k < j + TA.HOR; k++) { const b = x.rows[k], up = sg.dir === "C";
+        let k = j + 1; for (; k < x.rows.length - 1 && k < j + horOf(sg.name); k++) { const b = x.rows[k], up = sg.dir === "C";
           if ((up ? b.low <= sg.stop : b.high >= sg.stop) || (up ? b.high >= sg.target : b.low <= sg.target)) break; }
         const lr = x.rows.slice(j - 20, j + 1).map((b, q, a) => (q ? Math.log(b.close / a[q - 1].close) : 0)).slice(1), m = lr.reduce((p, v) => p + v, 0) / lr.length;
         Object.assign(rec, { sym: s, d: dates[t], ed: day(x.rows[k].ts), S: sg.S, stop: sg.stop, target: sg.target,
