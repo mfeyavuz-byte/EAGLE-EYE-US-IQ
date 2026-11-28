@@ -9,7 +9,7 @@ const f = await loadFiles([SETUPS_FILE, HOLD_FILE, TA_FILE]);
 if (f === READ_FAILED) { console.log("OK"); process.exit(0); }                    // okunamadı → bu sefer tetikleme
 const old = d => !d || Date.now() - Date.parse(d + "T00:00:00Z") > 8 * 864e5;
 const out = [];
-if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE] && "model" in f[SETUPS_FILE])) out.push("STALE:setups");   // eski biçim → yenile
+if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE]?.v >= 2)) out.push("STALE:setups");   // v2: RSI uyumsuzluğu (DIV) da ölçülür → eski liste yenilenir
 if (old(f[HOLD_FILE]?.d)) out.push("STALE:hold");
 if (old(f[TA_FILE]?.d)) out.push("STALE:ta");
 console.log(out.length ? out.join(" ") : "OK");

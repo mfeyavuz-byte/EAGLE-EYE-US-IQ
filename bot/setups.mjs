@@ -29,6 +29,40 @@ export function dayFeatures(bars) {
 
 // i: değerlendirilen (kapanmış) mum · mins: o mumun KAPANIŞ dakikası (NY) · br: sektör genişliği (0..1) | null
 // ctx: { pdh, pdl, pdc (dünkü tepe/dip/kapanış), mb (50 büyük hisse genişliği dizisi) } — hepsi isteğe bağlı
+
+// RSI UYUMSUZLUĞU (kısa vade: gün içi 5 dk ve 2–3 günlük günlük mum). Salınım dibi/tepesi 2 mumla teyit edilir (k = i−2).
+// Pozitif (CALL): fiyat bir önceki salınım dibinin ALTINDA yeni dip yaptı ama RSI daha YÜKSEK + RSI zayıf bölgede (< 45)
+//   + bugünkü mum önceki mumun tepesini aştı (dönüş teyidi). Negatif (PUT): aynası (fiyat daha yüksek tepe, RSI daha düşük, > 55).
+// Dönüş: { dir: "C"|"P", stop, piv, prev, rsiNow, rsiPrev } | null — yalnız i'ye kadar olan mumlar kullanılır.
+export function rsiSeries(closes, n = 14) {
+  const o = new Array(closes.length).fill(null); let g = 0, l = 0;
+  for (let i = 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1], u = Math.max(d, 0), v = Math.max(-d, 0);
+    if (i <= n) { g += u / n; l += v / n; } else { g = (g * (n - 1) + u) / n; l = (l * (n - 1) + v) / n; }
+    if (i >= n) o[i] = l ? 100 - 100 / (1 + g / l) : 100;
+  }
+  return o;
+}
+export function rsiDivergence(bars, rsi, i, look = 30, minGap = 4) {
+  const k = i - 2;
+  if (k < 3 || rsi[k] == null) return null;
+  const lowPiv = q => bars[q].low < bars[q - 1].low && bars[q].low < bars[q - 2].low && bars[q].low <= bars[q + 1].low && bars[q].low <= bars[q + 2].low;
+  const highPiv = q => bars[q].high > bars[q - 1].high && bars[q].high > bars[q - 2].high && bars[q].high >= bars[q + 1].high && bars[q].high >= bars[q + 2].high;
+  const b = bars[i], p = bars[i - 1];
+  for (const [isPiv, dir] of [[lowPiv, "C"], [highPiv, "P"]]) {
+    if (!isPiv(k)) continue;
+    for (let q = k - minGap; q >= Math.max(2, k - look); q--) {
+      if (!isPiv(q) || rsi[q] == null) continue;
+      const pk = dir === "C" ? bars[k].low : bars[k].high, pq = dir === "C" ? bars[q].low : bars[q].high;
+      const priceOk = dir === "C" ? pk < pq : pk > pq, rsiOk = dir === "C" ? rsi[k] > rsi[q] + 2 && rsi[k] < 45 : rsi[k] < rsi[q] - 2 && rsi[k] > 55;
+      const conf = dir === "C" ? b.close > p.high : b.close < p.low;
+      if (priceOk && rsiOk && conf) return { dir, stop: pk, piv: k, prev: q, rsiNow: rsi[k], rsiPrev: rsi[q] };
+      break;                                                              // yalnız bir önceki salınımla kıyas
+    }
+  }
+  return null;
+}
+
 export function setupsAt(bars, f, i, mins, br = null, ctx = {}) {
   const out = [], b = bars[i], p = bars[i - 1];
   if (i < 6 || !p) return out;
@@ -78,6 +112,11 @@ export function setupsAt(bars, f, i, mins, br = null, ctx = {}) {
     const win = mb.slice(i - 6, i).filter(x => x != null);
     if (win.length && Math.min(...win) <= 0.4 && mb[i] >= 0.75) out.push({ name: "INTERNAL", dir: "C", stop: lowN(6) - 0.05 * A });
     if (win.length && Math.max(...win) >= 0.6 && mb[i] <= 0.25) out.push({ name: "INTERNAL", dir: "P", stop: highN(6) + 0.05 * A });
+  }
+  // DIV — RSI(14, 5 dk) uyumsuzluğu: daha düşük dip + daha yüksek RSI (CALL) / daha yüksek tepe + daha düşük RSI (PUT), 10:30–15:15
+  if (i >= 20 && mins >= 630 && mins <= 915) {
+    const d = rsiDivergence(bars, f.rsi || (f.rsi = rsiSeries(bars.map(x => x.close))), i);
+    if (d) out.push({ name: "DIV", dir: d.dir, stop: d.stop + (d.dir === "C" ? -0.05 : 0.05) * A });
   }
   // Mantıksız stop (yanlış tarafta ya da çok dar/çok geniş) → ele
   return out.filter(s => (s.dir === "C" ? b.close - s.stop : s.stop - b.close) >= 0.3 * A && Math.abs(b.close - s.stop) <= 4 * A);

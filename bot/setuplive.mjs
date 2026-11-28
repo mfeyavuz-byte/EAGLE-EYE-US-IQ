@@ -55,6 +55,7 @@ export const SETUP_LABEL = {
   PDH: { C: "dünkü tepe kırıldı", P: "dünkü dip kırıldı" },
   GAP: { C: "aşağı boşluk kapandı (dünkü kapanış geri alındı)", P: "yukarı boşluk kapandı" },
   INTERNAL: { C: "büyük hisselerde genişlik yukarı döndü", P: "büyük hisselerde genişlik aşağı döndü" },
+  DIV: { C: "RSI pozitif uyumsuzluk (daha düşük dip, güçlenen RSI)", P: "RSI negatif uyumsuzluk (daha yüksek tepe, zayıflayan RSI)" },
 };
 
 // Piyasa içi özet (ani hareket süreci her 5 dk yazar, 15 dk mesajı okur — aynı makine)

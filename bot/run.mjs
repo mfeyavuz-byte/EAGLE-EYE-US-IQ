@@ -162,7 +162,7 @@ export async function taStep(st, today, wd) {
     const top = [];
     for (const x of pats.sort((x, y) => y.a.m - x.a.m)) {
       if (top.length >= 8) break;
-      const o = await optTxt(x.sym, x.dir, r, 25, 50, 35, today);
+      const o = x.name === "DIV" ? await optTxt(x.sym, x.dir, r, 7, 21, 10, today) : await optTxt(x.sym, x.dir, r, 25, 50, 35, today);
       if (o.soon) { console.log(`[Formasyon] ${x.sym}: bilanço 5 gün içinde → atlandı`); continue; }
       x.contract = o.txt; top.push(x);
     }

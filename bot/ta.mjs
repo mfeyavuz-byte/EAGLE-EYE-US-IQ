@@ -19,8 +19,10 @@
 //   DIP  dipten dönüş: daha düşük dip + RSI pozitif uyumsuzluk (P: tepeden dönüş, negatif uyumsuzluk)
 // 200 HAFTALIK ORTALAMA (haftalık kapanış): UP yukarı kırdı · DN aşağı kırdı · TOUCH yükselişte ortalamaya geldi (destek)
 //   · RETEST kırılım sonrası geri test tuttu.
+import { rsiDivergence } from "./setups.mjs";
 export const TA = { ZZ_K: 2, ATR_N: 14, MIN_W: 3, HOR: 20, TLB_LOOK: 120, TLB_VOL: 1.2, DIP_DROP: 3,
-  WMA_N: 200, WMA_SIDE: 8, WMA_NEAR: 0.02, WMA_RETEST_WK: 12, NAMES: ["EW2", "EW4", "ABC", "FLAT", "TRI", "DIAG", "TLB", "DIP", "MA20"] };
+  WMA_N: 200, WMA_SIDE: 8, WMA_NEAR: 0.02, WMA_RETEST_WK: 12, NAMES: ["EW2", "EW4", "ABC", "FLAT", "TRI", "DIAG", "TLB", "DIP", "MA20", "DIV"], HOR_OF: { DIV: 3 } };
+export const horOf = name => TA.HOR_OF[name] ?? TA.HOR;               // DIV: 2–3 günlük işlem
 export const TA_FILE = "abd_ta.json";
 export const TA_LABEL = {
   EW2: { C: "Elliott: 2. dalga bitti → 3. dalga başlıyor", P: "Elliott: düşüşte 2. dalga bitti → 3. dalga aşağı" },
@@ -28,6 +30,7 @@ export const TA_LABEL = {
   ABC: { C: "Elliott: zikzak (ABC) düzeltme bitti, trend devam", P: "Elliott: zikzak (ABC) tepki bitti, düşüş devam" },
   TLB: { C: "Düşen trend çizgisi hacimle kırıldı", P: "Yükselen trend çizgisi aşağı kırıldı" },
   DIP: { C: "Dipten dönüş (RSI pozitif uyumsuzluk)", P: "Tepeden dönüş (RSI negatif uyumsuzluk)" },
+  DIV: { C: "RSI pozitif uyumsuzluk (2–3 gün)", P: "RSI negatif uyumsuzluk (2–3 gün)" },
   MA20: { C: "Yükselen trendde 20 günlük ortalamaya geri çekilme", P: "Düşen trendde 20 günlük ortalamaya tepki" },
   FLAT: { C: "Elliott: yassı (flat) düzeltme bitti, trend devam", P: "Elliott: yassı (flat) tepki bitti, düşüş devam" },
   TRI: { C: "Elliott: daralan üçgen bitti → yukarı itki", P: "Elliott: daralan üçgen bitti → aşağı itki" },
@@ -163,6 +166,12 @@ export function taSignals(rows, P, i) {
         if (R > 0) out.push(mk("MA20", dir, S, stop, S + s * 2 * R, `ortalama ${m20.toFixed(2)}`));
       }
     }
+    // DIV (2–3 gün): günlük RSI(14) uyumsuzluğu, 2 mumla teyitli salınım + dönüş mumu; hedef 1.5R, ufuk 3 gün
+    if (s === 1) {                                                        // dedektör iki yönü kendisi döndürür → döngüde bir kez
+      const d = rsiDivergence(rows, P.rsi, i, 20, 3);
+      if (d) { const sg = d.dir === "C" ? 1 : -1, stop = d.stop - sg * 0.25 * a, R = Math.abs(S - stop);
+        if (R > 0 && R <= 3 * a) out.push(mk("DIV", d.dir, S, stop, S + sg * 1.5 * R, `RSI ${Math.round(d.rsiPrev)} → ${Math.round(d.rsiNow)}`)); }
+    }
     // TLB: son iki teyitli tepe (düşen) çizgisi, kapanış yukarı kesti + hacim
     const highT = s === 1 ? "H" : "L", hs = known.filter(p => p.t === highT && p.i >= i - TA.TLB_LOOK).slice(-2);
     if (hs.length === 2 && v(hs[1]) < v(hs[0]) && i > hs[1].c) {
@@ -179,7 +188,7 @@ export function taSignals(rows, P, i) {
 }
 
 // R sonucu: önce stop mu hedef mi (aynı mumda ikisi = stop), yoksa ufuk sonu
-export function taOutcome(rows, i, sg, hor = TA.HOR) {
+export function taOutcome(rows, i, sg, hor = horOf(sg.name)) {
   const R = Math.abs(sg.S - sg.stop), up = sg.dir === "C";
   if (!(R > 0)) return 0;
   for (let k = i + 1; k <= Math.min(rows.length - 1, i + hor); k++) {
@@ -261,7 +270,7 @@ export function settleTa(rec, rows, today) {
   if (rec.res) return false;
   const j = rows.findIndex(r => dayOf(r.ts) === rec.d);
   if (j < 0) return false;
-  const up = rec.dir === "C", R = Math.abs(rec.S - rec.stop), hor = rec.src === "wma" ? 65 : TA.HOR;
+  const up = rec.dir === "C", R = Math.abs(rec.S - rec.stop), hor = rec.src === "wma" ? 65 : horOf(rec.name);
   if (!(R > 0)) { rec.res = "geçersiz"; rec.r = 0; return true; }
   for (let k = j + 1; k < rows.length && k <= j + hor; k++) {
     if (dayOf(rows[k].ts) >= today) break;                                  // bugünün mumu tamamlanmadı

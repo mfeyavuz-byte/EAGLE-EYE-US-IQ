@@ -27,7 +27,7 @@ for (let b = 0; b < syms.length; b += 6) await Promise.all(syms.slice(b, b + 6).
   D[s] = { rows, dv, at, jOf: new Map(at.map((t, j) => [t, j])) };
 }));
 // Her tarihin en likit NU hissesi + o günün evren 10 günlük ortalama getirisi
-const top = new Map(), base10 = new Map();
+const top = new Map(), base10 = new Map(), base3 = new Map();
 for (let t = START; t < dates.length - 11; t++) {
   const arr = [];
   for (const [s, x] of Object.entries(D)) { if (!x.jOf.has(t)) continue; const j = x.jOf.get(t); if (j >= 260 && x.dv[j] > 0 && x.rows[j + 10]) arr.push([s, j, x.dv[j]]); }
@@ -35,6 +35,8 @@ for (let t = START; t < dates.length - 11; t++) {
   const sel = arr.slice(0, NU), f = sel.map(([s, j]) => D[s].rows[j + 10] ? D[s].rows[j + 10].close / D[s].rows[j].close - 1 : null).filter(v => v != null && Math.abs(v) < 1);
   top.set(t, new Set(sel.map(x => x[0])));
   base10.set(t, f.length ? f.reduce((a, v) => a + v, 0) / f.length : 0);
+  const f3 = sel.map(([s, j]) => D[s].rows[j + 3].close / D[s].rows[j].close - 1).filter(v => Math.abs(v) < 1);
+  base3.set(t, f3.length ? f3.reduce((a, v) => a + v, 0) / f3.length : 0);
 }
 const split = START + Math.floor((dates.length - 11 - START) * 0.6);
 // Kesişim için: sektör ETF'lerinin 20 günlük getirisi (tarih hizalı) → her gün lider sektörler (SPY'dan iyi, ilk 3)
@@ -57,8 +59,8 @@ for (const [s, x] of Object.entries(D)) {
     if (!sgs.length) continue;
     const fl = { mom: !!holdPick("MOM", x.rows, ind, j, spy[t].close / spy[t - 120].close - 1), lead: !!(etf && leadOf(t)[etf]) };
     for (const sg of sgs) {
-      const f10 = x.rows[j + 10].close / x.rows[j].close - 1;
-      const rec = { train: t < split, name: sg.name, dir: sg.dir, r: taOutcome(x.rows, j, sg), ex: (sg.dir === "C" ? 1 : -1) * (f10 - base10.get(t)), trend: sg.trend, fl };
+      const short = sg.name === "DIV", f10 = x.rows[j + (short ? 3 : 10)].close / x.rows[j].close - 1;
+      const rec = { train: t < split, name: sg.name, dir: sg.dir, r: taOutcome(x.rows, j, sg), ex: (sg.dir === "C" ? 1 : -1) * (f10 - (short ? base3 : base10).get(t)), trend: sg.trend, fl };
       if (DUMP && dates[t] >= "2024-02-20") {                                  // opsiyon testi için (Alpaca geçmiş opsiyon verisi Şubat 2024'ten)
         let k = j + 1; for (; k < x.rows.length - 1 && k < j + TA.HOR; k++) { const b = x.rows[k], up = sg.dir === "C";
           if ((up ? b.low <= sg.stop : b.high >= sg.stop) || (up ? b.high >= sg.target : b.low <= sg.target)) break; }

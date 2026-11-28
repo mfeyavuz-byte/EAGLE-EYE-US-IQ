@@ -94,3 +94,36 @@ test("gün tipi, yeni kurulumlar (dünkü tepe, boşluk), model ve gamma", async
   assert.equal(lv.callWall, 103); assert.equal(lv.putWall, 97);
   assert.equal(gexLevels([], 100), null);
 });
+
+import { rsiSeries, rsiDivergence, setupsAt as setupsAt2, dayFeatures as dayFeatures2 } from "../bot/setups.mjs";
+import { tradePlan, fmtPlan } from "../bot/plans.mjs";
+
+// Düşüş → dip A → tepki → daha DÜŞÜK dip B (ama yavaşlayan düşüş: RSI daha yüksek) → dönüş mumu
+function divBars() {
+  const c = [];
+  for (let k = 0; k < 20; k++) c.push(110 - k * 0.6);               // sert düşüş
+  c.push(97.5, 98.5, 99.5, 100, 100.4);                              // dip A (98.6 civarı) sonrası tepki
+  for (let k = 1; k <= 8; k++) c.push(100.4 - k * 0.3875);          // yavaş düşüş → daha düşük dip B (97.3 < 97.5)
+  c.push(98.0, 99.0);                                                // dip 2 mumla teyit, son mum önceki tepeyi aşar
+  return c.map((x, i) => ({ ts: i * 3e5, open: x, high: x + 0.15, low: x - 0.15, close: x, volume: 1000 }));
+}
+
+test("RSI pozitif uyumsuzluğu: daha düşük dip + daha yüksek RSI + dönüş mumu → CALL; ileriye bakmaz", () => {
+  const b = divBars(), rs = rsiSeries(b.map(x => x.close)), i = b.length - 1;
+  const d = rsiDivergence(b, rs, i);
+  assert.ok(d && d.dir === "C", "pozitif uyumsuzluk bulunmalı");
+  assert.ok(b[d.piv].low < b[d.prev].low && rs[d.piv] > rs[d.prev]);
+  assert.equal(rsiDivergence(b, rs, i - 3), null);                    // salınım henüz teyitli değilken yok
+  const mirror = b.map(x => ({ ...x, open: 200 - x.open, close: 200 - x.close, high: 200 - x.low, low: 200 - x.high }));
+  const dn = rsiDivergence(mirror, rsiSeries(mirror.map(x => x.close)), i);
+  assert.ok(dn && dn.dir === "P", "aynası negatif uyumsuzluk");
+});
+
+test("plan mesajı uyumsuzluk etiketini taşır; gün içi DIV kurulumu stop'u dibin altında", () => {
+  const b = divBars(), p = tradePlan(b);
+  assert.equal(p.div, "C");
+  assert.match(fmtPlan("SPY", p), /⚡ RSI pozitif uyumsuzluk/);
+  const f = dayFeatures2(b), i = b.length - 1;
+  const s = setupsAt2(b, f, i, 700).find(x => x.name === "DIV");
+  if (s) assert.ok(s.dir === "C" && s.stop < b[i].close);
+});

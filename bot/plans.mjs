@@ -4,7 +4,8 @@
 //   PUT planı : son 30 dk dibinin biraz altı kırılırsa giriş · stop giriş + R · hedef giriş − 2R
 //   R = max(1 × ATR(5 dk), 30 dk aralığının yarısı) → oynaklığa göre ölçeklenir.
 // Kırılım (stop-giriş) planıdır: fiyat seviyeye gelmezse işlem yok. Eğilim yönündeki plan öncelikli.
-import { dayFeatures } from "./setups.mjs";
+import { dayFeatures, rsiSeries, rsiDivergence } from "./setups.mjs";
+// RSI uyumsuzluğu (son 3 mumda, 5 dk): planın yanında uyarı etiketi — yönü değiştirmez (ölçüm: gün içi DIV kurulumu)
 
 export function tradePlan(bars, S = null) {
   if (!bars || bars.length < 3) return null;
@@ -20,6 +21,8 @@ export function tradePlan(bars, S = null) {
     call: { entry: r2(cE), stop: r2(cE - R), target: r2(cE + 2 * R) },
     put: { entry: r2(pE), stop: r2(pE + R), target: r2(pE - 2 * R) },
     dayChg: bars[0].open ? S / bars[0].open - 1 : null,
+    div: (() => { if (bars.length < 20) return null; const rs = rsiSeries(bars.map(b => b.close));
+      for (const k of [i, i - 1, i - 2]) { const d = rsiDivergence(bars, rs, k); if (d) return d.dir; } return null; })(),
   };
 }
 
@@ -31,9 +34,10 @@ export function fmtPlan(sym, p, contract = null) {
   const q = `  🔴 PUT ${n2(p.put.entry)} altı → hedef ${n2(p.put.target)} · stop ${n2(p.put.stop)}`;
   const k = contract ? `  Kontrat (${p.trend === "↓" ? "PUT" : "CALL"}): ${contract}` : null;
   const lines = p.trend === "↓" ? [q, c] : [c, q];
-  return [`${sym} ${n2(p.S)} · ${tr}`, ...lines, ...(k && p.trend !== "→" ? [k] : [])].join("\n");
+  const dv = p.div === "C" ? " · ⚡ RSI pozitif uyumsuzluk" : p.div === "P" ? " · ⚡ RSI negatif uyumsuzluk" : "";
+  return [`${sym} ${n2(p.S)} · ${tr}${dv}`, ...lines, ...(k && p.trend !== "→" ? [k] : [])].join("\n");
 }
 // Saatlik liste için (tek satır)
 export function fmtPlanLine(sym, p) {
-  return `${sym} ${n2(p.S)} ${p.trend} · CALL >${n2(p.call.entry)} h${n2(p.call.target)} s${n2(p.call.stop)} · PUT <${n2(p.put.entry)} h${n2(p.put.target)} s${n2(p.put.stop)}`;
+  return `${sym} ${n2(p.S)} ${p.trend}${p.div === "C" ? " ⚡RSI+" : p.div === "P" ? " ⚡RSI−" : ""} · CALL >${n2(p.call.entry)} h${n2(p.call.target)} s${n2(p.call.stop)} · PUT <${n2(p.put.entry)} h${n2(p.put.target)} s${n2(p.put.stop)}`;
 }
