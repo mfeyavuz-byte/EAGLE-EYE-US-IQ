@@ -4,6 +4,7 @@
 // • Süreçler (tarama, 15 dk, ani hareket) aynı makinede ortak JSONL dosyasına EKLER (appendFileSync: çakışma yok);
 //   tek yayıncı (fast.mjs döngüsü) 2 dk'da bir herkese açık AYRI bir Gist'e (PANEL_GIST_ID) panel.json yazar.
 //   Durum Gist'i (GIST_ID) ASLA kullanılmaz: orada hesap ve pozisyon bilgisi var.
+import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

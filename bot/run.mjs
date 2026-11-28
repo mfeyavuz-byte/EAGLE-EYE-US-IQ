@@ -797,14 +797,14 @@ export async function main() {
     await reboundStep(st, today, all).catch(e => console.error("[Dönüş]", e?.message || e));
   }
 
-  // --- TEKNİK FORMASYONLAR + 200 HAFTALIK ORTALAMA (günde 1) ---
-  if ((FS("formasyon") || (st.taDay !== today && mins >= 930 && mins < 950)) && (isOn(st.prefs, "formasyon") || isOn(st.prefs, "wma200"))) {
-    await taStep(st, today, nyParts().wd).catch(e => console.error("[Formasyon]", e?.message || e));
-  }
-
   // --- 1–2 AY TUTUŞ LİSTESİ (haftada 1) ---
   if ((FS("tutus") || (st.holdWk !== weekKey(today) && mins >= 930 && mins < 950)) && isOn(st.prefs, "tutus")) {
     await holdStep(st, today).catch(e => console.error("[Tutuş]", e?.message || e));
+  }
+
+  // --- TEKNİK FORMASYONLAR + 200 HAFTALIK ORTALAMA (günde 1; 200 WMA'nın çok sayıda Yahoo çağrısı EN SONA: önceki adımların opsiyon zincirleri etkilenmesin) ---
+  if ((FS("formasyon") || (st.taDay !== today && mins >= 930 && mins < 950)) && (isOn(st.prefs, "formasyon") || isOn(st.prefs, "wma200"))) {
+    await taStep(st, today, nyParts().wd).catch(e => console.error("[Formasyon]", e?.message || e));
   }
 
   // --- BİLANÇO STRADDLE: giriş 15:00–15:50 NY (günde 1), çıkış tepki günü 10:00 NY sonrası ---

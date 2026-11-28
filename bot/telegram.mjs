@@ -1,6 +1,7 @@
 // Telegram — gönderim + komut okuma (getUpdates).
 // DRY_RUN=1 → mesajlar gönderilmez, konsola yazılır (yerel test).
 // ÖNEMLİ: Bu bot için AYRI bir token kullan (bist-bot ile aynı token'ı iki workflow okursa komutlar kaybolur).
+import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 import { panelRecord, sanitize } from "./panel.mjs";
 const TOKEN = process.env.TG_TOKEN || "";
 export const CHAT = process.env.TG_CHAT || "";

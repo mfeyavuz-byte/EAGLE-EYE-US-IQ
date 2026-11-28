@@ -1,6 +1,7 @@
 // Kalıcı durum — GitHub Gist (Actions makinesi her run'da sıfırlanır).
 // Okuma BAŞARISIZ ile gerçekten BOŞ ayrımı: başarısızlıkta READ_FAILED → çağıran ASLA yazmaz (bist-bot dersi).
 // Dosyalar: abd_state.json (bot durumu), abd_ivhist.json (IV30 geçmişi — IV rank için).
+import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 const TOKEN = process.env.GH_GIST_TOKEN || "";
 const ID = process.env.GIST_ID || "";
 export const STATE_FILE = "abd_state.json";

@@ -1,6 +1,7 @@
 // Alpaca ücretsiz plan — IEX canlı son işlem fiyatı + piyasa saati (tatiller dahil).
 // OPSİYONEL: ALPACA_KEY_ID / ALPACA_SECRET_KEY yoksa her şey sessizce atlanır, bot Yahoo ile çalışır.
 // Not: IEX tek bir borsadır → hacmi tüm piyasanın küçük bir kısmı. Bu yüzden SADECE fiyat kullanılır.
+import "../bot/net.mjs";                                        // varsayılan ağ zaman aşımı
 const KEY = process.env.ALPACA_KEY_ID || "";
 const SECRET = process.env.ALPACA_SECRET_KEY || "";
 const HDR = { "APCA-API-KEY-ID": KEY, "APCA-API-SECRET-KEY": SECRET, Accept: "application/json" };

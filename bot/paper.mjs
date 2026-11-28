@@ -4,6 +4,7 @@
 // • Varsayılan KAPALI: repo değişkeni PAPER_TRADE=1 ile açılır.
 // • Giriş: piyasa emri + braket (stop ve hedef emirleri otomatik). Boyut: hesabın RISK_SPOT'u stop'a kadar riske,
 //   tek hisse en çok MAX_POS. Çıkış: braket (stop/hedef) ya da 21 işlem günü dolunca pozisyon kapatılır.
+import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 import { alpacaEnabled } from "../data/alpaca.mjs";
 
 const BASE = "https://paper-api.alpaca.markets";

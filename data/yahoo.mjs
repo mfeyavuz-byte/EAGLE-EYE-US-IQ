@@ -3,6 +3,7 @@
 //  - options: opsiyon zinciri + temel kotasyon (temettü, bilanço tarihi) — yfinance'in kullandığı
 //    standart çerez + crumb oturumuyla.
 // FAIL-SAFE: her hatada boş/null döner; 429/5xx'te artan beklemeyle yeniden dener.
+import "../bot/net.mjs";                                        // varsayılan ağ zaman aşımı
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
