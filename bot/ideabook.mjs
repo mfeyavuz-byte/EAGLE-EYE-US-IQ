@@ -64,6 +64,8 @@ export function fmtIdeaReport(books, now = Date.now()) {
     L.push(fmtIdeaStats(`${lab} · 7 gün`, ideaStats(ideas, d7)), fmtIdeaStats(`${lab} · 30 gün`, ideaStats(ideas, d30)));
     const ld = ideas.filter(it => it.lead === true), ot = ideas.filter(it => it.lead === false);      // kesişim: lider sektörde mi
     if (ld.length || ot.length) L.push(fmtIdeaStats(`   ↳ lider sektörde · 30 gün`, ideaStats(ld, d30)), fmtIdeaStats(`   ↳ diğer · 30 gün`, ideaStats(ot, d30)));
+    const rOn = ideas.filter(it => it.off === false), rOff = ideas.filter(it => it.off === true);      // piyasa rejimi
+    if (rOn.length || rOff.length) L.push(fmtIdeaStats(`   ↳ rejim iyi · 30 gün`, ideaStats(rOn, d30)), fmtIdeaStats(`   ↳ rejim kötü (SPY < 50g / VIX > 25) · 30 gün`, ideaStats(rOff, d30)));
   }
   { const a = (books?.fast?.ideas || []).filter(it => it.amb && it.ts >= d30).length;
     if (a) L.push(`🔁 30 günde ${a} fikirde hedef ve stop aynı 1 dk mumda → stop sayıldı (ihtiyatlı)`); }

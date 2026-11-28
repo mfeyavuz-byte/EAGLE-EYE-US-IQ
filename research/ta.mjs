@@ -8,7 +8,7 @@ import { fetchHistory, weeklyFromDaily } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { holdUniverse, indicators, holdPick } from "../bot/hold.mjs";
 import { SECTOR_ETF } from "../bot/edge.mjs";
-import { TA, TA_FILE, TA_LABEL, TF_LABEL, WMA_LABEL, prep, taSignals, taOutcome, wmaArr, wmaEvent, tfMatch, sectorLead20 } from "../bot/ta.mjs";
+import { TA, TA_FILE, TA_LABEL, TF_LABEL, WMA_LABEL, prep, taSignals, taOutcome, wmaArr, wmaEvent, tfMatch, sectorLead20, riskOff } from "../bot/ta.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 import { writeFileSync } from "node:fs";
 
@@ -43,6 +43,8 @@ const split = START + Math.floor((dates.length - 11 - START) * 0.6);
 const SECS = [...new Set(Object.values(SECTOR_ETF))], SC = {};
 for (const e of SECS) { const r = await fetchHistory(e, "2010-01-01").catch(() => []); SC[e] = new Map(r.map(x => [day(x.ts), x.close])); }
 const leadAt = new Map();
+const VIX = new Map((await fetchHistory("^VIX", "2010-01-01").catch(() => [])).map(r => [day(r.ts), r.close]));
+const spyC = spy.map(r => r.close), regAt = t => riskOff(spyC.slice(Math.max(0, t - 49), t + 1), VIX.get(dates[t]) ?? 0);
 const leadOf = t => {
   if (leadAt.has(t)) return leadAt.get(t);
   const last = { SPY: t >= 20 ? spy[t].close / spy[t - 20].close - 1 : null };
@@ -57,7 +59,7 @@ for (const [s, x] of Object.entries(D)) {
     if (t < START || !top.get(t)?.has(s)) continue;
     const sgs = taSignals(x.rows, P, j);
     if (!sgs.length) continue;
-    const fl = { mom: !!holdPick("MOM", x.rows, ind, j, spy[t].close / spy[t - 120].close - 1), lead: !!(etf && leadOf(t)[etf]) };
+    const fl = { mom: !!holdPick("MOM", x.rows, ind, j, spy[t].close / spy[t - 120].close - 1), lead: !!(etf && leadOf(t)[etf]), off: regAt(t) };
     for (const sg of sgs) {
       const short = sg.name === "DIV", f10 = x.rows[j + (short ? 3 : 10)].close / x.rows[j].close - 1;
       const rec = { train: t < split, name: sg.name, dir: sg.dir, r: taOutcome(x.rows, j, sg), ex: (sg.dir === "C" ? 1 : -1) * (f10 - (short ? base3 : base10).get(t)), trend: sg.trend, fl };
@@ -85,6 +87,11 @@ for (const name of TA.NAMES) for (const dir of ["C", "P"]) for (const tf of ["t�
 }
 // "tümü" geçtiyse "trendle" gereksiz
 const slim = allow.filter(a => a.tf === "tümü" || !allow.some(b => b.name === a.name && b.dir === a.dir && b.tf === "tümü")).sort((a, b) => b.m - a.m);
+// PİYASA REJİMİ: canlıya alınan kalıpların TEST sonuçları rejim açık / kapalı → filtre kararı
+const inSlim = r => !r.train && slim.some(a => a.name === r.name && a.dir === r.dir && tfMatch(a.tf, r, r.fl));
+const rOn = st(recs.filter(r => inSlim(r) && !r.fl.off).map(r => r.r)), rOff = st(recs.filter(r => inSlim(r) && r.fl.off).map(r => r.r));
+const regime = { on: +rOn.m.toFixed(3), off: +rOff.m.toFixed(3), nOn: rOn.n, nOff: rOff.n, filter: rOff.n >= 40 && rOff.m <= 0 && rOn.m - rOff.m >= 0.1 };
+console.log(`REJİM (canlı kalıplar, test): risk açık n ${rOn.n} ${rOn.m >= 0 ? "+" : ""}${rOn.m.toFixed(2)}R · risk kapalı (SPY < 50g ort. ya da VIX > 25) n ${rOff.n} ${rOff.m >= 0 ? "+" : ""}${rOff.m.toFixed(2)}R → ${regime.filter ? "FİLTRE AÇIK: kapalı rejimde CALL formasyonu yok" : "filtre gerekmiyor"}`);
 // 200 haftalık ortalama
 const W = { UP: [], DN: [], TOUCH: [], RETEST: [] };
 const wk = {}; for (const [s, x] of Object.entries(D)) { const w = weeklyFromDaily(x.rows); wk[s] = { w, m: wmaArr(w) }; }
@@ -110,8 +117,9 @@ console.log(slim.length ? "CANLIYA ALINAN: " + slim.map(a => `${a.name} ${a.dir}
 const lab = a => `${a.dir === "C" ? "CALL" : "PUT"} — ${TA_LABEL[a.name][a.dir]}${TF_LABEL[a.tf] || ""}`;
 console.log(["ÖZET", `🧪 Teknik formasyon testi (${Object.keys(D).length} büyük hisse, ${dates[START].slice(0, 4)} sonrası; son %40 hiç görülmeden sınandı)`,
   ...(slim.length ? slim.map(a => `✅ ${lab(a)}: isabet %${Math.round(a.w * 100)} · işlem başı +${a.m}R → canlıda`) : ["❌ Hiçbir formasyon testi geçmedi → formasyon mesajı gönderilmeyecek."]),
+  `🌡 Piyasa rejimi: risk açık ${regime.on >= 0 ? "+" : ""}${regime.on}R · risk kapalı ${regime.off >= 0 ? "+" : ""}${regime.off}R → ${regime.filter ? "kötü rejimde formasyon gönderilmeyecek" : "filtre gerekmiyor"}`,
   ...Object.entries(wma).map(([ev, x]) => `📏 ${WMA_LABEL[ev]}: 13 haftada piyasadan ${p(x.x13)} (${x.n} olay) → ${x.x13 > 0 ? "işe yarıyor" : "zayıf, ihtiyatlı"}`)].join("\n"));
 if (DUMP) writeFileSync(DUMP, JSON.stringify(recs.filter(r => r.sym && slim.some(a => a.name === r.name && a.dir === r.dir && tfMatch(a.tf, r, r.fl)))
   .map(r => ({ ...r, tf: slim.find(a => a.name === r.name && a.dir === r.dir && tfMatch(a.tf, r, r.fl)).tf }))));
 if (gistEnabled() && process.env.TA_SAVE !== "0")
-  console.log((await saveFiles({ [TA_FILE]: { d: new Date().toISOString().slice(0, 10), allow: slim, wma } })) ? "Sonuç Gist'e yazıldı." : "⚠ Sonuç yazılamadı.");
+  console.log((await saveFiles({ [TA_FILE]: { d: new Date().toISOString().slice(0, 10), allow: slim, wma, regime } })) ? "Sonuç Gist'e yazıldı." : "⚠ Sonuç yazılamadı.");

@@ -22,6 +22,13 @@
 import { rsiDivergence } from "./setups.mjs";
 export const TA = { ZZ_K: 2, ATR_N: 14, MIN_W: 3, HOR: 20, TLB_LOOK: 120, TLB_VOL: 1.2, DIP_DROP: 3,
   WMA_N: 200, WMA_SIDE: 8, WMA_NEAR: 0.02, WMA_RETEST_WK: 12, NAMES: ["EW2", "EW4", "ABC", "FLAT", "TRI", "DIAG", "TLB", "DIP", "MA20", "DIV"], HOR_OF: { DIV: 3 } };
+// PİYASA REJİMİ (kısa vadeli): "risk kapalı" = SPY 50 günlük ortalamasının altında YA DA VIX > 25. Araştırma ölçer;
+// kapalı rejimde CALL formasyonları kaybettiriyorsa (abd_ta.json regime.filter) canlı bot o günlerde CALL formasyonu göndermez.
+export const riskOff = (spyCloses, vix) => {
+  const n = spyCloses.length; if (n < 50) return false;
+  const sma50 = spyCloses.slice(-50).reduce((a, x) => a + x, 0) / 50;
+  return spyCloses[n - 1] < sma50 || (vix > 25);
+};
 export const horOf = name => TA.HOR_OF[name] ?? TA.HOR;               // DIV: 2–3 günlük işlem
 export const TA_FILE = "abd_ta.json";
 export const TA_LABEL = {

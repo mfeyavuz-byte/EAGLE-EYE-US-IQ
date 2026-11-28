@@ -20,6 +20,7 @@ import { closeTsOf } from "../data/market.mjs";
 import { sendTG } from "./telegram.mjs";
 import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./ideabook.mjs";
+import { riskOff } from "./ta.mjs";
 import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
@@ -142,6 +143,16 @@ async function ensureLead(st, now) {
   if (lead) st.lead = lead;
   return st.lead && now - st.lead.ts < 30 * 60e3 ? st.lead : null;
 }
+// Piyasa rejimi (günde 1): SPY 50 günlük ortalama + VIX → fikre kaydedilir (karnede "rejim iyi / kötü" ayrı ölçülür)
+async function regimeOf(st, now) {
+  const { date } = nyParts(new Date(now));
+  if (st.reg?.d !== date) {
+    const spy = (await fetchDaily("SPY").catch(() => [])).filter(r => nyParts(new Date(r.ts)).date < date).map(r => r.close);
+    const vix = (await fetchDaily("^VIX").catch(() => [])).filter(r => nyParts(new Date(r.ts)).date < date).at(-1)?.close ?? 0;
+    st.reg = spy.length >= 50 ? { d: date, off: riskOff(spy, vix) } : { d: date, off: null };
+  }
+  return st.reg.off;
+}
 async function guardIdea(st, book, it, now) {
   const open = activeIdeas(st, book, now), corrOf = (a, b) => corrRet(cache.bars[a], cache.bars[b]);
   const lead = await ensureLead(st, now).catch(() => null);                // kesişim karnesi için her fikirde (10 dk önbellek)
@@ -207,7 +218,7 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     if (await sendTG(text, { panel: "fikir" })) {
       st.cd[sym] = now; st.n++; sent++;
       const it = { src: "fast", sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
-        z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}) };
+        z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}) };
       it.id = ideaId(it);
       if (it.occ) {
         it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null);   // sanal hesapta gerçek emir
@@ -308,7 +319,7 @@ export async function scanSetups(st, now, toCloseMin, opts = {}) {
       const text = [`🎯 ${sym} ${c.dir === "C" ? "CALL" : "PUT"} AL — ${cc.contract}`, `   ${SETUP_LABEL[c.name][c.dir]}`, ...cc.lines, ...(near ? ["   " + near] : [])].join("\n");
       if (!(await sendTG(text, { panel: "fikir" }))) continue;
       st.setCd[ck] = now; sent++;
-      const it = { src: "setup", setup: c.name, sym, dir: c.dir, ts: now, S, stop, target, hor: a.hor, mult: g.mult, lead: g.leader ?? null, tstop: cc.timeStop, expClose: cc.expClose,
+      const it = { src: "setup", setup: c.name, sym, dir: c.dir, ts: now, S, stop, target, hor: a.hor, mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: cc.timeStop, expClose: cc.expClose,
         ...(cc.pick ? { occ: cc.pick.sym, K: cc.pick.K, exp: cc.expD, prem: cc.pick.prem, iv: +cc.pick.iv.toFixed(4) } : {}) };
       it.id = ideaId(it);
       if (it.occ) { it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null); if (!it.paper) await warnPaperFail(sendTG, it.occ).catch(() => {}); }

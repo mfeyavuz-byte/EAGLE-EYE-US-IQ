@@ -49,10 +49,12 @@ import { paperTrips } from "./optpaper.mjs";
 import { closeTsOf, nyTs } from "../data/market.mjs";
 import { weakQuality } from "./edge.mjs";
 import { HOLD_FILE, HOLD, holdUniverse, indicators, holdPick, pickList, fmtHold, weekKey } from "./hold.mjs";
-import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sectorLead20, settleTa, fmtTaBook } from "./ta.mjs";
+import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sectorLead20, settleTa, fmtTaBook, riskOff } from "./ta.mjs";
 import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { SECTOR_ETF } from "./edge.mjs";
 import { writeTaKarne, writeTaRecent } from "./panel.mjs";
+import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
+let CUR_FAST = [];                                                       // o anki gün içi defter (/aldim bot fikri mi?)
 import { fetchChart } from "../data/yahoo.mjs";
 import { pickTenor } from "./morning.mjs";
 import { earningsOn, reportDates } from "../data/nasdaq.mjs";
@@ -145,6 +147,8 @@ export async function taStep(st, today, wd) {
     const secs = [...new Set(Object.values(SECTOR_ETF))], last = { SPY: spy.length > 21 ? spy.at(-1).close / spy.at(-21).close - 1 : null };
     for (const e of secs) { const d = dailyCache.get(e) || await fetchDaily(e).catch(() => []); last[e] = d.length > 21 ? d.at(-1).close / d.at(-21).close - 1 : null; }
     const lead = sectorLead20(last);
+    const vix = (await fetchDaily("^VIX").catch(() => [])).at(-1)?.close ?? 0, off = riskOff(spy.map(r => r.close), vix);
+    if (off && cfg.regime?.filter) console.log(`[Formasyon] risk kapalı rejim (VIX ${vix.toFixed(1)}) → CALL formasyonları gönderilmez (ölçüm: ${cfg.regime.off}R)`);
     for (const s of uni) {
       const rows = dailyCache.get(s);
       if (!rows || rows.length < 260 || rows.at(-1).close < 10) continue;
@@ -153,7 +157,7 @@ export async function taStep(st, today, wd) {
       const fl = { mom: !!holdPick("MOM", rows, indicators(rows), rows.length - 1, ir120), lead: !!lead[SECTOR_ETF[UNI.meta?.[s]?.sec || ""]] };
       for (const sg of sgs) {
         const a = allow.find(x => x.name === sg.name && x.dir === sg.dir && tfMatch(x.tf, sg, fl));
-        if (!a) continue;
+        if (!a || (off && cfg.regime?.filter && sg.dir === "C")) continue;
         const ks = keyState(book, `ta|${sg.name}|${sg.dir}`);
         if (ks.paused) { console.log(`[Formasyon] ${s} ${sg.name} ${sg.dir} — ${keyLabel(`ta|${sg.name}|${sg.dir}`)} durdurulmuş`); continue; }
         pats.push({ sym: s, ...sg, a });
@@ -219,7 +223,8 @@ export async function userCommand(st, cmd, args) {
     const ch = ex.e === ch0.exp ? ch0 : await optionChain(pos.sym, ex.e).catch(() => null);
     const leg = (pos.type === "C" ? ch?.calls : ch?.puts)?.find(o => o.strike === pos.K);
     if (!leg) { await sendTG(`⚠ ${pos.sym} ${pos.K}${pos.type} ${ex.d} kontratı bulunamadı — strike'ı kontrol et.`); return true; }
-    Object.assign(pos, { exp: ex.d, expTs: ex.e, id: `${pos.sym}-${pos.K}${pos.type}-${ex.d}-${Date.now()}`, t: Date.now(), alerts: {} });
+    Object.assign(pos, { exp: ex.d, expTs: ex.e, id: `${pos.sym}-${pos.K}${pos.type}-${ex.d}-${Date.now()}`, t: Date.now(), alerts: {},
+      bot: isBotIdea(pos, { fast: CUR_FAST, ta: st.taBook, holdTxt: st.holdLast?.txt }) });
     (st.mypos ||= []).push(pos);
     await sendTG(`📌 Takipte: ${pos.sym} ${pos.K}${pos.type} ${ex.d.slice(8, 10)}.${ex.d.slice(5, 7)} ×${pos.qty} @ $${pos.px}${pos.tgtU ? ` · hedef ${pos.tgtU}` : ""}${pos.stopU ? ` · stop ${pos.stopU}` : ""}\nUyarılar: prim −%50 · +%100${pos.tgtU || pos.stopU ? " · dayanak hedef/stop" : ""} · vade günü kapanışa 30 dk. Kapatınca: /sattim ${pos.sym} ${pos.K}${pos.type}`);
     return true;
@@ -229,9 +234,12 @@ export async function userCommand(st, cmd, args) {
     const i = (st.mypos || []).findIndex(p => p.sym === sym && (!km || (p.K === +km[1] && p.type === km[2])));
     if (i < 0) { await sendTG("Pozisyon bulunamadı. Kullanım: /sattim SPY 728C [satış fiyatı]"); return true; }
     const p = st.mypos.splice(i, 1)[0], sell = +String(args[2] || "").replace(",", ".");
+    if (sell > 0 && p.px > 0) { (st.myTrades ||= []).push({ sym: p.sym, K: p.K, type: p.type, px: p.px, sell, ret: +(sell / p.px - 1).toFixed(4), bot: !!p.bot, d: nyDate() });
+      if (st.myTrades.length > 300) st.myTrades.splice(0, st.myTrades.length - 300); }
     await sendTG(`✔ ${p.sym} ${p.K}${p.type} takipten çıkarıldı${sell > 0 ? ` · sonuç ${sell >= p.px ? "+" : "−"}%${Math.abs(Math.round((sell / p.px - 1) * 100))} (${sell >= p.px ? "+" : "−"}$${Math.abs(Math.round((sell - p.px) * 100 * p.qty))})` : ""}.`);
     return true;
   }
+  if (cmd === "/karnem") { await sendTG(myStats(st.myTrades) || "👤 Henüz fiyatlı kapanmış işlem yok. Satarken fiyat yaz: /sattim SPY 600C 3.10"); return true; }
   if (cmd === "/tutus") { await sendTG(st.holdLast?.txt ? `${st.holdLast.txt}\n(liste tarihi ${st.holdLast.d})` : "📈 Tutuş listesi henüz yok (haftanın ilk işlem günü ~15:30 NY gelir; yalnız ölçüm geçtiyse)."); return true; }
   if (cmd === "/pozisyonlarim") { await sendTG(fmtPositions(st.mypos, await myPosValues(st.mypos))); return true; }
   return false;
@@ -422,6 +430,7 @@ const HELP = [
   "/aldim SPY 728C 4.50 — pozisyonunu takibe al (vade gg.aa, adet, hedef X, stop Y isteğe bağlı) · /sattim SPY 728C · /pozisyonlarim",
   "/ayarlar — hangi mesajlar gelsin (aç/kapat) · /hesap 25000 1 — hesap ve işlem başı risk % → mesajlarda kontrat sayısı",
   "Teknik formasyonlar (Elliott, düşen trend kırılımı, dipten dönüş) ve 200 haftalık ortalama uyarıları her gün 15:30 NY'de (kapanışa 30 dk kala; TR kışın 23:30, yazın 22:30) otomatik gelir",
+  "/karnem — senin işlemlerinin sonucu (bot fikriyle / kendi kararınla) · haftalık karar raporu her Cuma otomatik gelir",
   "/tutus — 1–2 ay tutuş listesi (momentum liderleri; haftada 1 otomatik gelir)",
   "/fikirkarne — gün içi fikirler (ani hareket, kurulumlar), formasyon ve 200 haftalık ortalama fikirlerinin gerçek sonuçları",
   "/durum — bot durumu",
@@ -747,7 +756,8 @@ export async function main() {
 
   // Tembel bağlam: komutlar gerektiğinde bir kez hesaplanır
   let _r = null, _spy = null;
-  const ideaBooks = { fast: files[IDEA_FILES.fast] };                 // 15 dk artık plan: fikir defteri yok
+  const ideaBooks = { fast: files[IDEA_FILES.fast] };
+  CUR_FAST = ideaBooks.fast?.ideas || [];                 // 15 dk artık plan: fikir defteri yok
   const ctx = { r: async () => (_r ??= await riskFreeRate()), spy: async () => (_spy ??= await spyReturn60()), ideas: ideaBooks };
 
   await handleCommands(st, ivStore, ctx);
@@ -977,6 +987,7 @@ export async function main() {
   if ((wd === "Fri" && mins >= 930 && st.lastWeekly !== today) || process.env.WEEKLY_FORCE === "1") {
     st.lastWeekly = today;
     await sendTG(weeklyReport(st, today, await paperSummary(st), fmtIdeaReport(ideaBooks) + await weeklyIdeaExtras(st)));
+    await sendTG(fmtVerdict(verdictGroups({ fast: ideaBooks.fast?.ideas, ta: st.taBook }), st.myTrades), { panel: "karne" });   // kal / kapat kararı
     if (st.model) {
       const px = new Map(all.map(a => [a.sym, a.price]));
       await sendTG(fmtModel(st.model, `📊 MODEL PORTFÖY — HAFTALIK RAPOR (${today})`, shiftDays(today, -7), s => px.get(s)) + "\n\n" + fmtOptModel(st.om, shiftDays(today, -7)) + "\n\n" + fmtValue(st.vmodel, st.vmodel && periodStats(st.vmodel, shiftDays(today, -7)), "💎 DEĞER (UCUZ HİSSE) PORTFÖYÜ — haftalık"));

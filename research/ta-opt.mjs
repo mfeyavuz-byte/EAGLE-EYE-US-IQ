@@ -26,7 +26,10 @@ for (const s of sigs) {
   for (const o of syms) {                                                 // deltaya en yakın, giriş günü fiyatı olan kontrat
     const b = bars[o] || [], e = b.find(x => x.d === s.d), x = [...b].reverse().find(q => q.d <= s.ed && q.d > s.d);
     if (!e || !x || !(e.c > 0)) continue;
-    res.push({ ...s, ret: (x.c * (1 - COST)) / (e.c * (1 + COST)) - 1 });
+    // ÇIKIŞ KURALLARI (yalnız giriş → dayanak çıkışı arasındaki günlük opsiyon kapanışlarıyla; ilk tetiklenen günün kapanışı)
+    const path = b.filter(q => q.d > s.d && q.d <= s.ed), net = c => (c * (1 - COST)) / (e.c * (1 + COST)) - 1;
+    const rule = (tp, sl) => { for (const q of path) { const g = q.c / e.c - 1; if ((tp != null && g >= tp) || (sl != null && g <= -sl)) return net(q.c); } return net(x.c); };
+    res.push({ ...s, ret: net(x.c), ex: { "TP50": rule(0.5, null), "TP100": rule(1, null), "SL50": rule(null, 0.5), "TP50+SL50": rule(0.5, 0.5), "TP100+SL50": rule(1, 0.5) } });
     break;
   }
 }
@@ -41,4 +44,10 @@ for (const [k, a] of Object.entries(grp)) {
   console.log(`${(name + " " + dir + " " + tf).padEnd(16)} n ${String(a.length).padStart(4)} · opsiyon ort ${p(m)} · medyan ${p(med(a.map(r => r.ret)))} · kazanan %${Math.round(w * 100)} · aynı fikirler hissede ${mr >= 0 ? "+" : ""}${mr.toFixed(2)}R`);
   L.push(`${m > 0 ? "✅" : "❌"} ${dir === "C" ? "CALL" : "PUT"} — ${TA_LABEL[name]?.[dir] || name}${TF_LABEL[tf] || ""}: opsiyonda ort ${p(m)} · kazanan %${Math.round(w * 100)} (${a.length} fikir)`);
 }
+// Çıkış kuralları: tüm fiyatlanan fikirlerde ortalama getiri (dayanak kuralı = mevcut canlı çıkış)
+const RULES = ["TP50", "TP100", "SL50", "TP50+SL50", "TP100+SL50"], base = res.length ? res.reduce((q, r) => q + r.ret, 0) / res.length : 0;
+const exAvg = RULES.map(k => [k, res.length ? res.reduce((q, r) => q + r.ex[k], 0) / res.length : 0]).sort((a, b) => b[1] - a[1]);
+console.log(`ÇIKIŞ KURALLARI (${res.length} fikir): mevcut (dayanak stop/hedef/20 gün) ${p(base)} · ` + exAvg.map(([k, v]) => `${k} ${p(v)}`).join(" · "));
+const LAB = { "TP50": "prim +%50'de sat", "TP100": "prim +%100'de sat", "SL50": "prim −%50'de kes", "TP50+SL50": "+%50 sat / −%50 kes", "TP100+SL50": "+%100 sat / −%50 kes" };
+if (res.length) L.push(exAvg[0][1] > base + 0.02 ? `🚪 En iyi çıkış: ${LAB[exAvg[0][0]]} → ort ${p(exAvg[0][1])} (mevcut kural ${p(base)})` : `🚪 Mevcut çıkış kuralı en iyisi ya da fark küçük (${p(base)})`);
 console.log(["ÖZET", `🧪 Formasyonlar gerçek opsiyon fiyatıyla (2024 sonrası, %3 maliyet dahil)`, ...(L.length ? L : ["Fiyatlanabilen fikir yok."])].join("\n"));
