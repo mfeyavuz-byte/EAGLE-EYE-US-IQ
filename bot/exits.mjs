@@ -7,7 +7,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bs } from "../options/bs.mjs";
-import { nyParts } from "../data/market.mjs";
 
 export const OPEN_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_open_ideas.json");
 const YR = 365 * 864e5;

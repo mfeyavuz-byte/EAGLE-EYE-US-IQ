@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nyParts, isRegularHours, fmtTR } from "../data/market.mjs";
+import { nyParts, isRegularHours } from "../data/market.mjs";
 import { intradayBars, liveQuotes, alpacaEnabled, marketClock } from "../data/alpaca.mjs";
 import { fetchChart, fetchDaily, riskFreeRate } from "../data/yahoo.mjs";
 import { contractIdea, nyTs, IDX, capStop, setSizing } from "./idx15.mjs";
@@ -24,7 +24,7 @@ import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publ
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
 import { paperBuy, paperClose, warnPaperFail, paperQty } from "./optpaper.mjs";
-import { GUARD, guardDecision, clusterMembers, corrRet, computeLead, pausedList, keyLabel } from "./guard.mjs";
+import { GUARD, guardDecision, corrRet, computeLead, pausedList, keyLabel } from "./guard.mjs";
 import { TUNE_FILE, tunedValue } from "./tune.mjs";
 import { dayFeatures, setupsAt, breadthSeries, dayType, features } from "./setups.mjs";
 import { SETUPS_FILE, allowedFor, SETUP_LABEL, MEMBERS, modelCheck, INTERNALS_FILE, readInternals } from "./setuplive.mjs";

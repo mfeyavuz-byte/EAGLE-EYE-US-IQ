@@ -45,5 +45,6 @@ test("açılış öncesi hareketliler ve gün sonu karnesi", () => {
   assert.match(fmtPmMovers(m), /↑ AAA \+%10\.0/);
   const ideas = [{ res: "HEDEF", r: 2 }, { res: "STOP", r: -1 }, { res: null }];
   assert.match(fmtEod(ideas, { n: 2, pnl: 150 }), /3 fikir · 🎯 1 hedef · 🛑 1 stop · ⏱ 0 süre · net \+1\.0R · 1 sonuçlanmadı\n🧾 Sanal hesap: 2 işlem · net \+\$150/);
-  assert.match(fmtEod([], null), /bugün ölçülmüş fikir yoktu/);
+  assert.equal(fmtEod([], null), null);                                     // hiçbir şey yoksa mesaj yok
+  assert.match(fmtEod([], null, 2), /📐 Formasyon \/ 200 WMA: bugün 2 fikir/);
 });

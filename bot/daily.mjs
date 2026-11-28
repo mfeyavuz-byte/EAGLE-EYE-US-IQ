@@ -19,11 +19,13 @@ export function fmtPmMovers(list) {
 }
 
 // Gün sonu: bugünkü (ani hareket + kurulum) fikirlerinin sonucu + sanal hesap — tek mesaj, 1–2 satır
-export function fmtEod(ideas, paper) {
+export function fmtEod(ideas, paper, taN = 0) {                    // hiçbir şey olmadıysa null → mesaj yok
+  if (!ideas.length && !paper?.n && !taN) return null;
   const done = ideas.filter(i => i.res && i.res !== "geçersiz"), k = r => done.filter(i => i.res === r).length;
   const netR = done.reduce((a, i) => a + (i.r || 0), 0), open = ideas.length - done.length;
   const L = [ideas.length ? `📒 Gün sonu: ${ideas.length} fikir · 🎯 ${k("HEDEF")} hedef · 🛑 ${k("STOP")} stop · ⏱ ${k("SÜRE")} süre · net ${netR >= 0 ? "+" : ""}${netR.toFixed(1)}R${open ? ` · ${open} sonuçlanmadı` : ""}`
-    : "📒 Gün sonu: bugün ölçülmüş fikir yoktu."];
+    : "📒 Gün sonu"];
+  if (taN) L.push(`📐 Formasyon / 200 WMA: bugün ${taN} fikir`);
   if (paper?.n) L.push(`🧾 Sanal hesap: ${paper.n} işlem · net ${paper.pnl >= 0 ? "+" : "−"}$${Math.abs(Math.round(paper.pnl))}`);
   return L.join("\n");
 }

@@ -259,11 +259,13 @@ export async function myPosStep(st, today) {
   }
 }
 // Açılış öncesi (09:00–09:25 NY, günde 1): en likit 400 hisse içinde ön piyasada en çok açılan 8 (Alpaca IEX canlı)
+// Yerel deneme: FORCE_STEPS=premarket,gunsonu,donus,formasyon,tutus → saat kapısı atlanır (gönderim DRY_RUN ile konsola)
+const FS = k => (process.env.FORCE_STEPS || "").split(",").includes(k);
 async function premarketStep(st) {
   const { mins, wd } = nyParts(), today = nyDate();
-  if (st.pmDay === today || mins < 540 || mins >= 565 || wd === "Sat" || wd === "Sun" || !alpacaEnabled()) return;
+  if (!alpacaEnabled() || (!FS("premarket") && (st.pmDay === today || mins < 540 || mins >= 565 || wd === "Sat" || wd === "Sun"))) return;
   st.pmDay = today;
-  if (!isOn(st.prefs, "premarket") || (await isTradingDay(today)) === false) return;
+  if (!isOn(st.prefs, "premarket") || (!FS("premarket") && (await isTradingDay(today)) === false)) return;
   const syms = Object.entries(UNI.meta || {}).filter(([, m]) => m?.dv > 0).sort((a, b) => b[1].dv - a[1].dv).slice(0, 400).map(([s]) => s);
   const q = await liveQuotes(syms).catch(() => ({}));
   const list = pmMovers(q, Date.now(), 8);
@@ -274,12 +276,13 @@ async function premarketStep(st) {
 // Gün sonu (16:05–18:00 NY, günde 1): tek satır karne
 async function eodStep(st, books) {
   const { mins, wd } = nyParts(), today = nyDate();
-  if (st.eodDay === today || mins < 965 || mins > 1080 || wd === "Sat" || wd === "Sun") return;
+  if (!FS("gunsonu") && (st.eodDay === today || mins < 965 || mins > 1080 || wd === "Sat" || wd === "Sun")) return;
   st.eodDay = today;
-  if (!isOn(st.prefs, "gunsonu") || (await isTradingDay(today)) === false) return;
+  if (!isOn(st.prefs, "gunsonu") || (!FS("gunsonu") && (await isTradingDay(today)) === false)) return;
   const d0 = nyTs(today, 0, 0), ideas = (books?.fast?.ideas || []).filter(it => it.ts >= d0);
   const paper = await paperTrips(1).catch(() => null);
-  await sendTG(fmtEod(ideas, paper), { panel: "gunsonu" });
+  const txt = fmtEod(ideas, paper, (st.taBook || []).filter(b => b.d === today).length);
+  if (txt) await sendTG(txt, { panel: "gunsonu" });
 }
 
 async function nextTradingDay(today) {
@@ -401,6 +404,8 @@ export function fmtDetail(a, newsList = []) {
   return L.join("\n");
 }
 
+// Panel adresi (GitHub Pages): depo adından türetilir; yerelde boş
+const PANEL_URL = (() => { const [o, r] = String(process.env.GITHUB_REPOSITORY || "").split("/"); return o && r ? `https://${o.toLowerCase()}.github.io/${r}/` : ""; })();
 const HELP = [
   "🦅 EAGLE-EYE US IQ komutları",
   "/hisse SEMBOL — teknik analiz (örn. /hisse NVDA)",
@@ -421,6 +426,7 @@ const HELP = [
   "/fikirkarne —15 dk SPY/QQQ fikirleri ve ani hareket alarmlarının gerçekleşen sonuçları",
   "/durum — bot durumu",
   "/yardim — bu liste",
+  ...(PANEL_URL ? ["🌐 Panel (aynı fikirler, telefonda uygulama gibi): " + PANEL_URL] : []),
 ].join("\n");
 
 // ---------- Değer (ucuz hisse) portföyü ----------
@@ -663,9 +669,9 @@ async function handleCommands(st, ivStore, ctx) {
         `IV geçmişi: ${Object.keys(ivStore).length} sembol · son kayıt ${st.lastIvDay || "yok"}`,
         `AL kuralı: momentum en iyi %${Math.round((1 - CFG.MOM_TOP) * 100)} · zirvenin %${Math.round((1 - CFG.HI52_MAX) * 100)}–${Math.round((1 - CFG.HI52_MIN) * 100)} altı · hacim ≥ ${usd(CFG.MIN_DVOL / 1e6)}M`,
         `Opsiyon: yalnız alım · put ${OCFG.PUTS ? "açık" : "kapalı"} · çıkış ${OCFG.LONG_TP != null ? "+%" + Math.round(OCFG.LONG_TP * 100) : "hedefsiz"} / ${OCFG.LONG_SL != null ? "−%" + Math.round(OCFG.LONG_SL * 100) : "stopsuz"} / ${OCFG.LONG_DTE}g`,
-        "", fmtFG(st.fg), "", fmtCalib(st.calib),
+        "", fmtFG(st.fg), "", fmtCalib(st.calib), ...(PANEL_URL ? ["", "🌐 Panel: " + PANEL_URL] : []),
       ].join("\n"));
-    }
+    } else if (cmd.startsWith("/")) await sendTG(`Bilinmeyen komut: ${cmdRaw}\nKomut listesi: /yardim`);
   }
 }
 
@@ -787,17 +793,17 @@ export async function main() {
 
   // --- AŞIRI SATIM → HIZLI DÖNÜŞ (15:30–15:50 NY, günde 1): kaliteli + 200g üstü + RSI(2) < 5 + 20g ort. − 2 ATR ---
   // Ölçüm (research/rebound.mjs, 2015 sonrası 100 likit hisse): ort. +%1.04 / 3.8 gün, kazanan %71 (rastgele gün +%0.27 / 2.5 gün)
-  if (st.rebDay !== today && mins >= 930 && mins < 950 && isOn(st.prefs, "donus")) {
+  if ((FS("donus") || (st.rebDay !== today && mins >= 930 && mins < 950)) && isOn(st.prefs, "donus")) {
     await reboundStep(st, today, all).catch(e => console.error("[Dönüş]", e?.message || e));
   }
 
   // --- TEKNİK FORMASYONLAR + 200 HAFTALIK ORTALAMA (günde 1) ---
-  if (st.taDay !== today && mins >= 930 && mins < 950 && (isOn(st.prefs, "formasyon") || isOn(st.prefs, "wma200"))) {
+  if ((FS("formasyon") || (st.taDay !== today && mins >= 930 && mins < 950)) && (isOn(st.prefs, "formasyon") || isOn(st.prefs, "wma200"))) {
     await taStep(st, today, nyParts().wd).catch(e => console.error("[Formasyon]", e?.message || e));
   }
 
   // --- 1–2 AY TUTUŞ LİSTESİ (haftada 1) ---
-  if (st.holdWk !== weekKey(today) && mins >= 930 && mins < 950 && isOn(st.prefs, "tutus")) {
+  if ((FS("tutus") || (st.holdWk !== weekKey(today) && mins >= 930 && mins < 950)) && isOn(st.prefs, "tutus")) {
     await holdStep(st, today).catch(e => console.error("[Tutuş]", e?.message || e));
   }
 

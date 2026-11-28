@@ -78,7 +78,10 @@ async function pushPhone(cat, text) {
 
 // Yeni komutları getir. Dönüş: { updates:[{text}], offset } — yalnızca yetkili sohbetten gelenler.
 export async function fetchCommands(offset = 0) {
-  if (DRY || !tgEnabled()) return { updates: [], offset };
+  if (DRY || !tgEnabled()) {                                              // yerel deneme: TG_FAKE_CMDS="/hisse AAPL;/sinyaller"
+    const f = DRY && process.env.TG_FAKE_CMDS && !offset ? process.env.TG_FAKE_CMDS.split(";").map(t => ({ text: t.trim() })) : [];
+    return { updates: f, offset: f.length ? 1 : offset };
+  }
   try {
     const r = await fetch(`https://api.telegram.org/bot${TOKEN}/getUpdates?offset=${offset}&timeout=0`);
     const j = await r.json();

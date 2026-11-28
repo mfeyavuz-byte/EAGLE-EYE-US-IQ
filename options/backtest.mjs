@@ -22,7 +22,7 @@
 // Çalıştırma: ALPACA_KEY_ID=… ALPACA_SECRET_KEY=… node options/backtest.mjs
 // Ayarlar: BT_N=120 BT_START=2024-03-01 BT_END=(bugün−30g) BT_STEP=5 BT_AL=5 BT_SAT=3 BT_DELTA=0.6
 import { writeFileSync } from "node:fs";
-import { analyze, quality, loadUniverse, rankAndClassify, setMomCuts } from "../spot/scan.mjs";
+import { analyze, quality, loadUniverse, rankAndClassify } from "../spot/scan.mjs";
 import { fetchChart } from "../data/yahoo.mjs";
 import { alpacaEnabled, optionBars } from "../data/alpaca.mjs";
 import { bs, impliedVol } from "./bs.mjs";
