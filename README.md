@@ -268,6 +268,21 @@ aynı sektörde (ya da 1 dk korelasyon ≥ 0.8) açık fikir varken 2. fikir yar
 farkını da yazar. **1–2 ay tutuş** (`bot/hold.mjs`, `research/hold.mjs`, Actions → **Tutuş testi**): her tarihte o günün en
 likit 150 S&P 500 hissesi, aylık walk-forward; yalnız test geçerse haftalık liste (`/tutus`).
 
+**Teknik formasyonlar** (`bot/ta.mjs`, `research/ta.mjs`, Actions → **Teknik formasyon testi**, Pazar): Elliott (NEoWave kuralları:
+2. dalga, 4. dalga, zikzak ABC, flat, daralan üçgen, bitiş diyagonali), düşen trend kırılımı, dipten dönüş (RSI uyumsuzluğu), MA20
+geri çekilme; trend kısa vadeli ölçülür (EMA20/50 + dip yapısı). Kesişim: momentum lideri / lider sektör. Yalnız testi geçenler canlıda
+(15:30 NY). Aynı iş akışı sinyalleri **gerçek opsiyon fiyatıyla** da test eder (`research/ta-opt.mjs`, Alpaca, %3 maliyet).
+**200 haftalık ortalama:** yukarı/aşağı kırılım (haftalık kapanış), ilk geliş, geri test → net öneri + kovalama filtresi (≥ %5 uzakta: bekle).
+Formasyon ve 200 WMA fikirleri canlı karnede (`/fikirkarne`) ve 30 gün durdurma korumasında. **Bilanço filtresi:** vadeden önce
+bilanço → uyarı, ≤ 5 gün → fikir yok.
+
+**Web paneli** (`panel/`, GitHub Pages): https://mfeyavuz-byte.github.io/EAGLE-EYE-US-IQ/ — Bugün · Hisseler · Piyasa · Karne. Veri:
+herkese açık AYRI Gist (`vars.PANEL_GIST_ID`), bot 2 dk'da bir yazar; hesap/pozisyon bilgisi asla yazılmaz.
+**Telefon bildirimi (isteğe bağlı):** `secrets.NTFY_TOPIC` → önemli fikirler ntfy uygulamasına da gider.
+
+**Yerel deneme:** `DRY_RUN=1 FORCE=1 TG_FAKE_CMDS="/hisse AAPL;/durum" node bot/run.mjs` (komutlar) ·
+`FORCE_STEPS=gunsonu,donus,formasyon,tutus` (saatli adımlar) · `TA_CFG='{"allow":[...]}'` (formasyon listesi).
+
 ## Kurulum
 1. **Yeni Telegram botu:** @BotFather → `/newbot` → token. @userinfobot → chat ID. Kendi botuna `/start` yaz.
    ⚠ bist-bot ile **aynı token'ı kullanma** — iki bot aynı token'dan komut okursa birbirinin komutlarını yutar.
