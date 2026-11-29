@@ -109,7 +109,7 @@ export async function valuationQuotes(symbols) {
     for (const q of j?.quoteResponse?.result || []) {
       const sym = String(q.symbol).replace(/-/g, ".");
       out[sym] = { price: q.regularMarketPrice ?? null, pe: q.trailingPE ?? null, fpe: q.forwardPE ?? null, pb: q.priceToBook ?? null,
-        eps: q.epsTrailingTwelveMonths ?? null, mcap: q.marketCap ?? null };
+        eps: q.epsTrailingTwelveMonths ?? null, epsF: q.epsForward ?? null, epsCY: q.epsCurrentYear ?? null, mcap: q.marketCap ?? null };
     }
   }
   return out;

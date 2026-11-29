@@ -65,3 +65,24 @@ export const aiItem = (a, extra = {}) => ({
   rsi14: a.rsi, rel_strength_vs_spy_60d_pct: a.rs60, stop: a.stopLoss, target: a.target1,
   engine_confidence: a.confidence, ...extra,
 });
+
+// 🧠 Model portföy seçimi: aday tablosundan 10 hisse + tek cümle gerekçe. Dönüş: [{ sym, why }] | null (anahtar yok/hata). Asla fırlatmaz.
+export async function aiPick(pool, n = 10) {
+  if (!aiEnabled() || !pool?.length) return null;
+  try {
+    const c = await client();
+    const r = await c.beta.messages.create({
+      model: AI_MODEL, max_tokens: 3000, output_config: { effort: "medium" },
+      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      system: ["Sen bir ABD hisse portföy analistisin. Sana ileri F/K (fpe), beklenen EPS büyümesi (gr), 12 ay momentum (mom12),",
+        "200 gün ortalamasına uzaklık (a200) ve sektör içeren aday listesi verilir. Bu adaylardan TAM " + n + " hisse seç:",
+        "(gr = gelecek yıl / bu yıl EPS tahmini büyümesi; %60 üstü tek seferlik etki olabilir, temkinli yorumla) büyümesine göre makul değerli, momentumu güçlü, sektörel olarak dengeli (bir sektörden en çok 3). YALNIZCA verilen sayılara dayan,",
+        "veri uydurma. Biçim: her satır 'SEMBOL: tek kısa Türkçe gerekçe'. Başka metin yazma."].join(" "),
+      messages: [{ role: "user", content: JSON.stringify(pool.map(x => ({ sym: x.sym, sec: x.sec, fpe: +x.fpe.toFixed(1), gr: +x.gr.toFixed(3), mom12: +x.mom12.toFixed(3), a200: +x.a200.toFixed(3) }))) }],
+    });
+    if (r.stop_reason === "refusal") return null;
+    const text = (r.content || []).filter(b => b.type === "text").map(b => b.text).join("\n"), out = [];
+    for (const line of text.split("\n")) { const m = line.match(/^\s*[-*\d.)\s]*\**\s*([A-Z][A-Z.\-]{0,9})\s*\**\s*:\s*(.+)$/); if (m) out.push({ sym: m[1], why: m[2].trim().slice(0, 160) }); }
+    return out;
+  } catch (e) { console.error("[AI] model portföy seçimi atlandı:", e?.message || e); return null; }
+}
