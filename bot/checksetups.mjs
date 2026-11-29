@@ -15,4 +15,9 @@ const out = [];
 if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE]?.v >= 2)) out.push("STALE:setups");   // v2: RSI uyumsuzluğu (DIV) da ölçülür → eski liste yenilenir
 if (old(f[HOLD_FILE]?.d)) out.push("STALE:hold");
 if (old(f[TA_FILE]?.d) || old(f[VIX_FILE]?.d) || old(f[RADAR_FILE]?.d) || old(f[THEME_FILE]?.d)) out.push("STALE:ta");          // VIX testi formasyon iş akışında
+// Grafik geçmişi (panel Gist'i, histref.json): yoksa ya da 8 günden eskiyse yeniden oluştur
+if (process.env.PANEL_GIST_ID) {
+  const r = await fetch(`https://api.github.com/gists/${process.env.PANEL_GIST_ID}`, { headers: { Authorization: "Bearer " + (process.env.GH_GIST_TOKEN || ""), "User-Agent": "eagle-eye" } }).catch(() => null);
+  if (r?.ok) { let h = null; try { h = JSON.parse((await r.json()).files?.["histref.json"]?.content || "null"); } catch {} if (old(h?.d)) out.push("STALE:hist"); }
+}
 console.log(out.length ? out.join(" ") : "OK");

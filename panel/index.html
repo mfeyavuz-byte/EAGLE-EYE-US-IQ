@@ -60,7 +60,19 @@
   .srow { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--line); cursor: pointer; }
   .tg { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--pist2); color: var(--gold); margin: 2px 0 2px 4px; }
   .sdet .tg { font-size: 12px; margin: 3px 4px 0 0; }
-  .tvbox { min-height: 48px; margin: -2px -4px 0; }
+  .gs { position: sticky; top: calc(env(safe-area-inset-top) + 80px); z-index: 4; background: #fff; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  .gs input { width: 100%; font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: #f7faf7; color: var(--tx); }
+  .gdrop { position: absolute; left: 16px; right: 16px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.08); display: none; max-height: 60vh; overflow: auto; }
+  .gdrop a { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--tx); text-decoration: none; }
+  .gdrop a:first-child { border-top: 0; }
+  .sp-top { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .sp-top button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  .sp-px { font-size: 32px; font-weight: 800; letter-spacing: -.5px; margin-top: 8px; }
+  .chart { width: 100%; height: 200px; display: block; touch-action: pan-y; margin-top: 6px; }
+  .ranges { display: flex; gap: 4px; margin: 6px 0 4px; }
+  .ranges button { flex: 1; font: inherit; font-size: 13px; padding: 6px 0; border: 0; border-radius: 8px; background: none; color: var(--mut); cursor: pointer; }
+  .ranges button.on { background: var(--pist2); color: var(--tx); font-weight: 700; }
+  a.sym-l { color: var(--gold); font-weight: 700; text-decoration: none; border-bottom: 1px dotted var(--pist); }
   .pbtn { margin-top: 10px; font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--pist); color: var(--tx); cursor: pointer; }
   .sdet { background: #f7faf7; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; font-size: 14px; }
   .sdet .stats { grid-template-columns: repeat(3, 1fr); margin: 8px 0; }
@@ -70,11 +82,13 @@
 <body>
 <header><h1>🦅 EAGLE-EYE <b>US</b></h1><span id="st" class="pill">yükleniyor…</span></header>
 <div id="sess" class="sess"></div>
+<div class="gs"><input id="gq" type="search" placeholder="🔍 Hisse ara — AAPL, NVDA, SPY…" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><div id="gdrop" class="gdrop"></div></div>
 <main>
   <section id="today" class="on"></section>
   <section id="stocks"></section>
   <section id="market"></section>
   <section id="karne"></section>
+  <section id="stock"></section>
   <section id="scan"><div class="scanbar"><input id="q" type="search" placeholder="Hisse ara (örn. NVDA)" autocomplete="off" autocapitalize="characters">
     <select id="sort"><option value="c">Günlük</option><option value="m1">1 ay</option><option value="m3">3 ay</option><option value="m12">12 ay momentum</option><option value="r">RSI</option><option value="v">Hacim temposu</option></select></div>
     <div id="chips" class="chips"></div><div id="scanInfo" style="margin:8px 2px 2px;display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)"></div><div id="scanList"></div></section>
@@ -103,7 +117,7 @@ const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", ciki
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
   const t = new Date(Date.UTC(2000, 0, 1, h, m) + (z("Europe/Istanbul") - z("America/New_York")));
   return `${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}`; };
-const card = (x, title) => `<div class="card"><div class="t"><span>${esc(title || LAB[x.cat] || x.cat)}</span><span>${trTime(x.ts)} TR · ${ago(x.ts)}</span></div><div class="txt">${esc(x.text)}</div></div>`;
+const card = (x, title) => `<div class="card"><div class="t"><span>${esc(title || LAB[x.cat] || x.cat)}</span><span>${trTime(x.ts)} TR · ${ago(x.ts)}</span></div><div class="txt">${linkSyms(esc(x.text))}</div></div>`;
 const latest = (feed, cat) => [...feed].reverse().find(x => x.cat === cat);
 const block = (feed, cat, h, emptyTxt) => { const x = latest(feed, cat); return `<h2>${esc(h || LAB[cat])}</h2>` + (x ? card(x) : `<div class="empty">${esc(emptyTxt || "Henüz yok.")}</div>`); };
 
@@ -191,7 +205,7 @@ function status(p, err) {
 
 
 // ---------- TARA: botun 10 dk'lık taramasının özeti (scan.json) ----------
-let SCAN = null, scanF = "all", scanOpen = null;
+let SCAN = null, scanF = "all";
 const FLAG = { M: "momentum lideri", O: "aşırı satılmış", V: "olağandışı hacim", E: "bu hafta bilanço", Y: "200g ort. yakın", L: "lider sektör" };
 const TAL = { EW2: "Elliott 2. dalga", EW4: "Elliott 4. dalga", ABC: "Zikzak ABC", FLAT: "Flat", TRI: "Üçgen", DIAG: "Bitiş diyagonali", TLB: "Trend kırılımı", DIP: "Dipten dönüş", MA20: "MA20 geri çekilme", DIV: "RSI uyumsuzluk" };
 const CHIPS = [["all", "Tümü"], ["sigAL", "🟢 Bot AL"], ["sigSAT", "🔴 Bot SAT"], ["M", "Momentum"], ["O", "Aşırı satılmış"], ["ta", "Formasyon"], ["V", "Hacim"], ["L", "Lider sektör"], ["E", "Bilanço"], ["Y", "200g yakın"], ["up", "Yükselenler"], ["dn", "Düşenler"]];
@@ -205,47 +219,107 @@ function scanMatch(x) {
 function scanDetail(x) {
   const lv = x.sig ? `<div><b>Bot: ${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</b>${x.tg ? ` · hedef ${x.tg}` : ""}${x.st ? ` · stop ${x.st}` : ""}</div>` : `<div class="t" style="margin:0">Bot bu hissede şu an sinyal vermiyor.</div>`;
   const fl = (x.f || "").split("").filter(Boolean).map(k => `<span class="tg">${FLAG[k]}</span>`).join("") + (x.ta || []).map(t => `<span class="tg">📐 ${TAL[t.slice(0, -1)] || t} ${t.endsWith("C") ? "↑" : "↓"}</span>`).join("");
-  return `<div class="sdet"><div id="tv-${esc(x.s)}" class="tvbox" data-sym="${esc(tvSym(x))}">${spark(x.sp)}</div><div class="t" style="margin:4px 0 6px">${x.sec ? esc(x.sec) : ""}</div>${lv}
+  return `<div class="sdet">${lv}
     <div class="stats"><div class="stat"><div class="k">RSI</div><div class="v">${x.r ?? "—"}</div></div><div class="stat"><div class="k">ADX (trend gücü)</div><div class="v">${x.a ?? "—"}</div></div>
     <div class="stat"><div class="k">Hacim temposu</div><div class="v">${x.v != null ? x.v + "×" : "—"}</div></div><div class="stat"><div class="k">1 ay / 3 ay</div><div class="v" style="font-size:13px">${pct(x.m1)}<br>${pct(x.m3)}</div></div>
     <div class="stat"><div class="k">200g ort. uzaklık</div><div class="v" style="font-size:14px">${pct(x.d2)}</div></div><div class="stat"><div class="k">52h zirveye</div><div class="v" style="font-size:14px">${x.h52 != null ? "%" + Math.round(x.h52 * 100) : "—"}</div></div></div>
     ${fl ? `<div>${fl}</div>` : ""}</div>`;
 }
-// TradingView sembolü: borsa önekli (Nasdaq / NYSE); bilinmiyorsa yalın sembol
-const ETFX = { SPY: "AMEX", QQQ: "NASDAQ", IWM: "AMEX", DIA: "AMEX", GLD: "AMEX", SLV: "AMEX" };
-const tvSym = x => (ETFX[x.s] ? `${ETFX[x.s]}:${x.s}` : x.x === "Q" ? `NASDAQ:${x.s}` : x.x === "N" ? `NYSE:${x.s}` : x.s);
-function mountTV(box) {
-  if (!box || box.dataset.tv) return; box.dataset.tv = "1";
-  const fallback = box.innerHTML, wrap = document.createElement("div"), w = document.createElement("div"), sc = document.createElement("script");
-  wrap.className = "tradingview-widget-container"; w.className = "tradingview-widget-container__widget"; wrap.appendChild(w);
-  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js"; sc.async = true;
-  sc.textContent = JSON.stringify({ symbols: [[box.dataset.sym.split(":").pop(), box.dataset.sym + "|3M"]], chartOnly: false, width: "100%", height: 320, locale: "tr",
-    colorTheme: "light", autosize: false, showVolume: false, showMA: false, hideDateRanges: false, hideMarketStatus: true, hideSymbolLogo: true,
-    scalePosition: "right", scaleMode: "Normal", fontFamily: "Mona Sans, -apple-system, sans-serif", fontSize: "10", noTimeScale: false,
-    valuesTracking: "1", changeMode: "price-and-percent", chartType: "area", lineWidth: 2, lineType: 0,
-    lineColor: "#387744", topColor: "rgba(155,205,157,0.45)", bottomColor: "rgba(155,205,157,0)", backgroundColor: "#ffffff",
-    dateRanges: ["1d|1", "1m|30", "3m|60", "12m|1D", "60m|1W", "all|1M"] });
-  sc.onerror = () => { box.innerHTML = fallback; };
-  wrap.appendChild(sc); box.innerHTML = ""; box.appendChild(wrap);
-}
 function renderScan() {
+  if (SCAN?.rows?.length && SYMS.size !== SCAN.rows.length) { SYMS = new Set(SCAN.rows.map(x => x.s)); if (last) render(last); }
   const el = $("#scanList"); if (!el) return;
   if (!SCAN?.rows?.length) { el.innerHTML = `<div class="empty">Tarama verisi seans içinde gelir (bot 20 dk'da bir yazar).</div>`; $("#scanInfo").textContent = ""; return; }
   const q = ($("#q").value || "").trim().toUpperCase(), k = $("#sort").value;
-  let rows = SCAN.rows.filter(x => (!q || x.s.startsWith(q)) && scanMatch(x));
+  let rows = SCAN.rows.filter(x => (q ? x.s.startsWith(q) : scanMatch(x)));          // arama varken filtre uygulanmaz
   rows.sort((a, b) => (k === "r" ? (a.r ?? 99) - (b.r ?? 99) : (b[k] ?? -9) - (a[k] ?? -9)));
   $("#scanInfo").innerHTML = `<span>${rows.length} / ${SCAN.rows.length} hisse · ${ago(SCAN.ts)} güncellendi</span><span>${k === "r" ? "RSI düşükten" : "büyükten"} sıralı</span>`;
   el.innerHTML = rows.slice(0, 120).map(x => `<div class="srow" data-s="${esc(x.s)}"><span><b>${esc(x.s)}</b>${x.sig ? `<span class="tg">${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</span>` : ""}${x.ta?.length ? `<span class="tg">📐</span>` : ""}${(x.f || "").includes("M") ? `<span class="tg">M</span>` : ""}${(x.f || "").includes("O") ? `<span class="tg">O</span>` : ""}</span>
-    <span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}" style="min-width:58px;text-align:right">${pct(x.c)}</span></div>${scanOpen === x.s ? scanDetail(x) : ""}`).join("") +
+    <span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}" style="min-width:58px;text-align:right">${pct(x.c)}</span></div>`).join("") +
+    (!rows.length ? `<div class="empty">${q ? `"${esc(q)}" bulunamadı — botun evreni S&P 500 + Nasdaq'ın likit hisseleri.` : "Bu filtrede hisse yok."}</div>` : "") +
     (rows.length > 120 ? `<div class="empty">İlk 120 gösteriliyor — aramayı ya da filtreyi daralt.</div>` : "");
-  if (scanOpen) mountTV(document.getElementById("tv-" + scanOpen));
 }
 $("#chips").innerHTML = CHIPS.map(([k, l]) => `<button data-f="${k}" class="${k === scanF ? "on" : ""}">${l}</button>`).join("");
 $("#chips").onclick = e => { const b = e.target.closest("button"); if (!b) return; scanF = b.dataset.f; document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("on", x === b)); renderScan(); };
-$("#q").oninput = () => { const q = $("#q").value.trim().toUpperCase(); scanOpen = SCAN?.rows?.some(x => x.s === q) ? q : scanOpen; renderScan(); };
+$("#q").oninput = renderScan;
 $("#sort").onchange = renderScan;
-$("#scanList").onclick = e => { const r = e.target.closest(".srow"); if (!r) return; scanOpen = scanOpen === r.dataset.s ? null : r.dataset.s; renderScan(); };
+$("#scanList").onclick = e => { const r = e.target.closest(".srow"); if (r) location.hash = "#/h/" + r.dataset.s; };
 
+
+
+// ---------- HİSSE SAYFASI (#/h/SEMBOL): kendi grafiğimiz (tüm zamanlar), botun görüşü, ilgili mesajlar ----------
+let HREF = null, SYMS = new Set(), prevTab = "today";
+const HB = {}, STOP = new Set(["ALL", "ON", "IT", "NOW", "KEY", "ARE", "ANY", "LOW", "BIG", "CAT", "AL", "SAT", "CALL", "PUT", "VWAP", "RSI", "ATR", "ETF", "NY", "TR", "USD", "VIX", "AI", "DIV", "ABC", "TLB", "DIP", "EW", "GEX"]);
+const bucketOf = sym => { let h = 0; for (const ch of String(sym)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 32; };
+const linkSyms = html => (SYMS.size ? html.replace(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/g, (m, x) => (SYMS.has(x) && !STOP.has(x) ? `<a class="sym-l" href="#/h/${x}">${x}</a>` : m)) : html);
+async function histOf(sym) {
+  let pts = [];
+  if ((HREF?.id && HREF.owner) || HREF?.local) {
+    const b = String(bucketOf(sym)).padStart(2, "0");
+    HB[b] ||= fetch(HREF.local ? `${HREF.local}h_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/h_${b}.json`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+    const h = (await HB[b])[sym];
+    if (h?.c?.length) { let d = h.t0; pts.push({ t: d * 864e5, c: h.c[0] }); h.dt.forEach((x, i) => { d += x; pts.push({ t: d * 864e5, c: h.c[i + 1] }); }); }
+  }
+  const row = SCAN?.rows?.find(x => x.s === sym), sd = SCAN?.sd || [];                // son günler taramadan (grafik hep güncel)
+  if (row?.sp?.length && sd.length === row.sp.length) row.sp.forEach((c, i) => { const t = Date.parse(sd[i] + "T21:00:00Z"); if (c > 0 && (!pts.length || t > pts.at(-1).t + 432e5)) pts.push({ t, c }); });
+  if (row?.p > 0 && pts.length) { if (Date.now() - pts.at(-1).t < 4 * 864e5) pts[pts.length - 1] = { t: pts.at(-1).t, c: row.p }; }
+  return pts;
+}
+const RANGES = [["1H", 7], ["1A", 31], ["3A", 92], ["6A", 183], ["1Y", 366], ["5Y", 1827], ["Tümü", 1e6]];
+function drawChart(box, head, pts, days) {
+  const end = pts.at(-1).t; let p = pts.filter(x => x.t >= end - days * 864e5); if (p.length < 2) p = pts.slice(-2);
+  const W = 360, H = 200, cs = p.map(x => x.c), lo = Math.min(...cs), hi = Math.max(...cs), X = i => (i / (p.length - 1)) * W, Y = c => H - 8 - ((c - lo) / (hi - lo || 1)) * (H - 20);
+  const up = p.at(-1).c >= p[0].c, col = up ? "#387744" : "#d54d4d", line = p.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(x.c).toFixed(1)}`).join("");
+  box.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up ? "#9bcd9d" : "#e8a3a3"}" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <path d="${line}L${W},${H}L0,${H}Z" fill="url(#gf)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <line id="cx" y1="0" y2="${H}" stroke="#231f20" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><circle id="cd" r="4" fill="${col}" style="display:none"/></svg>`;
+  const svg = box.querySelector("svg"), cx = svg.querySelector("#cx"), cd = svg.querySelector("#cd");
+  const fmtD = t => new Date(t).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: days > 366 ? "numeric" : undefined });
+  const show = i => { const x = p[i], ch = x.c / p[0].c - 1;
+    head.innerHTML = `<div class="sp-px">$${x.c.toFixed(2)}</div><div class="${ch >= 0 ? "C" : "P"}" style="font-weight:700">${ch >= 0 ? "+" : "−"}$${Math.abs(x.c - p[0].c).toFixed(2)} (${pct(ch)}) <span class="t" style="display:inline;color:var(--mut);font-weight:400">${i === p.length - 1 ? RANGES.find(r => r[1] === days)?.[0] + " değişim" : fmtD(x.t)}</span></div>`; };
+  const at = e => { const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(p.length - 1, Math.round(((e.clientX - r.left) / r.width) * (p.length - 1))));
+    cx.setAttribute("x1", X(i)); cx.setAttribute("x2", X(i)); cd.setAttribute("cx", X(i)); cd.setAttribute("cy", Y(p[i].c)); cx.style.display = cd.style.display = ""; show(i); };
+  const off = () => { cx.style.display = cd.style.display = "none"; show(p.length - 1); };
+  svg.addEventListener("pointerdown", at); svg.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons || e.pressure) at(e); });
+  svg.addEventListener("pointerleave", off); svg.addEventListener("pointerup", () => setTimeout(off, 1200));
+  show(p.length - 1);
+}
+async function openStock(sym) {
+  sym = String(sym || "").toUpperCase().replace(/[^A-Z.\-]/g, "");
+  const el = $("#stock"), x = SCAN?.rows?.find(r => r.s === sym);
+  const cur = document.querySelector("section.on"); if (cur && cur.id !== "stock") prevTab = cur.id;
+  document.querySelectorAll("section").forEach(s => s.classList.remove("on")); el.classList.add("on"); scrollTo(0, 0);
+  const rel = (last?.feed || []).filter(f => new RegExp(`\\b${sym.replace(".", "\\.")}\\b`).test(f.text)).slice(-6).reverse();
+  const op = (last?.open || []).filter(o => o.sym === sym);
+  el.innerHTML = `<div class="sp-top"><button id="spBack">← Geri</button><div><b style="font-size:20px">${esc(sym)}</b> <span class="t" style="display:inline">${x?.sec ? esc(x.sec) : ""}</span></div></div>
+    <div id="spHead"><div class="sp-px">${x ? "$" + x.p : "—"}</div></div><div id="spChart" class="empty">Grafik yükleniyor…</div>
+    <div class="ranges">${RANGES.map(([k, d]) => `<button data-d="${d}" class="${k === "1Y" ? "on" : ""}">${k}</button>`).join("")}</div>
+    ${x ? scanDetail(x) : `<div class="empty">Bu hisse botun tarama evreninde değil (S&P 500 + Nasdaq likit hisseler).</div>`}
+    ${op.length ? `<h2>Açık fikir</h2><div class="card">${op.map(o => `<div class="row"><span class="sym ${o.dir}">${o.dir === "C" ? "CALL" : "PUT"}</span><span>${esc(o.contract || "")}</span><span class="sub" style="grid-column:auto">${ago(o.ts)}</span><span class="sub">Giriş ${o.S?.toFixed?.(2) ?? "—"} · Hedef ${o.target ?? "—"} · Stop ${o.stop ?? "—"}</span></div>`).join("")}</div>` : ""}
+    ${rel.length ? `<h2>Bu hisseyle ilgili mesajlar</h2>${rel.map(f => card(f)).join("")}` : ""}`;
+  $("#spBack").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
+  const pts = await histOf(sym);
+  if (location.hash !== "#/h/" + sym) return;                                     // bu arada başka sayfaya geçildi
+  if (pts.length < 2) { $("#spChart").innerHTML = x?.sp ? spark(x.sp) + `<div class="t">Geçmiş henüz yok — son 22 gün gösteriliyor.</div>` : "Grafik verisi yok."; return; }
+  $("#spChart").className = "";
+  let days = 366; drawChart($("#spChart"), $("#spHead"), pts, days);
+  el.querySelector(".ranges").onclick = e => { const b = e.target.closest("button"); if (!b) return; days = +b.dataset.d;
+    el.querySelectorAll(".ranges button").forEach(z => z.classList.toggle("on", z === b)); drawChart($("#spChart"), $("#spHead"), pts, days); };
+}
+function route() {
+  const m = location.hash.match(/^#\/h\/([A-Za-z.\-]{1,8})$/);
+  if (m) return openStock(m[1]);
+  if ($("#stock").classList.contains("on")) { document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === prevTab)); }
+}
+addEventListener("hashchange", route);
+// Üst arama: her sekmede; öneriler taramadan
+const gq = $("#gq"), gd = $("#gdrop");
+const gMatches = q => (SCAN?.rows || []).filter(x => x.s.startsWith(q)).sort((a, b) => (a.s === q ? -1 : b.s === q ? 1 : a.s.length - b.s.length)).slice(0, 8);
+gq.oninput = () => { const q = gq.value.trim().toUpperCase(); if (!q) { gd.style.display = "none"; return; }
+  const m = gMatches(q); gd.innerHTML = m.length ? m.map(x => `<a href="#/h/${esc(x.s)}"><b>${esc(x.s)}</b><span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}">${pct(x.c)}</span></a>`).join("")
+    : `<div class="empty" style="padding:10px 12px">${SCAN?.rows?.length ? "Bulunamadı" : "Tarama verisi yükleniyor…"}</div>`; gd.style.display = "block"; };
+gq.onkeydown = e => { if (e.key === "Enter") { const q = gq.value.trim().toUpperCase(), m = gMatches(q); if (q) location.hash = "#/h/" + (m[0]?.s || q); } };
+gd.onclick = () => { gd.style.display = "none"; gq.value = ""; gq.blur(); };
+document.addEventListener("click", e => { if (!e.target.closest(".gs")) gd.style.display = "none"; });
 
 // ---------- TELEFON BİLDİRİMİ: abone ol → kod → Telegram'a /bildirim KOD ----------
 const u8 = b => { const s = atob(b.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
@@ -278,10 +352,12 @@ async function load() {
   try {
     const F = new URLSearchParams(location.search).get("f");                       // yerel deneme: ?f=ornek.json
     if (F && /^[\w.-]+\.json$/.test(F)) { const p = await (await fetch(F, { cache: "no-store" })).json(); last = p; render(p); status(p);
-      SCAN = await fetch(F.replace(/\.json$/, "_scan.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null); renderScan(); return; }
+      SCAN = await fetch(F.replace(/\.json$/, "_scan.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+      HREF = await fetch(F.replace(/\.json$/, "_histref.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null); renderScan(); return; }
     const r = await fetch(`https://api.github.com/gists/${encodeURIComponent(G)}`, { cache: "no-store" });
     if (!r.ok) throw new Error(r.status === 403 ? "istek sınırı, birazdan" : "hata " + r.status);
     const files = (await r.json()).files || {}, f = files["panel.json"], sf = files["scan.json"];
+    try { if (files["histref.json"]) HREF = JSON.parse(files["histref.json"].content); } catch {}
     if (sf) { try { SCAN = JSON.parse(sf.truncated ? await (await fetch(sf.raw_url, { cache: "no-store" })).text() : sf.content); try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} } catch {} renderScan(); }
     if (!f) throw new Error("veri henüz yok");
     const p = JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: "no-store" })).text() : f.content);
@@ -293,13 +369,14 @@ async function load() {
     status(last, e.message || "bağlantı yok");
   }
 }
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); $("#" + b.dataset.s).classList.add("on"); scrollTo(0, 0);
+  b.classList.add("on"); $("#" + b.dataset.s).classList.add("on"); scrollTo(0, 0); prevTab = b.dataset.s;
+  if (e.isTrusted && location.hash.startsWith("#/h/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
 try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav button[data-s="${t}"]`)?.click(); } catch {}
-load(); setInterval(load, REFRESH);
+load().then(() => { if (location.hash.startsWith("#/h/")) route(); }); setInterval(load, REFRESH);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(() => last && status(last), 30e3);
 // ABD SEANSI (23/5 işlem: 6 Ara 2026 21:00 ET'den itibaren gece seansı). Opsiyonlar yalnız 09:30–16:00 ET.

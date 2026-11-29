@@ -278,7 +278,8 @@ async function scanPublishStep(st, all, today) {
     revOf: r => !!reboundSignal(r, { deep: 2 }),
     taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prep(r), r.length - 1).map(x => x.name + x.dir))] : []),
   });
-  if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
+  const sd = spy.slice(-22).map(r => new Date(r.ts).toISOString().slice(0, 10));
+  if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, sd, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
   console.log(`[Tara] ${rows.length} hisse siteye yazıldı`);
 }
 // ---------- Kullanıcı komutları: ayarlar, hesap, pozisyonlar ----------

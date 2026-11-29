@@ -1,0 +1,23 @@
+name: Grafik geçmişi (site)
+
+# Sitedeki hisse grafikleri için her hissenin tüm fiyat geçmişi (5 yıldan eski aylık, son 5 yıl haftalık, son 6 ay günlük)
+# ayrı, liste dışı bir Gist'e yazılır. Haftalık (Pazar) + geçmiş yoksa/eskiyse ana bot zinciri tetikler + elle.
+on:
+  schedule:
+    - cron: "30 11 * * 0"
+  workflow_dispatch:
+
+jobs:
+  hist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Geçmişi oluştur ve yaz
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
+        run: node research/history.mjs | tee out.txt
