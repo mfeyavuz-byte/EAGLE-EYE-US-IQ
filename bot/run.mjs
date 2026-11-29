@@ -306,6 +306,8 @@ async function scanPublishStep(st, all, today) {
 // 🧠 MODEL PORTFÖY (haftada 1, haftanın ilk işlem günü 10:00 NY sonrası) · 📊 TRADE · 🎯 OPSİYON MOTORU · 🧾 PAPER → site
 async function portfolioStep(st, today, mins, all, wd, ideaBooks) {
   const px = new Map(all.map(a => [a.sym, a.price])), priceOf = s => px.get(s) ?? dailyCache.get(s)?.at(-1)?.close ?? null;
+  const need = [...new Set(["SPY", ...(st.aim?.picks || []).map(p => p.sym), ...(st.tradeBook || []).filter(t => !t.res).map(t => t.sym)])].filter(s => priceOf(s) == null).slice(0, 80);
+  for (let i = 0; i < need.length; i += 10) await Promise.all(need.slice(i, i + 10).map(s => fetchDaily(s).then(r => { if (r?.length) px.set(s, r.at(-1).close); }).catch(() => null)));
   const spyNow = priceOf("SPY");
   if ((!st.aim || (st.aim.wk !== weekKey(today) && mins >= 600)) && isOn(st.prefs, "model10")) {
     const pool = holdUniverse(UNI, 300).filter(s => px.has(s)), vq = await valuationQuotes(pool).catch(() => ({}));
@@ -954,13 +956,17 @@ export async function main() {
     console.log("⏰ ABD piyasası kapalı — tarama yok.");
     { const P = nyParts(); await marketStep(st, nyDate(), P.mins, [], P.wd).catch(e => console.error("[Pano]", e?.message || e)); }   // temalar · takvim · içeriden alımlar kapalıyken de
     // Site "Tara": piyasa kapalıyken de dolu kalsın — son yayından 6 saat geçtiyse son kapanışlarla bir kez tara ve yaz
-    if (panelEnabled() && (!st.scanPubTs || Date.now() - st.scanPubTs > 6 * 3600e3) && !(Date.now() - (st.scanTryTs || 0) < 3600e3)) {
+    let allC = [];
+    const needAim = !st.aim && isOn(st.prefs, "model10") && Date.now() - (st.aimTryTs || 0) > 3600e3;   // model portföy hiç kurulmadıysa kapalıyken de son kapanışlarla kur (saatte en çok 1 deneme)
+    if (needAim) st.aimTryTs = Date.now();
+    if (needAim || (panelEnabled() && (!st.scanPubTs || Date.now() - st.scanPubTs > 6 * 3600e3) && !(Date.now() - (st.scanTryTs || 0) < 3600e3))) {
       st.scanTryTs = Date.now();                                             // yazma başarısızsa her 10 dk'da tam tarama yapmasın (1 saatte 1 dene)
       try {
-        const spy = await ctx.spy(), { all } = await scanAll(SYMS, { liveMap: {}, spyRet60: spy.ret60 });
-        st.scanPubTs = 0; await scanPublishStep(st, all, nyDate());
+        const spy = await ctx.spy(); allC = (await scanAll(SYMS, { liveMap: {}, spyRet60: spy.ret60 })).all;
+        if (panelEnabled()) { st.scanPubTs = 0; await scanPublishStep(st, allC, nyDate()); }
       } catch (e) { console.error("[Tara]", e?.message || e); }
     }
+    { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks).catch(e => console.error("[Portföy]", e?.message || e)); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     await saveFiles({ [STATE_FILE]: st });
     return 3;
   }
