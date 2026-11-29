@@ -67,3 +67,19 @@ test("opsiyon motoru: vadeye göre ayrılır, çıkışı gelen / eski fikir dü
   assert.match(fmtOptBest(b), /NVDA CALL · 05\.12 190C/);
   assert.ok(!/SAT|short/i.test(fmtOptBest(b)));                                                              // yalnız alım
 });
+
+test("trade portföyü: tetik fiyatı görülmeyen açılış öncesi planı işlem sayılmaz", () => {
+  const t = { hz: "intra", sym: "A", dir: "C", d: "2026-11-03", entry: 104, target: 108, stop: 101, trig: true, res: null };
+  settleTrade(t, bars, "2026-11-30"); assert.equal(t.res, "YOK");                                           // gün yükseği 103 < 104
+  const u = { hz: "intra", sym: "A", dir: "C", d: "2026-11-04", entry: 104, target: 108, stop: 101, trig: true, res: null };
+  settleTrade(u, bars, "2026-11-30"); assert.equal(u.res, "SÜRE");                                          // tetiklendi, gün sonu kapanış
+  const s = tradeSummary([t, u], () => null, D("2026-11-10"));
+  assert.equal(s.intra.n, 1);                                                                               // "YOK" istatistiğe girmez
+  const today = { hz: "intra", sym: "A", dir: "C", d: "2026-11-05", entry: 200, trig: true, res: null };
+  assert.equal(settleTrade(today, bars, "2026-11-05"), false);                                               // gün bitmeden karar yok
+});
+
+test("opsiyon motoru: kontratı bulunamayan sabah çağrısı da görünür (ATM)", () => {
+  const b = optBest({ morning: [{ d: "2026-11-30", sym: "SPY", estOpen: 684.4, K: null }] }, Date.parse("2026-11-30T15:00:00Z"), "2026-11-30");
+  assert.equal(b.idx[0].contract, "ATM 684C");
+});

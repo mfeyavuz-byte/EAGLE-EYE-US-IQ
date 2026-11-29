@@ -16,7 +16,7 @@ export function optBest({ fast = [], exits = {}, morning = [], ideas = [] }, now
       why: it.src === "setup" ? `ölçülmüş kurulum: ${it.setup}` : it.kind === "burst" ? "ani hareket" : "dönüş", score: it.src === "setup" ? 2 : 1, ts: it.ts };
     out[["SPY", "QQQ"].includes(it.sym) ? "idx" : "intra"].push(x);
   }
-  for (const m of morning) if (m.d === today && m.K) out.idx.push({ sym: m.sym, dir: "C", contract: `${fmtExp(m.exp)} ${m.K}C`, S: m.estOpen ?? null, target: m.target, stop: m.stop, why: "sabah çağrısı", score: 1.5, ts: Date.parse(today + "T13:00:00Z") });
+  for (const m of morning) if (m.d === today) out.idx.push({ sym: m.sym, dir: "C", contract: m.K ? `${fmtExp(m.exp)} ${m.K}C` : m.estOpen ? `ATM ${Math.round(m.estOpen)}C` : null, S: m.estOpen ?? null, target: m.target, stop: m.stop, why: "sabah çağrısı", score: 1.5, ts: Date.parse(today + "T13:00:00Z") });
   for (const o of ideas) {
     const age = (Date.parse(today) - Date.parse(o.d)) / 864e5;
     if (!OPT_HZ[o.hz] || age > (o.hz === "long" ? 7 : 5)) continue;

@@ -316,7 +316,8 @@ async function portfolioStep(st, today, mins, all, wd, ideaBooks) {
       const prev = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
       if (prev) { (st.aimHist ||= []).push({ d: st.aim.d, ...prev }); if (st.aimHist.length > 52) st.aimHist.shift(); }
       const C = Object.fromEntries(cands.map(x => [x.sym, x]));
-      st.aim = { d: today, wk: weekKey(today), by, spy0: spyNow, picks: pick.map(p => ({ sym: p.sym, px0: C[p.sym].price, fpe: C[p.sym].fpe, gr: +C[p.sym].gr.toFixed(4), why: p.why })) };
+      // hafta sonu kurulursa o haftaya sayılır (Pazartesi yeniden kurulmaz)
+      st.aim = { d: today, wk: weekKey(wd === "Sun" || wd === "Sat" ? shiftDays(today, wd === "Sat" ? 2 : 1) : today), by, spy0: spyNow, picks: pick.map(p => ({ sym: p.sym, px0: C[p.sym].price, fpe: C[p.sym].fpe, gr: +C[p.sym].gr.toFixed(4), why: p.why })) };
       for (const p of st.aim.picks) tb(st, { hz: "q", src: "Model 10", sym: p.sym, d: today, entry: p.px0 });
       await sendTG(fmtAim(st.aim, null, prev), { panel: "model" });
       console.log(`[Model 10] ${by} · ${st.aim.picks.map(p => p.sym).join(" ")}`);
@@ -394,7 +395,7 @@ export async function userCommand(st, cmd, args) {
     await sendTG(`🔔 Cihaz eklendi (${st.pushSubs.length}/5). Test bildirimi: ${r.some(x => x.status === 201 || x.status === 200) ? "✅ gönderildi" : "⚠ gönderilemedi (" + r.map(x => x.status).join(",") + ")"}. Kapatmak için: /bildirim kapat`);
     return true;
   }
-  if (cmd === "/model10") { await sendTG(st.aim ? fmtAim(st.aim) : "🧠 Model portföy henüz kurulmadı (haftanın ilk işlem günü 10:00 NY sonrası)."); return true; }
+  if (cmd === "/model10") { await sendTG(st.aim ? fmtAim(st.aim) : "🧠 Model portföy bir sonraki taramada kurulur (sonra her hafta, ilk işlem günü 10:00 NY sonrası yenilenir)."); return true; }
   if (cmd === "/trade") { await sendTG(fmtTrades(tradeSummary(st.tradeBook || [], s => dailyCache.get(s)?.at(-1)?.close ?? null))); return true; }
   if (cmd === "/opsiyonlar") { await sendTG(fmtOptBest(optBest({ fast: CUR_FAST, exits: CUR_EXITS, morning: st.morning?.book || [], ideas: st.optIdeas || [] }))); return true; }
   if (cmd === "/karnem") { await sendTG(myStats(st.myTrades) || "👤 Henüz fiyatlı kapanmış işlem yok. Satarken fiyat yaz: /sattim SPY 600C 3.10"); return true; }
@@ -441,7 +442,7 @@ async function premarketStep(st) {
   console.log(`[Açılış öncesi] Alpaca ${Object.values(qa).filter(fresh).length} · Yahoo ${Object.values(qy).filter(fresh).length} taze fiyat · hareketli ${list.length}`);
   if (!list.length) return;
   for (const x of list) x.news = (await news(x.sym, 1).catch(() => []))[0]?.headline || null;
-  if (await sendTG(fmtPmMovers(list), { panel: "premarket" })) for (const x of list) tb(st, { hz: "intra", src: "Açılış öncesi", sym: x.sym, dir: x.dir, d: today, entry: x.entry, target: x.target, stop: x.stop });
+  if (await sendTG(fmtPmMovers(list), { panel: "premarket" })) for (const x of list) tb(st, { hz: "intra", src: "Açılış öncesi", sym: x.sym, dir: x.dir, d: today, entry: x.entry, target: x.target, stop: x.stop, trig: true });
 }
 // Gün sonu (16:05–18:00 NY, günde 1): tek satır karne
 async function eodStep(st, books) {
