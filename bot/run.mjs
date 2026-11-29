@@ -47,7 +47,8 @@ import { pmMovers, fmtPmMovers, fmtEod } from "./daily.mjs";
 import { HOLD_FILE, HOLD, holdUniverse, indicators, holdPick, pickList, fmtHold, weekKey } from "./hold.mjs";
 import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sectorLead20, settleTa, fmtTaBook, riskOff } from "./ta.mjs";
 import { keyState, pausedList, keyLabel } from "./guard.mjs";
-import { writeTaKarne, writeTaRecent } from "./panel.mjs";
+import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel.mjs";
+import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
@@ -262,6 +263,23 @@ async function marketStep(st, today, mins, all, wd) {
   }
 }
 const nyAddDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+
+// SİTE "TARA" SEKMESİ: tarama özeti 20 dk'da bir panel Gist'ine (scan.json). Yalnız piyasa verisi.
+async function scanPublishStep(st, all, today) {
+  if (!panelEnabled() || !all?.length || (st.scanPubTs && Date.now() - st.scanPubTs < 20 * 60e3)) return;
+  const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []), ir120 = spy.length > 121 ? spy.at(-1).close / spy.at(-121).close - 1 : 0;
+  const secs = [...new Set(Object.values(SECTOR_ETF))], last = { SPY: spy.length > 21 ? spy.at(-1).close / spy.at(-21).close - 1 : null };
+  for (const e of secs) { const d = dailyCache.get(e) || await fetchDaily(e).catch(() => []); last[e] = d.length > 21 ? d.at(-1).close / d.at(-21).close - 1 : null; }
+  const earn = new Set(Object.values(st.cal?.earn || {}).flat().map(x => x.sym));
+  const rows = buildScanRows(all, s => dailyCache.get(s), {
+    sec: s => UNI.meta?.[s]?.sec || null, earn, lead: sectorLead20(last), etfOf: sec => SECTOR_ETF[sec],
+    momOf: (s, r) => r.length >= 260 && !!holdPick("MOM", r, indicators(r), r.length - 1, ir120),
+    revOf: r => !!reboundSignal(r, { deep: 2 }),
+    taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prep(r), r.length - 1).map(x => x.name + x.dir))] : []),
+  });
+  if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
+  console.log(`[Tara] ${rows.length} hisse siteye yazıldı`);
+}
 // ---------- Kullanıcı komutları: ayarlar, hesap, pozisyonlar ----------
 export async function userCommand(st, cmd, args) {
   if (cmd === "/ayarlar") {
@@ -882,6 +900,9 @@ export async function main() {
   }
   // --- SENİN POZİSYONLARIN: her çalıştırmada (~10 dk) uyarı kontrolü ---
   await myPosStep(st, today).catch(e => console.error("[Pozisyon]", e?.message || e));
+
+  // --- SİTE TARA SEKMESİ (20 dk'da bir) ---
+  await scanPublishStep(st, all, today).catch(e => console.error("[Tara]", e?.message || e));
 
   // --- PİYASA PANOSU (temalar, hareketliler, takvim, opsiyon akışı, içeriden alımlar) ---
   await marketStep(st, today, mins, all, nyParts().wd).catch(e => console.error("[Pano]", e?.message || e));

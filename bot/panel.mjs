@@ -78,11 +78,11 @@ export async function loadPanel() {
     return JSON.parse(txt);
   } catch { return null; }
 }
-export async function publishPanel(snap) {
+export async function publishPanel(snap, name = PANEL_FILE) {
   if (!panelEnabled()) return false;
   try {
     const r = await fetch(`https://api.github.com/gists/${PID}`, { method: "PATCH", headers: { ...H(), "content-type": "application/json" },
-      body: JSON.stringify({ files: { [PANEL_FILE]: { content: JSON.stringify(snap) } } }) });
+      body: JSON.stringify({ files: { [name]: { content: JSON.stringify(snap) } } }) });
     if (!r.ok) console.error("[panel] yazılamadı", r.status);
     return r.ok;
   } catch (e) { console.error("[panel]", e?.message || e); return false; }
