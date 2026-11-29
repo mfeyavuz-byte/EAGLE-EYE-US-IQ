@@ -22,6 +22,8 @@
   header h1 { font-size: 16px; margin: 0; letter-spacing: .3px; }
   header h1 b { color: var(--gold); }
   .pill { margin-left: auto; font-size: 12px; padding: 4px 9px; border-radius: 99px; background: var(--card2); color: var(--mut); white-space: nowrap; }
+  .sess { position: sticky; top: calc(env(safe-area-inset-top) + 49px); z-index: 4; background: var(--card); border-bottom: 1px solid var(--line); font-size: 12.5px; padding: 6px 16px; color: var(--mut); text-align: center; }
+  .sess b { color: var(--tx); }
   .pill.ok { color: var(--up); } .pill.old { color: var(--warn); } .pill.err { color: var(--dn); }
   main { padding: 12px 16px calc(env(safe-area-inset-bottom) + 84px); max-width: 760px; margin: 0 auto; }
   section { display: none; } section.on { display: block; }
@@ -53,6 +55,7 @@
 </head>
 <body>
 <header><h1>🦅 EAGLE-EYE <b>US</b></h1><span id="st" class="pill">yükleniyor…</span></header>
+<div id="sess" class="sess"></div>
 <main>
   <section id="today" class="on"></section>
   <section id="stocks"></section>
@@ -196,6 +199,21 @@ try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav 
 load(); setInterval(load, REFRESH);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(() => last && status(last), 30e3);
+// ABD SEANSI (23/5 işlem: 6 Ara 2026 21:00 ET'den itibaren gece seansı). Opsiyonlar yalnız 09:30–16:00 ET.
+function usSession(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })
+    .formatToParts(now).map(x => [x.type, x.value]));
+  const wd = p.weekday, m = (+p.hour % 24) * 60 + +p.minute, h = m / 60, on = now.getTime() >= Date.UTC(2026, 11, 7, 2, 0);
+  const wk = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(wd), left = t => { const d = t - m; return d >= 60 ? `${Math.floor(d / 60)} sa ${d % 60} dk` : `${d} dk`; };
+  if (on && ((wd !== "Fri" && wd !== "Sat" && h >= 21) || (wk && h < 4))) return `🌙 <b>Gece seansı</b> · yalnız hisse · opsiyon kapalı · normal seansa ${left(h >= 21 ? 570 + 1440 : 570).replace(/^(\d+) sa/, (x, a) => `${a} sa`)}`;
+  if (!wk) return `⏸ <b>Hafta sonu</b>${on ? " · gece seansı Pazar 21:00 ET'de açılır" : ""}`;
+  if (h >= 4 && m < 570) return `🌅 <b>Açılış öncesi</b> · opsiyon kapalı · açılışa ${left(570)}`;
+  if (m >= 570 && m < 960) return `🟢 <b>Normal seans</b> · opsiyon açık · kapanışa ${left(960)}`;
+  if (m >= 960 && h < 20) return `🌆 <b>Kapanış sonrası</b> · yalnız hisse · opsiyon kapalı`;
+  return on && wd !== "Fri" ? `⏸ <b>Günlük ara</b> (20:00–21:00 ET) · gece seansı ${left(1260)} sonra` : `⏸ <b>Kapalı</b>`;
+}
+const sessTick = () => { const el = document.getElementById("sess"); if (el) el.innerHTML = `🇺🇸 ${usSession()} · TR ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}`; };
+sessTick(); setInterval(sessTick, 30e3);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>

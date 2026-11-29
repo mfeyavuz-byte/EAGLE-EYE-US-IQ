@@ -49,7 +49,7 @@ export function movers(all, rowsOf, n = 8) {
     const r = rowsOf(a.sym); if (!r || r.length < 2 || !(r.at(-2).close > 0)) continue;
     xs.push({ sym: a.sym, px: a.price, chg: a.price / r.at(-2).close - 1, vp: a.volPace ?? null });
   }
-  return { up: [...xs].sort((a, b) => b.chg - a.chg).slice(0, n), dn: [...xs].sort((a, b) => a.chg - b.chg).slice(0, n),
+  return { up: xs.filter(x => x.chg > 0).sort((a, b) => b.chg - a.chg).slice(0, n), dn: xs.filter(x => x.chg < 0).sort((a, b) => a.chg - b.chg).slice(0, n),
     vol: xs.filter(x => x.vp >= 2.5).sort((a, b) => b.vp - a.vp).slice(0, n) };
 }
 

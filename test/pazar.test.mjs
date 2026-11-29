@@ -17,6 +17,7 @@ test("hareketliler: likit ve ≥ $5; en çok yükselen/düşen, olağandışı h
   const rows = { A: [{ close: 100 }, { close: 110 }], B: [{ close: 50 }, { close: 45 }], C: [{ close: 3 }, { close: 4 }] };
   const m = movers([{ sym: "A", price: 110, dollarVol: 5e7, volPace: 3 }, { sym: "B", price: 45, dollarVol: 5e7, volPace: 1 }, { sym: "C", price: 4, dollarVol: 5e7 }], s => rows[s]);
   assert.deepEqual([m.up[0].sym, m.dn[0].sym, m.vol.map(x => x.sym).join()], ["A", "B", "A"]);
+  assert.deepEqual([m.up.length, m.dn.length], [1, 1]);                  // yükselen düşenlerde, düşen yükselenlerde görünmez
 });
 
 test("olağandışı opsiyon: hacim ≥ 3× açık poz., ≥ 1000, prim ≥ $300K", () => {

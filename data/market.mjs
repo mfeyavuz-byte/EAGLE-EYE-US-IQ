@@ -32,6 +32,21 @@ export async function isMarketOpen(d = new Date()) {
 }
 
 export const nyDate = (d = new Date()) => nyParts(d).date;
+// 23 SAAT İŞLEM (Nasdaq + NYSE Arca, 6 Aralık 2026 Pazar 21:00 ET'den): gece 21:00–04:00 · açılış öncesi 04:00–09:30 · normal 09:30–16:00 ·
+// kapanış sonrası 16:00–20:00 · ara 20:00–21:00. Haftalık: Pazar 21:00 → Cuma 20:00. OPSİYONLAR yalnız normal seansta (09:30–16:00).
+// Öncesinde eski düzen: açılış öncesi 04:00–09:30, kapanış sonrası 16:00–20:00, gece işlem yok.
+export const OVERNIGHT_FROM = Date.UTC(2026, 11, 7, 2, 0);                    // 6 Ara 21:00 ET = 7 Ara 02:00 UTC
+export function sessionOf(d = new Date()) {
+  const { wd, mins } = nyParts(d), on = d.getTime() >= OVERNIGHT_FROM, h = mins / 60;
+  const night = on && ((wd === "Sun" && h >= 21) || (["Mon", "Tue", "Wed", "Thu"].includes(wd) && h >= 21) || (["Mon", "Tue", "Wed", "Thu", "Fri"].includes(wd) && h < 4));
+  if (night) return { k: "gece", lab: "🌙 Gece seansı", opt: false };
+  if (wd === "Sat" || wd === "Sun") return { k: "kapali", lab: "⏸ Hafta sonu", opt: false };
+  if (h >= 4 && mins < 570) return { k: "oncesi", lab: "🌅 Açılış öncesi", opt: false };
+  if (mins >= 570 && mins < 960) return { k: "normal", lab: "🟢 Normal seans", opt: true };
+  if (mins >= 960 && h < 20) return { k: "sonrasi", lab: "🌆 Kapanış sonrası", opt: false };
+  const pause = on && wd !== "Fri";                                          // Cuma 20:00 → hafta sonu kapanışı
+  return { k: pause ? "ara" : "kapali", lab: pause ? "⏸ Günlük ara (20:00–21:00 ET)" : "⏸ Kapalı", opt: false };
+}
 export const fmtTR = (d = new Date()) => d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" });
 
 // New York saatiyle dateIso günü h:m → UTC ms (yaz/kış saati otomatik)

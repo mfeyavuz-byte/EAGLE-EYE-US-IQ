@@ -12,10 +12,10 @@ import { logSignals, score, fmtSpotReport, checkExits, fmtExits, tradingDays, HO
 import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
 import { paperEnabled, runPaper, paperSummary } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
-import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR } from "../data/market.mjs";
-import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes } from "../data/yahoo.mjs";
+import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
+import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
-import { buildMorning, settleMorning, fmtMorningBook, MORNING } from "./morning.mjs";
+import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
 import { sendTG, sendPhoto, fetchCommands } from "./telegram.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
@@ -34,29 +34,24 @@ import { addIdeas, settle, stats, fmtStats, markBook, fmtClosed } from "../optio
 import { pathToFileURL } from "node:url";
 import { macroEvents, fmtMacroDay } from "./macro.mjs";
 import { IDEA_FILES, fmtIdeaReport } from "./ideabook.mjs";
-import { rankEdge, fmtSectors } from "./edge.mjs";
+import { rankEdge, fmtSectors, weakQuality, SECTOR_ETF } from "./edge.mjs";
 import { newsSentiment, newsTag } from "./news.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
-import { paperOptReport } from "./optpaper.mjs";
+import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips } from "./optpaper.mjs";
 import { tuneAll, fmtTune, TUNE_FILE } from "./tune.mjs";
-import { paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail } from "./optpaper.mjs";
 import { buildEarnings, straddleValue, fmtEarnBook, ER } from "./earnings.mjs";
 import { reboundSignal, fmtRebound, REB } from "./rebound.mjs";
 import { PREFS_FILE, isOn, applyPrefCmd, applyAcctCmd, prefsButtons } from "./prefs.mjs";
 import { parseBuy, checkPos, fmtPositions } from "./mypos.mjs";
 import { pmMovers, fmtPmMovers, fmtEod } from "./daily.mjs";
-import { paperTrips } from "./optpaper.mjs";
-import { closeTsOf, nyTs } from "../data/market.mjs";
-import { weakQuality } from "./edge.mjs";
 import { HOLD_FILE, HOLD, holdUniverse, indicators, holdPick, pickList, fmtHold, weekKey } from "./hold.mjs";
 import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sectorLead20, settleTa, fmtTaBook, riskOff } from "./ta.mjs";
 import { keyState, pausedList, keyLabel } from "./guard.mjs";
-import { SECTOR_ETF } from "./edge.mjs";
 import { writeTaKarne, writeTaRecent } from "./panel.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
-import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
+import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, readMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
 // RİSK RADARI (tamamlanmış günler): göstergeler + ölçümde güvenilir çıkanlardan alarm varsa ⚠
 export async function radarLine(today) {
   const f = await loadFiles([RADAR_FILE]).catch(() => READ_FAILED), stats = f === READ_FAILED ? null : f[RADAR_FILE];
@@ -76,8 +71,6 @@ export async function vixLine(today) {
   return fmtVix(c.at(-1), vixCall(vixConds(c, v3, c.length - 1), stats));
 }
 let CUR_FAST = [];                                                       // o anki gün içi defter (/aldim bot fikri mi?)
-import { fetchChart } from "../data/yahoo.mjs";
-import { pickTenor } from "./morning.mjs";
 import { earningsOn, reportDates } from "../data/nasdaq.mjs";
 // Haftalık rapor eki: sanal opsiyon hesabı (gerçek dolumlar, 7 gün) + eşik ayarı durumu
 async function weeklyIdeaExtras(st) {
@@ -365,7 +358,7 @@ async function eodStep(st, books) {
   if (!isOn(st.prefs, "gunsonu") || (!FS("gunsonu") && (await isTradingDay(today)) === false)) return;
   const d0 = nyTs(today, 0, 0), ideas = (books?.fast?.ideas || []).filter(it => it.ts >= d0);
   const paper = await paperTrips(1).catch(() => null);
-  const txt = fmtEod(ideas, paper, (st.taBook || []).filter(b => b.d === today).length);
+  const txt = fmtEod(ideas, paper, (st.taBook || []).filter(b => b.d === today).length, readMarket().movers);
   if (txt) await sendTG(txt, { panel: "gunsonu" });
 }
 
@@ -602,7 +595,13 @@ async function morningStep(st, ctx) {
   const thf = await loadFiles([THEME_FILE]).catch(() => READ_FAILED), thCfg = thf === READ_FAILED ? null : thf[THEME_FILE];
   const thRows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, (await fetchDaily(e).catch(() => [])).filter(r => nyParts(new Date(r.ts)).date < today)])));
   const th = fmtThemes(themeTable(thRows), thCfg), cal = wd === "Mon" && st.cal?.d ? fmtCalendar(st.cal.ev, st.cal.earn) : null;
-  if (await sendTG([text, vl, rl, th, macro, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
+  // Seans dışı fiyat (23/5 işlemde gece + açılış öncesi): SPY/QQQ dünkü kapanışa göre · bugünün bilançoları
+  const pq = await premarketQuotes(["SPY", "QQQ"]).catch(() => ({})), ext = ["SPY", "QQQ"].filter(s => pq[s]?.price > 0 && pq[s].prev > 0)
+    .map(s => `${s} ${pq[s].price.toFixed(2)} (${pq[s].price >= pq[s].prev ? "+" : "−"}%${Math.abs((pq[s].price / pq[s].prev - 1) * 100).toFixed(2)})`);
+  const er = (st.cal?.d === today ? st.cal.earn?.[today] : null) || [];
+  const extra = [ext.length ? `${sessionOf().lab}: ${ext.join(" · ")}` : null,
+    er.length ? `💼 Bugün bilanço: ${er.map(x => x.sym + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")} (↑ açılış öncesi · ↓ kapanış sonrası)` : null].filter(Boolean).join("\n") || null;
+  if (await sendTG([text, extra, vl, rl, th, macro, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
     st.morning.day = today;
     st.morning.book.push(...calls);
     st.om ||= initOptModel(today);
@@ -759,7 +758,8 @@ async function handleCommands(st, ivStore, ctx) {
         `IV geçmişi: ${Object.keys(ivStore).length} sembol · son kayıt ${st.lastIvDay || "yok"}`,
         `AL kuralı: momentum en iyi %${Math.round((1 - CFG.MOM_TOP) * 100)} · zirvenin %${Math.round((1 - CFG.HI52_MAX) * 100)}–${Math.round((1 - CFG.HI52_MIN) * 100)} altı · hacim ≥ ${usd(CFG.MIN_DVOL / 1e6)}M`,
         `Opsiyon: yalnız alım · put ${OCFG.PUTS ? "açık" : "kapalı"} · çıkış ${OCFG.LONG_TP != null ? "+%" + Math.round(OCFG.LONG_TP * 100) : "hedefsiz"} / ${OCFG.LONG_SL != null ? "−%" + Math.round(OCFG.LONG_SL * 100) : "stopsuz"} / ${OCFG.LONG_DTE}g`,
-        "", fmtFG(st.fg), "", fmtCalib(st.calib), ...(PANEL_URL ? ["", "🌐 Panel: " + PANEL_URL] : []),
+        "", fmtFG(st.fg), "", fmtCalib(st.calib), "", `Seans: ${sessionOf().lab} · opsiyon ${sessionOf().opt ? "AÇIK" : "kapalı (yalnız 09:30–16:00 ET)"}`,
+        ...(PANEL_URL ? ["", "🌐 Panel: " + PANEL_URL] : []),
       ].join("\n"));
     } else if (cmd.startsWith("/")) await sendTG(`Bilinmeyen komut: ${cmdRaw}\nKomut listesi: /yardim`);
   }

@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { predLogit } from "./setups.mjs";
 
 export const SETUPS_FILE = "abd_setups.json";
-export const ALLOW_RULE = { N: 40, M: 0.15, T: 2 };
 export const partOf = mins => (mins < 690 ? "sabah" : mins < 840 ? "öğle" : "öğleden sonra");
 // Gün tipi → işlem yönüne göre grup: trend yönünde "lehte", trende karşı "aleyhte", "yatay", diğer "karışık"
 export const dtGroup = (dt, dir) => (dt === "trend↑" ? (dir === "C" ? "lehte" : "aleyhte") : dt === "trend↓" ? (dir === "P" ? "lehte" : "aleyhte") : dt === "yatay" ? "yatay" : "karışık");
@@ -23,15 +22,6 @@ export function membersList() {
 export const MEMBERS = membersList();
 
 // (Eski biçim, testlerde kullanılıyor) satırlar → izinli liste
-export function buildAllow(rows, R = ALLOW_RULE) {
-  const ok = s => s.n >= R.N && s.m >= R.M && s.t >= R.T, out = [];
-  for (const r of rows || []) {
-    if (!r.name || r.name === "ESKİ_SKOR") continue;
-    if (ok(r)) out.push({ name: r.name, dir: r.dir, hor: r.hor, part: "tümü", dtg: "tümü", n: r.n, m: +r.m.toFixed(3), t: +r.t.toFixed(2) });
-    else for (const [p, s] of Object.entries(r.part || {})) if (ok(s)) out.push({ name: r.name, dir: r.dir, hor: r.hor, part: p, dtg: "tümü", n: s.n, m: +s.m.toFixed(3), t: +s.t.toFixed(2) });
-  }
-  return out;
-}
 
 // Bu kurulum şu an gönderilebilir mi? (gün parçası ve gün tipi eşleşmeli) En iyi (en yüksek test ortalaması) | null
 export function allowedFor(allow, name, dir, mins, dt = "erken") {
