@@ -10,7 +10,7 @@
 import { scanAll, analyze, spyReturn60, loadUniverse, dailyCache, CFG, setMomCuts } from "../spot/scan.mjs";
 import { logSignals, score, fmtSpotReport, checkExits, fmtExits, tradingDays, HOLD_DAYS } from "./spotbook.mjs";
 import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
-import { paperEnabled, runPaper, paperSummary, account as paperAccount, positions as paperPositions } from "./paper.mjs";
+import { paperEnabled, runPaper, paperSummary, account as paperAccount, positions as paperPositions, paperState } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart } from "../data/yahoo.mjs";
@@ -330,14 +330,16 @@ async function portfolioStep(st, today, mins, all, wd, ideaBooks) {
     st.tbDay = today;
   }
   let paper = null;
+  const pinfo = { key: alpacaEnabled(), auto: paperEnabled(), err: null, ts: Date.now() };          // site: anahtar var mı / hesap okunuyor mu (değer yok)
   if (alpacaEnabled()) {
     const [acc, pos] = await Promise.all([paperAccount().catch(() => null), paperPositions().catch(() => [])]);
+    if (!acc) pinfo.err = String(paperState.lastErr || "hesap okunamadı").replace(/[^\w .:/()-]/g, "").slice(0, 80);
     if (acc) paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity,
       pos: (pos || []).slice(0, 30).map(p => ({ sym: p.symbol, qty: +p.qty, avg: +p.avg_entry_price, px: +p.current_price, pl: +p.unrealized_pl, plp: +p.unrealized_plpc, opt: p.asset_class === "us_option" })) };
   }
   writeMarket({ aim: st.aim ? { ...st.aim, perf: aimPerf(st.aim, priceOf, spyNow), hist: (st.aimHist || []).slice(-12) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), opts: optBest({ fast: ideaBooks.fast?.ideas || [], exits: ideaBooks.fast?.exits || {}, morning: st.morning?.book || [], ideas: st.optIdeas || [] }, Date.now(), today),
-    ...(paper ? { paper } : {}) });
+    pinfo, ...(paper ? { paper } : {}) });
 }
 // ---------- Kullanıcı komutları: ayarlar, hesap, pozisyonlar ----------
 export async function userCommand(st, cmd, args) {
@@ -852,6 +854,9 @@ async function handleCommands(st, ivStore, ctx) {
         `Son tarama: ${ls ? ls.at : "yok"} · analiz edilen ${ls?.analyzed ?? 0}`,
         `Veri: ${st.data ? `${st.data.src} · canlı fiyat ${st.data.live}/${st.data.of} · medyan yaş ${st.data.medAgeMin ?? "—"} dk · ölçüm ${st.data.at}` : (alpacaEnabled() ? "Alpaca açık" : "Yahoo (gecikmeli)")}` +
           (st.data?.problem ? `\n⚠ ${st.data.problem}` : ""),
+        await (async () => { if (!alpacaEnabled()) return "🔑 Alpaca anahtarı: ❌ tanımlı değil (GitHub → Settings → Secrets → ALPACA_KEY_ID + ALPACA_SECRET_KEY)";
+          const acc = await paperAccount().catch(() => null);
+          return `🔑 Alpaca anahtarı: ✅ tanımlı · paper hesap: ${acc ? `✅ okundu (sanal bakiye $${Math.round(+acc.equity).toLocaleString("en-US")})` : `⚠ okunamadı (${String(paperState.lastErr || "?").slice(0, 60)})`} · otomatik paper işlem: ${paperEnabled() ? "açık" : "kapalı (PAPER_TRADE=1 değil)"}`; })(),
         "Kaynaklar: hisse canlı fiyat = Alpaca IEX · günlük mumlar = Alpaca SIP (15 dk gecikmeli; yoksa Yahoo) · opsiyon zinciri = Yahoo (~15 dk gecikmeli) · haber = Alpaca/Benzinga · Investing.com kullanılmaz.",
         `IV geçmişi: ${Object.keys(ivStore).length} sembol · son kayıt ${st.lastIvDay || "yok"}`,
         `AL kuralı: momentum en iyi %${Math.round((1 - CFG.MOM_TOP) * 100)} · zirvenin %${Math.round((1 - CFG.HI52_MAX) * 100)}–${Math.round((1 - CFG.HI52_MIN) * 100)} altı · hacim ≥ ${usd(CFG.MIN_DVOL / 1e6)}M`,

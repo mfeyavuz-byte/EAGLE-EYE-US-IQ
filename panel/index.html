@@ -241,8 +241,9 @@ function renderPort(MK) {
         (t.last.length ? `<div class="t" style="margin:8px 0 0"><span>Son kapananlar: ${t.last.map(x => `${esc(x.sym)} ${x.res === "HEDEF" ? "🎯" : x.res === "STOP" ? "🛑" : "⏱"} ${pct(x.ret)}`).join(" · ")}</span></div>` : "") + `</div>`; }).join("") +
     `<p class="note">Son 90 gün · Telegram: /trade</p>`;
   const P = MK.paper;
-  $("#pPaper").innerHTML = `<h2>🧾 Alpaca paper (sanal hesap)</h2>` + (!P ? `<div class="empty">Alpaca paper bağlı değil ya da henüz özet yok (bot 10 dk'da bir yazar).</div>` :
-    `<div class="card"><div class="stats">${stat("Sanal bakiye", "$" + Math.round(P.equity).toLocaleString("en-US"))}${stat("Nakit", "$" + Math.round(P.cash).toLocaleString("en-US"))}${stat("Bugün", (P.day >= 0 ? "+$" : "−$") + Math.abs(Math.round(P.day)).toLocaleString("en-US"), sg(P.day))}</div><div class="t" style="margin:6px 0 0"><span>${ago(P.ts)}</span><span>${P.pos.length} pozisyon</span></div></div>` +
+  const PI = MK.pinfo;
+  $("#pPaper").innerHTML = `<h2>🧾 Alpaca paper (sanal hesap)</h2>` + (!P ? `<div class="empty">${!PI ? "Henüz özet yok (bot 10 dk'da bir yazar)." : !PI.key ? "🔑 Alpaca anahtarı tanımlı değil — GitHub → Settings → Secrets and variables → Actions → ALPACA_KEY_ID ve ALPACA_SECRET_KEY (paper hesabın anahtarları)." : `⚠ Anahtar tanımlı ama paper hesap okunamadı: ${esc(PI.err || "?")}`}</div>` :
+    `<div class="card"><div class="stats">${stat("Sanal bakiye", "$" + Math.round(P.equity).toLocaleString("en-US"))}${stat("Nakit", "$" + Math.round(P.cash).toLocaleString("en-US"))}${stat("Bugün", (P.day >= 0 ? "+$" : "−$") + Math.abs(Math.round(P.day)).toLocaleString("en-US"), sg(P.day))}</div><div class="t" style="margin:6px 0 0"><span>${ago(P.ts)}${PI ? ` · otomatik işlem ${PI.auto ? "açık" : "kapalı"}` : ""}</span><span>${P.pos.length} pozisyon</span></div></div>` +
     (P.pos.length ? `<div class="card">${P.pos.map(x => `<div class="row"><span class="sym">${x.opt ? esc(occ(x.sym)) : symA(x.sym)}</span><span class="kv">ort ${(+x.avg).toFixed(2)} → ${(+x.px).toFixed(2)}</span><span class="${sg(x.plp)}">${pct(x.plp)}</span></div>`).join("")}</div>` : `<div class="empty">Açık pozisyon yok.</div>`)) +
     `<p class="note">Gerçek para değil · Telegram: /portfoy</p>`;
 }
