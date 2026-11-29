@@ -215,7 +215,7 @@ const nextTradingDayIso = d => { const t = new Date(d + "T12:00:00Z"); t.setUTCD
 // ---------- PİYASA PANOSU: temalar · hareketliler · takvim · olağandışı opsiyon hacmi · içeriden alımlar ----------
 async function marketStep(st, today, mins, all, wd) {
   const now = Date.now(), weekday = wd !== "Sat" && wd !== "Sun";
-  writeMarket({ movers: movers(all, s => dailyCache.get(s)), moversTs: now });                       // her taramada
+  if (all?.length) writeMarket({ movers: movers(all, s => dailyCache.get(s)), moversTs: now });       // yalnız tarama yapıldıysa
   if (!st.thTs || now - st.thTs > 30 * 60e3) {                                                       // temalar 30 dk'da bir
     const rows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, await fetchDaily(e).catch(() => [])])));
     const tbl = themeTable(rows); if (tbl.length) { writeMarket({ themes: tbl, themesTs: now }); st.thTs = now; }
@@ -852,6 +852,7 @@ export async function main() {
   const open = await isMarketOpen();
   if (!open && !FORCE) {
     console.log("⏰ ABD piyasası kapalı — tarama yok.");
+    { const P = nyParts(); await marketStep(st, nyDate(), P.mins, [], P.wd).catch(e => console.error("[Pano]", e?.message || e)); }   // temalar · takvim · içeriden alımlar kapalıyken de
     await saveFiles({ [STATE_FILE]: st });
     return 3;
   }
