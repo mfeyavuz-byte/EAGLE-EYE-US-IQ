@@ -61,6 +61,7 @@
   .tg { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--pist2); color: var(--gold); margin: 2px 0 2px 4px; }
   .sdet .tg { font-size: 12px; margin: 3px 4px 0 0; }
   .tvbox { min-height: 48px; margin: -2px -4px 0; }
+  .pbtn { margin-top: 10px; font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--pist); color: var(--tx); cursor: pointer; }
   .sdet { background: #f7faf7; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; font-size: 14px; }
   .sdet .stats { grid-template-columns: repeat(3, 1fr); margin: 8px 0; }
   .setup code { background: var(--card2); padding: 2px 6px; border-radius: 6px; }
@@ -175,6 +176,8 @@ function render(p) {
     block(feed, "karar", "Haftalık karar (kal / kapat)", "Her Cuma haftalık raporla gelir.") +
     block(feed, "gunsonu", "Gün sonu", "Kapanıştan sonra gelir.") +
     (feed.some(x => x.cat === "karne") ? `<h2>Durdurma bildirimleri</h2>` + feed.filter(x => x.cat === "karne").slice(-5).reverse().map(x => card(x)).join("") : "") +
+    `<h2>🔔 Telefon bildirimleri</h2><div class="card"><div class="txt">Önemli fikirler, çıkışlar ve formasyonlar telefonuna doğrudan bildirim olarak gelsin.</div>
+      <button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut"></div></div>` +
     `<p class="note">Telegram'daki bot mesajlarının aynısı · yalnız piyasa fikirleri (hesap ve pozisyon bilgisi yok)</p>`;
 }
 
@@ -242,6 +245,29 @@ $("#chips").onclick = e => { const b = e.target.closest("button"); if (!b) retur
 $("#q").oninput = () => { const q = $("#q").value.trim().toUpperCase(); scanOpen = SCAN?.rows?.some(x => x.s === q) ? q : scanOpen; renderScan(); };
 $("#sort").onchange = renderScan;
 $("#scanList").onclick = e => { const r = e.target.closest(".srow"); if (!r) return; scanOpen = scanOpen === r.dataset.s ? null : r.dataset.s; renderScan(); };
+
+
+// ---------- TELEFON BİLDİRİMİ: abone ol → kod → Telegram'a /bildirim KOD ----------
+const u8 = b => { const s = atob(b.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function enablePush() {
+  const out = $("#pushOut"), say = h => { out.innerHTML = h; };
+  const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+    return say(ios && !standalone ? "📲 iPhone'da önce Safari → Paylaş → <b>Ana Ekrana Ekle</b>, sonra ana ekrandaki simgeden açıp tekrar dene (iOS 16.4+)." : "Bu tarayıcı bildirim desteklemiyor.");
+  const key = last?.market?.vapid;
+  if (!key) return say("Bot anahtarı henüz yayınlanmadı — birkaç dakika sonra tekrar dene.");
+  if ((await Notification.requestPermission()) !== "granted") return say("Bildirim izni verilmedi. Ayarlar → Bildirimler'den açabilirsin.");
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) }));
+    const code = "/bildirim " + b64u(JSON.stringify(sub.toJSON()));
+    say(`<div class="t" style="margin:6px 0">Son adım: bu satırı kopyala ve Telegram'da bota gönder.</div><textarea readonly style="width:100%;height:84px;font:12px monospace;border:1px solid var(--line);border-radius:8px;padding:6px">${esc(code)}</textarea>
+      <button id="pushCopy" class="pbtn">📋 Kopyala</button>`);
+    $("#pushCopy").onclick = async () => { try { await navigator.clipboard.writeText(code); $("#pushCopy").textContent = "✅ Kopyalandı"; } catch { out.querySelector("textarea").select(); } };
+  } catch (e) { say("Abonelik oluşturulamadı: " + esc(e.message || e)); }
+}
+document.addEventListener("click", e => { if (e.target.closest("#pushBtn")) enablePush(); });
 
 let last = null;
 async function load() {

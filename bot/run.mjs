@@ -49,6 +49,7 @@ import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sec
 import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel.mjs";
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
+import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
@@ -322,6 +323,22 @@ export async function userCommand(st, cmd, args) {
     await sendTG(`✔ ${p.sym} ${p.K}${p.type} takipten çıkarıldı${sell > 0 ? ` · sonuç ${sell >= p.px ? "+" : "−"}%${Math.abs(Math.round((sell / p.px - 1) * 100))} (${sell >= p.px ? "+" : "−"}$${Math.abs(Math.round((sell - p.px) * 100 * p.qty))})` : ""}.`);
     return true;
   }
+  if (cmd === "/bildirim") {
+    const a0 = String(args[0] || "").toLowerCase();
+    if (a0 === "kapat") { st.pushSubs = []; writePushLocal(st.vapid, []); await sendTG("🔕 Telefon bildirimleri kapatıldı."); return true; }
+    if (a0 === "test" || !a0) {
+      const r = st.pushSubs?.length ? await sendPush("🔔 EAGLE-EYE test", "Telefon bildirimleri çalışıyor.") : [];
+      await sendTG(st.pushSubs?.length ? `🔔 ${st.pushSubs.length} cihaza test gönderildi: ${r.map(x => x.status === 201 || x.status === 200 ? "✅" : `⚠ ${x.status}`).join(" ")}`
+        : "🔔 Henüz kayıtlı cihaz yok. Sitede Karne → 🔔 Bildirimleri aç → çıkan kodu /bildirim KOD olarak gönder."); return true;
+    }
+    const sub = parseSubCode(args.join(""));
+    if (!sub) { await sendTG("⚠ Kod okunamadı. Sitedeki kodu eksiksiz kopyalayıp /bildirim KOD olarak gönder."); return true; }
+    st.pushSubs = [...(st.pushSubs || []).filter(s => s.endpoint !== sub.endpoint), sub].slice(-5);
+    writePushLocal(st.vapid, st.pushSubs);
+    const r = await sendPush("🔔 EAGLE-EYE bildirimleri açık", "Önemli fikirler, çıkışlar ve formasyonlar artık telefonuna gelecek.");
+    await sendTG(`🔔 Cihaz eklendi (${st.pushSubs.length}/5). Test bildirimi: ${r.some(x => x.status === 201 || x.status === 200) ? "✅ gönderildi" : "⚠ gönderilemedi (" + r.map(x => x.status).join(",") + ")"}. Kapatmak için: /bildirim kapat`);
+    return true;
+  }
   if (cmd === "/karnem") { await sendTG(myStats(st.myTrades) || "👤 Henüz fiyatlı kapanmış işlem yok. Satarken fiyat yaz: /sattim SPY 600C 3.10"); return true; }
   if (cmd === "/tutus") { await sendTG(st.holdLast?.txt ? `${st.holdLast.txt}\n(liste tarihi ${st.holdLast.d})` : "📈 Tutuş listesi henüz yok (haftanın ilk işlem günü ~15:30 NY gelir; yalnız ölçüm geçtiyse)."); return true; }
   if (cmd === "/pozisyonlarim") { await sendTG(fmtPositions(st.mypos, await myPosValues(st.mypos))); return true; }
@@ -518,6 +535,7 @@ const HELP = [
   "/ayarlar — hangi mesajlar gelsin (aç/kapat) · /hesap 25000 1 — hesap ve işlem başı risk % → mesajlarda kontrat sayısı",
   "Teknik formasyonlar (Elliott, düşen trend kırılımı, dipten dönüş) ve 200 haftalık ortalama uyarıları her gün 15:30 NY'de (kapanışa 30 dk kala; TR kışın 23:30, yazın 22:30) otomatik gelir",
   "Piyasa panosu: temalar ve VIX/risk radarı sabah mesajında · olağandışı opsiyon hacmi 14:30 NY · içeriden toplu alımlar sabah · takvim Pazartesi",
+  "/bildirim KOD — telefona doğrudan bildirim (sitede Karne → 🔔) · /bildirim test · /bildirim kapat",
   "/karnem — senin işlemlerinin sonucu (bot fikriyle / kendi kararınla) · haftalık karar raporu her Cuma otomatik gelir",
   "/tutus — 1–2 ay tutuş listesi (momentum liderleri; haftada 1 otomatik gelir)",
   "/fikirkarne — gün içi fikirler (ani hareket, kurulumlar), formasyon ve 200 haftalık ortalama fikirlerinin gerçek sonuçları",
@@ -856,7 +874,11 @@ export async function main() {
   // Tembel bağlam: komutlar gerektiğinde bir kez hesaplanır
   let _r = null, _spy = null;
   const ideaBooks = { fast: files[IDEA_FILES.fast] };
-  CUR_FAST = ideaBooks.fast?.ideas || [];                 // 15 dk artık plan: fikir defteri yok
+  CUR_FAST = ideaBooks.fast?.ideas || [];
+  // TELEFON BİLDİRİMİ (web push): anahtar bir kez üretilir (özel durum dosyasında), açık anahtar siteye; biten abonelikler temizlenir
+  st.vapid ||= genVapid(); st.pushSubs ||= [];
+  { const dead = readPushLocal()?.dead || []; if (dead.length) st.pushSubs = st.pushSubs.filter(s => !dead.includes(s.endpoint)); }
+  writePushLocal(st.vapid, st.pushSubs); writeMarket({ vapid: st.vapid.pub });                 // 15 dk artık plan: fikir defteri yok
   const ctx = { r: async () => (_r ??= await riskFreeRate()), spy: async () => (_spy ??= await spyReturn60()), ideas: ideaBooks };
 
   await handleCommands(st, ivStore, ctx);

@@ -3,6 +3,7 @@
 // ÖNEMLİ: Bu bot için AYRI bir token kullan (bist-bot ile aynı token'ı iki workflow okursa komutlar kaybolur).
 import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 import { panelRecord, sanitize } from "./panel.mjs";
+import { sendPush } from "./webpush.mjs";
 const TOKEN = process.env.TG_TOKEN || "";
 export const CHAT = process.env.TG_CHAT || "";
 const DRY = process.env.DRY_RUN === "1";
@@ -69,8 +70,10 @@ export async function sendTG(text, { buttons = null, panel = null } = {}) {
 // TELEFON BİLDİRİMİ (isteğe bağlı): NTFY_TOPIC secret'ı varsa önemli fikirler ntfy uygulamasına da gider (kişisel satırlar silinir).
 const NTFY = process.env.NTFY_TOPIC || "", PUSH_CATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus"]);
 async function pushPhone(cat, text) {
-  if (!NTFY || !PUSH_CATS.has(cat)) return;
+  if (!PUSH_CATS.has(cat)) return;
   const t = sanitize(text), [title, ...rest] = t.split("\n");
+  await sendPush(title, rest.join("\n"), { tag: cat, urgent: cat === "cikis" }).catch(e => console.error("[push]", e?.message || e));   // telefona kurulu site
+  if (!NTFY) return;
   try {
     await fetch(`https://ntfy.sh/${encodeURIComponent(NTFY)}`, { method: "POST", body: rest.join("\n").slice(0, 3500) || title,
       headers: { Title: encodeURIComponent(title.slice(0, 120)), "X-Title-Encoding": "url", Priority: cat === "cikis" ? "high" : "default", Tags: "eagle" } });
