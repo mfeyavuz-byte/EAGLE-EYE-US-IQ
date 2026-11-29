@@ -57,7 +57,9 @@ export function popLong(type, S, K, prem, T, sigma, mu = 0) {
 export function pickTenor(chain, lo, hi, type, delta) {
   const ex = (chain?.expiries || []).filter(e => e.dte >= lo && e.dte <= hi).sort((a, b) => a.dte - b.dte)[0];
   if (!ex) return null;
-  const c = ((type === "P" ? ex.puts : ex.calls) || []).filter(o => o.delta != null && o.mid > 0 && o.ask >= o.bid)
+  const all = ((type === "P" ? ex.puts : ex.calls) || []).filter(o => o.delta != null && o.mid > 0 && o.ask >= o.bid);
+  // kontrat kalitesi: önce likit olanlar (alış-satış farkı dar, açık pozisyon yeterli); likit yoksa fark ≤ %20 olanlar; ikisi de yoksa fikir verilmez
+  const liq = all.filter(o => o.liquid), c = (liq.length ? liq : all.filter(o => o.liquid === undefined || (o.spreadPct ?? 1) <= 0.2))
     .sort((a, b) => Math.abs(Math.abs(a.delta) - delta) - Math.abs(Math.abs(b.delta) - delta))[0];
   if (!c) return null;
   return { ex, c, S: chain.S, prem: +(c.mid + 0.3 * (c.ask - c.bid)).toFixed(2), expD: new Date(ex.exp * 1e3).toISOString().slice(0, 10) };

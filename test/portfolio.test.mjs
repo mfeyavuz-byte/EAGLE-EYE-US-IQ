@@ -83,3 +83,81 @@ test("opsiyon motoru: kontratı bulunamayan sabah çağrısı da görünür (ATM
   const b = optBest({ morning: [{ d: "2026-11-30", sym: "SPY", estOpen: 684.4, K: null }] }, Date.parse("2026-11-30T15:00:00Z"), "2026-11-30");
   assert.equal(b.idx[0].contract, "ATM 684C");
 });
+
+import { addOpt, settleOpt, optStats, learnAdj, OB } from "../bot/optbook.mjs";
+import { optMath } from "../bot/optbest.mjs";
+import { pickTenor } from "../bot/morning.mjs";
+import { aimAlertLines, nedenText, fmtWeekly } from "../bot/portfolio.mjs";
+import { readFileSync } from "node:fs";
+
+test("opsiyon karnesi: opsiyon değeri BS ile; hedefte kazanç, stopta kayıp; eksik kontrat kaydedilmez", () => {
+  const b = [];
+  assert.ok(!addOpt(b, { hz: "swing", sym: "A", dir: "C", d: "2026-11-02", K: 100 }));                       // prim/iv yok
+  assert.ok(addOpt(b, { src: "Dönüş", hz: "swing", sym: "A", dir: "C", d: "2026-11-02", S: 100, K: 100, exp: "2026-12-18", prem: 4, iv: 0.3, target: 105, stop: 96 }));
+  assert.ok(!addOpt(b, { src: "Dönüş", hz: "swing", sym: "A", dir: "C", d: "2026-11-03", S: 100, K: 100, exp: "2026-12-18", prem: 4, iv: 0.3 }));  // açık tekrar
+  settleOpt(b[0], bars, "2026-11-30");
+  assert.equal(b[0].res, "HEDEF"); assert.equal(b[0].end, "2026-11-04"); assert.ok(b[0].ret > 0.2);
+  const p = { src: "X", hz: "swing", sym: "A", dir: "P", d: "2026-11-02", S: 100, K: 100, exp: "2026-12-18", prem: 4, iv: 0.3, stop: 103, res: null };
+  settleOpt(p, bars, "2026-11-30"); assert.equal(p.res, "STOP"); assert.ok(p.ret < -0.2);
+  const s = optStats([...b, p], Date.parse("2026-11-10"));
+  assert.equal(s.all.n, 2); assert.equal(s.src["Dönüş"].win, 1);
+});
+
+test("öğrenme: az örnekte etki yok; iyi kaynak öne, çok kötü kaynak durur", () => {
+  assert.deepEqual(learnAdj({ n: 3, win: 1, avg: 1 }), { adj: 0, pause: false });
+  assert.ok(learnAdj({ n: 10, win: 0.7, avg: 0.3 }).adj > 0.4);
+  assert.equal(learnAdj({ n: OB.PAUSE_N, win: 0.25, avg: -0.4 }).pause, true);
+  const ideas = [{ src: "İyi", hz: "swing", sym: "A", dir: "C", d: "2026-11-29", score: 1 }, { src: "Kötü", hz: "swing", sym: "B", dir: "C", d: "2026-11-29", score: 1.5 },
+    { src: "Orta", hz: "swing", sym: "C", dir: "C", d: "2026-11-29", score: 1.2 }];
+  const b = optBest({ ideas, learn: { İyi: { n: 10, win: 0.7, avg: 0.3 }, Kötü: { n: 12, win: 0.2, avg: -0.5 } } }, Date.parse("2026-11-30T15:00:00Z"), "2026-11-30");
+  assert.deepEqual(b.swing.map(x => x.sym), ["A", "C"]); assert.deepEqual(b.paused, ["Kötü"]);
+  assert.match(fmtOptBest(b), /durdurulan: Kötü/);
+});
+
+test("opsiyon motoru: sektör başına en çok 2; risk kapalıda CALL geriye; başa baş hesabı", () => {
+  const ideas = ["A", "B", "C", "D"].map((s, i) => ({ src: "F", hz: "swing", sym: s, dir: i === 3 ? "P" : "C", d: "2026-11-29", score: 2 - i * 0.1 }));
+  const sec = s => (s === "D" ? "Y" : "X");
+  let b = optBest({ ideas, secOf: sec }, Date.parse("2026-11-30T15:00:00Z"), "2026-11-30");
+  assert.deepEqual(b.swing.map(x => x.sym), ["A", "B", "D"]);
+  b = optBest({ ideas: [{ hz: "swing", sym: "A", dir: "C", d: "2026-11-29", score: 1.2 }, { hz: "swing", sym: "Z", dir: "P", d: "2026-11-29", score: 1 }], off: true }, Date.parse("2026-11-30T15:00:00Z"), "2026-11-30");
+  assert.equal(b.swing[0].sym, "Z"); assert.match(fmtOptBest(b), /Risk kapalı/);
+  assert.deepEqual(optMath({ dir: "C", K: 100, prem: 4, target: 110 }), { be: 104, atT: 1.5 });
+  assert.deepEqual(optMath({ dir: "P", K: 100, prem: 5, target: 90 }), { be: 95, atT: 1 });
+});
+
+test("çıkış kuralı ölçümü: 1R'de yarı çıkış ayrı hesaplanır", () => {
+  // giriş 100, stop 98 (R=2) → 102'de yarı (+%2), sonra stop 100 (başa baş); 3. gün 97 → kalan başa başta kapanır
+  const rows = [["2026-11-02", 100, 100, 100], ["2026-11-03", 101, 102.5, 100.5], ["2026-11-04", 99, 101, 97]].map(([d, c, h, l]) => ({ ts: D(d), close: c, high: h, low: l }));
+  const t = { hz: "w", sym: "A", dir: "C", d: "2026-11-02", entry: 100, stop: 98, target: 110, res: null };
+  settleTrade(t, rows, "2026-11-30");
+  assert.equal(t.res, "STOP"); assert.equal(t.ret, -0.02); assert.equal(t.ret2, 0.01);
+  const s = tradeSummary([t], () => null, D("2026-11-10"));
+  assert.equal(s.w.avg2, 0.01); assert.deepEqual(s.curve, [["2026-11-04", -0.02]]);
+});
+
+test("kontrat kalitesi: likit kontrat seçilir; hiçbiri uygun değilse fikir yok", () => {
+  const mk = (K, delta, liquid, spreadPct) => ({ K, delta, mid: 2, bid: 1.9, ask: 2.1, liquid, spreadPct });
+  const ch = c => ({ S: 100, expiries: [{ dte: 30, exp: Date.parse("2026-12-30") / 1e3, calls: c, puts: [] }] });
+  assert.equal(pickTenor(ch([mk(100, 0.5, false, 0.4), mk(105, 0.35, true, 0.05)]), 20, 40, "C", 0.5).c.K, 105);
+  assert.equal(pickTenor(ch([mk(100, 0.5, false, 0.4)]), 20, 40, "C", 0.5), null);
+  assert.equal(pickTenor(ch([mk(100, 0.5, false, 0.15)]), 20, 40, "C", 0.5).c.K, 100);
+});
+
+test("Model 10 uyarıları bir kez; /neden ve haftalık özet metni", () => {
+  const aim = { d: "2026-11-30", picks: [{ sym: "A", px0: 100 }, { sym: "B", px0: 50 }] };
+  const L = aimAlertLines(aim, s => ({ A: 91, B: 51 })[s], { "2026-12-02": [{ sym: "B", time: "amc" }] }, "2026-11-30");
+  assert.equal(L.length, 2); assert.match(L[0], /A girişten −%9\.0/); assert.match(L[1], /B bilanço 02\.12 kapanış sonrası/);
+  assert.equal(aimAlertLines(aim, s => ({ A: 90, B: 51 })[s], { "2026-12-02": [{ sym: "B" }] }, "2026-11-30").length, 0);
+  const st = { aim: { d: "2026-11-30", picks: [{ sym: "A", px0: 100, why: "güçlü büyüme" }] }, tradeBook: [{ hz: "w", src: "Formasyon EW2", sym: "A", entry: 99, res: null }], watch: { A: {} } };
+  const t = nedenText(st, "A", { signal: "AL", confidence: 70, price: 101, a200: 0.1, mom12: 0.4, rs60: 5, rsi: 55, adx: 25, htf: "YUKARI", hi52: 0.95 }, { opts: { swing: [{ sym: "A", dir: "C", contract: "16.01 105C", why: "Elliott" }], off: false, paused: [] } });
+  for (const k of ["🟢 AL", "Model 10", "güçlü büyüme", "Haftalık · Formasyon EW2", "CALL 16.01 105C", "Takipte"]) assert.ok(t.includes(k), k);
+  const w = fmtWeekly({ aim: {}, perf: { ret: 0.02, spy: 0.01 }, trades: { w: { lab: "Haftalık", open: [{}] }, week: [{ ret: 0.05 }, { ret: -0.01 }] }, optk: { all: { n: 0 }, open: 3 }, paper: null, today: "2026-12-04" });
+  assert.match(w, /Model 10: \+%2\.0 · SPY \+%1\.0 · fark \+%1\.0/); assert.match(w, /kapanan 2 · kazanan %50 · ort \+%2\.0 · açık 1/);
+});
+
+test("bot: portföy adımı piyasa AÇIK ve KAPALI yolda çağrılır (bugünkü hatanın tekrarına karşı)", () => {
+  const s = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8");
+  const closed = s.slice(s.indexOf("if (!open && !FORCE)"), s.indexOf("return 3;"));
+  assert.match(closed, /portfolioStep\(/); assert.match(closed, /marketStep\(/);
+  assert.equal((s.match(/await portfolioStep\(/g) || []).length, 2);
+});
