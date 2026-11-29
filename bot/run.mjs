@@ -872,7 +872,8 @@ export async function main() {
     console.log("⏰ ABD piyasası kapalı — tarama yok.");
     { const P = nyParts(); await marketStep(st, nyDate(), P.mins, [], P.wd).catch(e => console.error("[Pano]", e?.message || e)); }   // temalar · takvim · içeriden alımlar kapalıyken de
     // Site "Tara": piyasa kapalıyken de dolu kalsın — son yayından 6 saat geçtiyse son kapanışlarla bir kez tara ve yaz
-    if (panelEnabled() && (!st.scanPubTs || Date.now() - st.scanPubTs > 6 * 3600e3)) {
+    if (panelEnabled() && (!st.scanPubTs || Date.now() - st.scanPubTs > 6 * 3600e3) && !(Date.now() - (st.scanTryTs || 0) < 3600e3)) {
+      st.scanTryTs = Date.now();                                             // yazma başarısızsa her 10 dk'da tam tarama yapmasın (1 saatte 1 dene)
       try {
         const spy = await ctx.spy(), { all } = await scanAll(SYMS, { liveMap: {}, spyRet60: spy.ret60 });
         st.scanPubTs = 0; await scanPublishStep(st, all, nyDate());
