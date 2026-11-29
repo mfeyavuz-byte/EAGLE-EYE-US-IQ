@@ -6,7 +6,7 @@ export const SCAN_FILE = "scan.json";
 const r4 = x => (x == null || !isFinite(x) ? null : +x.toFixed(4)), r2 = x => (x == null || !isFinite(x) ? null : +x.toFixed(2));
 const back = (rows, n) => (rows.length > n && rows[rows.length - 1 - n].close > 0 ? rows.at(-1).close / rows[rows.length - 1 - n].close - 1 : null);
 
-// all: tarama sonuçları · rowsOf(sym) → günlük mumlar · ctx: { sec(sym), earn:Set, lead:{ETF:true}, etfOf(sec), momOf(sym,rows), revOf(rows), taOf(sym,rows) }
+// all: tarama sonuçları · rowsOf(sym) → günlük mumlar · ctx: { exch(sym) → "Q"|"N", sec(sym), earn:Set, lead:{ETF:true}, etfOf(sec), momOf(sym,rows), revOf(rows), taOf(sym,rows) }
 export function buildScanRows(all, rowsOf, ctx = {}) {
   const out = [];
   for (const a of all || []) {
@@ -21,7 +21,7 @@ export function buildScanRows(all, rowsOf, ctx = {}) {
     if (sec && ctx.lead?.[ctx.etfOf?.(sec)]) f.push("L");
     const ta = ctx.taOf?.(a.sym, rows) || [];
     out.push({
-      s: a.sym, p: r2(a.price), c: r4(rows.length > 1 && rows.at(-2).close > 0 ? a.price / rows.at(-2).close - 1 : null), m1: r4(back(rows, 21)), m3: r4(back(rows, 63)),
+      s: a.sym, x: ctx.exch?.(a.sym) || null, p: r2(a.price), c: r4(rows.length > 1 && rows.at(-2).close > 0 ? a.price / rows.at(-2).close - 1 : null), m1: r4(back(rows, 21)), m3: r4(back(rows, 63)),
       r: a.rsi ?? null, a: a.adx ?? null, d2: r4(a.a200), h52: r4(a.hi52), m12: r4(a.mom12), v: r2(a.volPace), sec,
       sig: a.passed ? a.signal : null, st: a.passed ? r2(a.stopLoss) : null, tg: a.passed ? r2(a.target1) : null,
       f: f.join(""), ta, sp: rows.slice(-22).map(b => r2(b.close)),

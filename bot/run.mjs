@@ -272,7 +272,7 @@ async function scanPublishStep(st, all, today) {
   for (const e of secs) { const d = dailyCache.get(e) || await fetchDaily(e).catch(() => []); last[e] = d.length > 21 ? d.at(-1).close / d.at(-21).close - 1 : null; }
   const earn = new Set(Object.values(st.cal?.earn || {}).flat().map(x => x.sym));
   const rows = buildScanRows(all, s => dailyCache.get(s), {
-    sec: s => UNI.meta?.[s]?.sec || null, earn, lead: sectorLead20(last), etfOf: sec => SECTOR_ETF[sec],
+    exch: s => (UNI.meta?.[s] ? (UNI.meta[s].nasdaq ? "Q" : "N") : null), sec: s => UNI.meta?.[s]?.sec || null, earn, lead: sectorLead20(last), etfOf: sec => SECTOR_ETF[sec],
     momOf: (s, r) => r.length >= 260 && !!holdPick("MOM", r, indicators(r), r.length - 1, ir120),
     revOf: r => !!reboundSignal(r, { deep: 2 }),
     taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prep(r), r.length - 1).map(x => x.name + x.dir))] : []),

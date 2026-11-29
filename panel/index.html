@@ -60,6 +60,7 @@
   .srow { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--line); cursor: pointer; }
   .tg { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--pist2); color: var(--gold); margin: 2px 0 2px 4px; }
   .sdet .tg { font-size: 12px; margin: 3px 4px 0 0; }
+  .tvbox { min-height: 48px; margin: -2px -4px 0; }
   .sdet { background: #f7faf7; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; font-size: 14px; }
   .sdet .stats { grid-template-columns: repeat(3, 1fr); margin: 8px 0; }
   .setup code { background: var(--card2); padding: 2px 6px; border-radius: 6px; }
@@ -201,11 +202,28 @@ function scanMatch(x) {
 function scanDetail(x) {
   const lv = x.sig ? `<div><b>Bot: ${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</b>${x.tg ? ` · hedef ${x.tg}` : ""}${x.st ? ` · stop ${x.st}` : ""}</div>` : `<div class="t" style="margin:0">Bot bu hissede şu an sinyal vermiyor.</div>`;
   const fl = (x.f || "").split("").filter(Boolean).map(k => `<span class="tg">${FLAG[k]}</span>`).join("") + (x.ta || []).map(t => `<span class="tg">📐 ${TAL[t.slice(0, -1)] || t} ${t.endsWith("C") ? "↑" : "↓"}</span>`).join("");
-  return `<div class="sdet">${spark(x.sp)}<div class="t" style="margin:2px 0 6px">Son 22 işlem günü${x.sec ? " · " + esc(x.sec) : ""}</div>${lv}
+  return `<div class="sdet"><div id="tv-${esc(x.s)}" class="tvbox" data-sym="${esc(tvSym(x))}">${spark(x.sp)}</div><div class="t" style="margin:4px 0 6px">${x.sec ? esc(x.sec) : ""}</div>${lv}
     <div class="stats"><div class="stat"><div class="k">RSI</div><div class="v">${x.r ?? "—"}</div></div><div class="stat"><div class="k">ADX (trend gücü)</div><div class="v">${x.a ?? "—"}</div></div>
     <div class="stat"><div class="k">Hacim temposu</div><div class="v">${x.v != null ? x.v + "×" : "—"}</div></div><div class="stat"><div class="k">1 ay / 3 ay</div><div class="v" style="font-size:13px">${pct(x.m1)}<br>${pct(x.m3)}</div></div>
     <div class="stat"><div class="k">200g ort. uzaklık</div><div class="v" style="font-size:14px">${pct(x.d2)}</div></div><div class="stat"><div class="k">52h zirveye</div><div class="v" style="font-size:14px">${x.h52 != null ? "%" + Math.round(x.h52 * 100) : "—"}</div></div></div>
     ${fl ? `<div>${fl}</div>` : ""}</div>`;
+}
+// TradingView sembolü: borsa önekli (Nasdaq / NYSE); bilinmiyorsa yalın sembol
+const ETFX = { SPY: "AMEX", QQQ: "NASDAQ", IWM: "AMEX", DIA: "AMEX", GLD: "AMEX", SLV: "AMEX" };
+const tvSym = x => (ETFX[x.s] ? `${ETFX[x.s]}:${x.s}` : x.x === "Q" ? `NASDAQ:${x.s}` : x.x === "N" ? `NYSE:${x.s}` : x.s);
+function mountTV(box) {
+  if (!box || box.dataset.tv) return; box.dataset.tv = "1";
+  const fallback = box.innerHTML, wrap = document.createElement("div"), w = document.createElement("div"), sc = document.createElement("script");
+  wrap.className = "tradingview-widget-container"; w.className = "tradingview-widget-container__widget"; wrap.appendChild(w);
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js"; sc.async = true;
+  sc.textContent = JSON.stringify({ symbols: [[box.dataset.sym.split(":").pop(), box.dataset.sym + "|3M"]], chartOnly: false, width: "100%", height: 320, locale: "tr",
+    colorTheme: "light", autosize: false, showVolume: false, showMA: false, hideDateRanges: false, hideMarketStatus: true, hideSymbolLogo: true,
+    scalePosition: "right", scaleMode: "Normal", fontFamily: "Mona Sans, -apple-system, sans-serif", fontSize: "10", noTimeScale: false,
+    valuesTracking: "1", changeMode: "price-and-percent", chartType: "area", lineWidth: 2, lineType: 0,
+    lineColor: "#387744", topColor: "rgba(155,205,157,0.45)", bottomColor: "rgba(155,205,157,0)", backgroundColor: "#ffffff",
+    dateRanges: ["1d|1", "1m|30", "3m|60", "12m|1D", "60m|1W", "all|1M"] });
+  sc.onerror = () => { box.innerHTML = fallback; };
+  wrap.appendChild(sc); box.innerHTML = ""; box.appendChild(wrap);
 }
 function renderScan() {
   const el = $("#scanList"); if (!el) return;
@@ -217,6 +235,7 @@ function renderScan() {
   el.innerHTML = rows.slice(0, 120).map(x => `<div class="srow" data-s="${esc(x.s)}"><span><b>${esc(x.s)}</b>${x.sig ? `<span class="tg">${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</span>` : ""}${x.ta?.length ? `<span class="tg">📐</span>` : ""}${(x.f || "").includes("M") ? `<span class="tg">M</span>` : ""}${(x.f || "").includes("O") ? `<span class="tg">O</span>` : ""}</span>
     <span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}" style="min-width:58px;text-align:right">${pct(x.c)}</span></div>${scanOpen === x.s ? scanDetail(x) : ""}`).join("") +
     (rows.length > 120 ? `<div class="empty">İlk 120 gösteriliyor — aramayı ya da filtreyi daralt.</div>` : "");
+  if (scanOpen) mountTV(document.getElementById("tv-" + scanOpen));
 }
 $("#chips").innerHTML = CHIPS.map(([k, l]) => `<button data-f="${k}" class="${k === scanF ? "on" : ""}">${l}</button>`).join("");
 $("#chips").onclick = e => { const b = e.target.closest("button"); if (!b) return; scanF = b.dataset.f; document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("on", x === b)); renderScan(); };

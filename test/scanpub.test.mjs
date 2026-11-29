@@ -9,10 +9,11 @@ test("tara: kompakt satır, yalnız filtreyi geçen sinyal ve seviyeler, bayrakl
     { sym: "BBB", price: 170, rsi: 40, adx: 12, a200: 0.2, signal: "SAT", passed: false, stopLoss: 180, target1: 150 },
     { sym: "CCC", price: 0 },
   ];
-  const out = buildScanRows(all, () => rows, { sec: () => "Tech", earn: new Set(["AAA"]), lead: { XLK: true }, etfOf: () => "XLK",
+  const out = buildScanRows(all, () => rows, { exch: s => (s === "AAA" ? "Q" : "N"), sec: () => "Tech", earn: new Set(["AAA"]), lead: { XLK: true }, etfOf: () => "XLK",
     momOf: s => s === "AAA", revOf: () => false, taOf: s => (s === "AAA" ? ["EW2C"] : []) });
   assert.deepEqual(out.map(x => x.s), ["AAA", "BBB"]);                       // fiyatı olmayan atlanır
   const a = out[0], b = out[1];
+  assert.equal(a.x, "Q"); assert.equal(b.x, "N");
   assert.equal(a.sig, "AL"); assert.equal(a.tg, 190); assert.equal(a.st, 160);
   assert.equal(b.sig, null); assert.equal(b.st, null);                       // filtreyi geçmeyen motor sinyali gösterilmez
   assert.equal(a.f, "MVEYL"); assert.deepEqual(a.ta, ["EW2C"]);
