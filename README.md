@@ -280,6 +280,10 @@ bilanço → uyarı, ≤ 5 gün → fikir yok.
 herkese açık AYRI Gist (`vars.PANEL_GIST_ID`), bot 2 dk'da bir yazar; hesap/pozisyon bilgisi asla yazılmaz.
 **Telefon bildirimi (isteğe bağlı):** `secrets.NTFY_TOPIC` → önemli fikirler ntfy uygulamasına da gider.
 
+**Piyasa panosu** (`bot/pazar.mjs`): 24 tema ETF'i (1G/1H/1A/3A; rotasyon `research/themes.mjs` ile ölçüldü, tutarlı değil → bilgi) ·
+en çok yükselen/düşen/olağandışı hacim · takvim (makro + büyük bilançolar) · olağandışı opsiyon hacmi (14:30 NY, bilgi) · içeriden toplu
+alımlar (OpenInsider; canlı karne: 60 gün sonra SPY'a göre). Sabah mesajında temalar, VIX yönü (`bot/vix.mjs`) ve risk radarı (`bot/radar.mjs`).
+
 **Yerel deneme:** `DRY_RUN=1 FORCE=1 TG_FAKE_CMDS="/hisse AAPL;/durum" node bot/run.mjs` (komutlar) ·
 `FORCE_STEPS=gunsonu,donus,formasyon,tutus` (saatli adımlar) · `TA_CFG='{"allow":[...]}'` (formasyon listesi).
 

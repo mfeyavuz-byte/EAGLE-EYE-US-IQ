@@ -56,6 +56,7 @@ import { writeTaKarne, writeTaRecent } from "./panel.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
+import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
 // RİSK RADARI (tamamlanmış günler): göstergeler + ölçümde güvenilir çıkanlardan alarm varsa ⚠
 export async function radarLine(today) {
   const f = await loadFiles([RADAR_FILE]).catch(() => READ_FAILED), stats = f === READ_FAILED ? null : f[RADAR_FILE];
@@ -217,6 +218,57 @@ export async function taStep(st, today, wd) {
   }
 }
 const nextTradingDayIso = d => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+
+// ---------- PİYASA PANOSU: temalar · hareketliler · takvim · olağandışı opsiyon hacmi · içeriden alımlar ----------
+async function marketStep(st, today, mins, all, wd) {
+  const now = Date.now(), weekday = wd !== "Sat" && wd !== "Sun";
+  writeMarket({ movers: movers(all, s => dailyCache.get(s)), moversTs: now });                       // her taramada
+  if (!st.thTs || now - st.thTs > 30 * 60e3) {                                                       // temalar 30 dk'da bir
+    const rows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, await fetchDaily(e).catch(() => [])])));
+    const tbl = themeTable(rows); if (tbl.length) { writeMarket({ themes: tbl, themesTs: now }); st.thTs = now; }
+  }
+  if (st.cal?.d !== today) {                                                                         // takvim günde 1
+    const top = new Set(holdUniverse(UNI, 300)), earn = {};
+    for (let k = 0, d = today; k < 5; d = nyAddDays(d, 1)) {
+      const w = new Date(d + "T12:00:00Z").getUTCDay(); if (w === 0 || w === 6) continue; k++;
+      const e = (await earningsOn(d).catch(() => [])).filter(x => top.has(x.sym)).sort((a, b) => (b.mcap || 0) - (a.mcap || 0));
+      if (e.length) earn[d] = e.slice(0, 12).map(x => ({ sym: x.sym, time: x.time }));
+    }
+    st.cal = { d: today, earn, ev: (await macroEvents().catch(() => [])).filter(e => e.ts >= now - 864e5 && e.ts <= now + 8 * 864e5) };
+  }
+  writeMarket({ cal: st.cal });
+  // Olağandışı opsiyon hacmi (14:30–14:50 NY, günde 1): en likit 50 hisse + endeks ETF'leri, en yakın 2 vade
+  if ((FS("akis") || (weekday && st.flowDay !== today && mins >= 870 && mins < 890)) && isOn(st.prefs, "akis")) {
+    st.flowDay = today;
+    const syms = ["SPY", "QQQ", "IWM", ...holdUniverse(UNI, 50)], out = [];
+    for (const s of syms) {
+      const c0 = await optionChain(s).catch(() => null); if (!c0) continue;
+      const S = c0.quote?.price, e0 = c0.expirations?.[0], e1 = c0.expirations?.[1], iso = e => new Date(e * 1e3).toISOString().slice(0, 10);
+      for (const [c, e] of [[c0, e0], [e1 ? await optionChain(s, e1).catch(() => null) : null, e1]]) if (c && e)
+        out.push(...unusualLegs(s, S, c.calls, "C", iso(e)), ...unusualLegs(s, S, c.puts, "P", iso(e)));
+    }
+    const flow = topFlow(out);
+    writeMarket({ flow, flowTs: now });
+    const txt = fmtFlow(flow); if (txt) await sendTG(txt, { panel: "akis" });
+    console.log(`[Opsiyon akışı] ${out.length} olağandışı bacak`);
+  }
+  // İçeriden toplu alımlar (hafta içi 08:00 NY sonrası, günde 1) + canlı karne (60 işlem günü sonra SPY'a göre)
+  if ((FS("iceriden") || (weekday && st.insDay !== today && mins >= 480)) && isOn(st.prefs, "iceriden")) {
+    st.insDay = today;
+    const book = (st.insBook ||= []), spyR = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
+    for (const b of book.filter(x => x.res == null && Date.parse(today) - Date.parse(x.d) > 85 * 864e5)) {
+      const r = await fetchDaily(b.sym).catch(() => null); if (r) settleInsider(b, r, spyR);
+    }
+    const html = await fetch("http://openinsider.com/latest-cluster-buys", { headers: { "User-Agent": "Mozilla/5.0 (compatible; market-research)" } }).then(r => (r.ok ? r.text() : "")).catch(() => "");
+    const sent = new Set(book.map(b => b.sym + "|" + b.fd)), list = insiderFilter(parseClusterBuys(html), today).filter(x => !sent.has(x.sym + "|" + x.fd));
+    writeMarket({ ins: list, insTs: now });
+    const txt = fmtInsiders(list, insiderStat(book));
+    if (txt && await sendTG(txt, { panel: "iceriden" })) for (const x of list) book.push({ sym: x.sym, fd: x.fd, d: today, px: x.price, res: null });
+    if (book.length > 400) book.splice(0, book.length - 400);
+    console.log(`[İçeriden] ${list.length} yeni toplu alım`);
+  }
+}
+const nyAddDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 // ---------- Kullanıcı komutları: ayarlar, hesap, pozisyonlar ----------
 export async function userCommand(st, cmd, args) {
   if (cmd === "/ayarlar") {
@@ -454,6 +506,7 @@ const HELP = [
   "/aldim SPY 728C 4.50 — pozisyonunu takibe al (vade gg.aa, adet, hedef X, stop Y isteğe bağlı) · /sattim SPY 728C · /pozisyonlarim",
   "/ayarlar — hangi mesajlar gelsin (aç/kapat) · /hesap 25000 1 — hesap ve işlem başı risk % → mesajlarda kontrat sayısı",
   "Teknik formasyonlar (Elliott, düşen trend kırılımı, dipten dönüş) ve 200 haftalık ortalama uyarıları her gün 15:30 NY'de (kapanışa 30 dk kala; TR kışın 23:30, yazın 22:30) otomatik gelir",
+  "Piyasa panosu: temalar ve VIX/risk radarı sabah mesajında · olağandışı opsiyon hacmi 14:30 NY · içeriden toplu alımlar sabah · takvim Pazartesi",
   "/karnem — senin işlemlerinin sonucu (bot fikriyle / kendi kararınla) · haftalık karar raporu her Cuma otomatik gelir",
   "/tutus — 1–2 ay tutuş listesi (momentum liderleri; haftada 1 otomatik gelir)",
   "/fikirkarne — gün içi fikirler (ani hareket, kurulumlar), formasyon ve 200 haftalık ortalama fikirlerinin gerçek sonuçları",
@@ -546,7 +599,10 @@ async function morningStep(st, ctx) {
   });
   const macro = fmtMacroDay(await macroEvents().catch(() => []), today);   // CPI / istihdam / FOMC günü uyarısı
   const vl = await vixLine(today).catch(() => null), rl = await radarLine(today).catch(() => null);
-  if (await sendTG([text, vl, rl, macro].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
+  const thf = await loadFiles([THEME_FILE]).catch(() => READ_FAILED), thCfg = thf === READ_FAILED ? null : thf[THEME_FILE];
+  const thRows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, (await fetchDaily(e).catch(() => [])).filter(r => nyParts(new Date(r.ts)).date < today)])));
+  const th = fmtThemes(themeTable(thRows), thCfg), cal = wd === "Mon" && st.cal?.d ? fmtCalendar(st.cal.ev, st.cal.earn) : null;
+  if (await sendTG([text, vl, rl, th, macro, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
     st.morning.day = today;
     st.morning.book.push(...calls);
     st.om ||= initOptModel(today);
@@ -825,6 +881,9 @@ export async function main() {
   }
   // --- SENİN POZİSYONLARIN: her çalıştırmada (~10 dk) uyarı kontrolü ---
   await myPosStep(st, today).catch(e => console.error("[Pozisyon]", e?.message || e));
+
+  // --- PİYASA PANOSU (temalar, hareketliler, takvim, opsiyon akışı, içeriden alımlar) ---
+  await marketStep(st, today, mins, all, nyParts().wd).catch(e => console.error("[Pano]", e?.message || e));
 
   // --- AŞIRI SATIM → HIZLI DÖNÜŞ (15:30–15:50 NY, günde 1): kaliteli + 200g üstü + RSI(2) < 5 + 20g ort. − 2 ATR ---
   // Ölçüm (research/rebound.mjs, 2015 sonrası 100 likit hisse): ort. +%1.04 / 3.8 gün, kazanan %71 (rastgele gün +%0.27 / 2.5 gün)

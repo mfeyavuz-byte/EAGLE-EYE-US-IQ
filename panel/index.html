@@ -76,7 +76,7 @@ const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1
 const pct = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`);
 const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", cikis: "Çıkış", tutus: "1–2 ay tutuş", donus: "Aşırı satım dönüşü",
   hisse: "Hisse sinyalleri", premarket: "Açılış öncesi", bilanco: "Bilanço", etf: "SPY/QQQ kısa vade", sabah: "Sabah", veri: "Veri denetimi",
-  gunsonu: "Gün sonu", karne: "Karne", ta: "Teknik formasyonlar", karar: "Haftalık karar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
+  gunsonu: "Gün sonu", karne: "Karne", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
 
 // NY saatinin bugünkü TR karşılığı (yaz/kış saati farkı otomatik)
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
@@ -102,6 +102,8 @@ function render(p) {
   $("#stocks").innerHTML = block(feed, "ta", "Teknik formasyonlar (Elliott · trend kırılımı · dipten dönüş)", `Uygun formasyon çıkınca her gün ~${trOf(15, 30)} TR gelir.`) +
     block(feed, "wma", "200 haftalık ortalama", "Ortalamaya gelen ya da kıran hisse çıkınca gelir (kırılım: haftalık kapanışta).") +
     block(feed, "opsiyon", "Opsiyon fikirleri", "Seans içinde gelir.") +
+    block(feed, "akis", "🐋 Olağandışı opsiyon hacmi (bilgi)", `Her işlem günü ~${trOf(14, 30)} TR gelir.`) +
+    block(feed, "iceriden", "🧑‍💼 İçeriden toplu alımlar", "Yöneticiler toplu alım yapınca sabah gelir.") +
     block(feed, "tutus", "1–2 ay tutuş", `Haftanın ilk işlem günü ~${trOf(15, 30)} TR gelir (yalnız test geçtiyse).`) +
     block(feed, "donus", "Aşırı satım dönüşü", `Uygun aday çıkınca ~${trOf(15, 30)} TR gelir.`) +
     block(feed, "hisse", "Hisse sinyalleri", "Yeni hisse sinyali yok.") +
@@ -125,6 +127,21 @@ function render(p) {
       return `<div class="bar"><span>${esc(s)}</span><span class="track"><i style="${v >= 0 ? `left:50%;width:${w}%;background:var(--up)` : `left:${50 - w}%;width:${w}%;background:var(--dn)`}"></i></span><span style="text-align:right" class="${v >= 0 ? "C" : "P"}">${pct(v)}</span></div>`;
     }).join("") + `</div>`;
   } else mk += `<div class="empty">Seans içinde, ilk fikir kontrolünden sonra görünür.</div>`;
+  // Piyasa panosu: temalar · hareketliler · takvim (bot her taramada yazar)
+  const MK = p.market || {}, th = MK.themes || [];
+  const G = "grid-template-columns:minmax(0,1fr) repeat(4,46px);font-size:13px", p1 = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}`);
+  mk += `<h2>Temalar</h2>` + (th.length ? `<div class="card"><div class="row" style="${G};font-size:12px;color:var(--mut)"><span>tema (% getiri)</span><span style="text-align:right">1G</span><span style="text-align:right">1H</span><span style="text-align:right">1A</span><span style="text-align:right">3A</span></div>` +
+    th.map(t => `<div class="row" style="${G}"><span><b>${esc(t.lab)}</b> <span class="sub" style="display:inline">${esc(t.etf)}</span></span>` +
+      ["d1", "w1", "m1", "m3"].map(k => `<span style="text-align:right" class="${(t[k] ?? 0) >= 0 ? "C" : "P"}">${p1(t[k])}</span>`).join("") + `</div>`).join("") + `</div>` : `<div class="empty">Seans içinde güncellenir.</div>`);
+  const mv = MK.movers || {}, R3 = "grid-template-columns:1fr auto auto";
+  const mvRow = (a, f) => (a && a.length ? a.map(x => `<div class="row" style="${R3}"><span class="sym">${esc(x.sym)}</span><span>$${(+x.px).toFixed(2)}</span><span class="${x.chg >= 0 ? "C" : "P"}">${f(x)}</span></div>`).join("") : `<div class="empty">—</div>`);
+  mk += `<h2>Hareketliler (likit hisseler)</h2><div class="card"><div class="t"><span>📈 En çok yükselen</span></div>${mvRow(mv.up, x => pct(x.chg))}</div>` +
+    `<div class="card"><div class="t"><span>📉 En çok düşen</span></div>${mvRow(mv.dn, x => pct(x.chg))}</div>` +
+    `<div class="card"><div class="t"><span>🔊 Olağandışı hacim (ortalamanın katı)</span></div>${mvRow(mv.vol, x => `${(+x.vp).toFixed(1)}× · ${pct(x.chg)}`)}</div>`;
+  const cal = MK.cal || {}, dd = d => d.toLocaleDateString("tr-TR", { weekday: "short", day: "2-digit", month: "2-digit" }), R2 = "grid-template-columns:auto 1fr";
+  const evs = (cal.ev || []).map(e => `<div class="row" style="${R2}"><span class="sym">🏛 ${dd(new Date(e.ts))}</span><span>${esc(e.title)}</span></div>`);
+  const ers = Object.entries(cal.earn || {}).map(([d, l]) => `<div class="row" style="${R2}"><span class="sym">💼 ${dd(new Date(d + "T15:00:00Z"))}</span><span>${l.map(x => esc(x.sym) + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")}</span></div>`);
+  mk += `<h2>Takvim</h2>` + (evs.length || ers.length ? `<div class="card">${[...evs, ...ers].join("")}<div class="t" style="margin:8px 0 0"><span>↑ açılış öncesi · ↓ kapanış sonrası bilanço</span></div></div>` : `<div class="empty">Bu hafta önemli makro veri ya da büyük bilanço yok.</div>`);
   mk += block(feed, "sabah", "Sabah mesajı", `İşlem günleri ${trOf(7, 30)}–${trOf(9, 30)} TR arası gelir.`) + block(feed, "veri", "Veri denetimi", "Seansın başında gelir.");
   $("#market").innerHTML = mk;
   // KARNE

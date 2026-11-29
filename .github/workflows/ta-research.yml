@@ -24,6 +24,7 @@ jobs:
           set -o pipefail
           node research/vix.mjs | tee vix.txt
           node research/radar.mjs | tee radar.txt
+          node research/themes.mjs | tee themes.txt
           TA_DUMP=ta_signals.json node research/ta.mjs | tee out.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Gerçek opsiyon fiyatıyla test (Alpaca)
@@ -44,4 +45,5 @@ jobs:
           node options/send-report.mjs out.txt
           [ -s vix.txt ] && BT_INFO="VIX yön testi · commit ${{ github.sha }}" node options/send-report.mjs vix.txt || true
           [ -s radar.txt ] && BT_INFO="Risk radarı testi · commit ${{ github.sha }}" node options/send-report.mjs radar.txt || true
+          [ -s themes.txt ] && BT_INFO="Tema rotasyonu testi · commit ${{ github.sha }}" node options/send-report.mjs themes.txt || true
           [ -s opt.txt ] && BT_INFO="Formasyonlar opsiyon fiyatıyla · commit ${{ github.sha }}" node options/send-report.mjs opt.txt || true
