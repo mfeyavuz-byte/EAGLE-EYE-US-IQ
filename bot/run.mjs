@@ -218,7 +218,7 @@ const nextTradingDayIso = d => { const t = new Date(d + "T12:00:00Z"); t.setUTCD
 async function marketStep(st, today, mins, all, wd) {
   const now = Date.now(), weekday = wd !== "Sat" && wd !== "Sun";
   if (all?.length) writeMarket({ movers: movers(all, s => dailyCache.get(s)), moversTs: now });       // yalnız tarama yapıldıysa
-  if (!st.thTs || now - st.thTs > 30 * 60e3) {                                                       // temalar 30 dk'da bir
+  if (!st.thTs || now - st.thTs > 30 * 60e3 || !readMarket().themes?.length) {                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
     const rows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, await fetchDaily(e).catch(() => [])])));
     const tbl = themeTable(rows); if (tbl.length) { writeMarket({ themes: tbl, themesTs: now }); st.thTs = now; }
   }
