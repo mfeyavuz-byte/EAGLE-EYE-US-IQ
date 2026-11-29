@@ -287,14 +287,18 @@ async function marketStep(st, today, mins, all, wd) {
 const nyAddDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 // SİTE "TARA" SEKMESİ: tarama özeti 20 dk'da bir panel Gist'ine (scan.json). Yalnız piyasa verisi.
+// Sitede hisse gibi aranan endeks ETF'leri (grafik geçmişi research/history.mjs'te zaten var)
+const IDX_ETF = { SPY: "Endeks ETF · S&P 500", QQQ: "Endeks ETF · Nasdaq 100", IWM: "Endeks ETF · Russell 2000" };
 async function scanPublishStep(st, all, today) {
   if (!panelEnabled() || !all?.length || (st.scanPubTs && Date.now() - st.scanPubTs < 20 * 60e3)) return;
   const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []), ir120 = spy.length > 121 ? spy.at(-1).close / spy.at(-121).close - 1 : 0;
   const secs = [...new Set(Object.values(SECTOR_ETF))], last = { SPY: spy.length > 21 ? spy.at(-1).close / spy.at(-21).close - 1 : null };
   for (const e of secs) { const d = dailyCache.get(e) || await fetchDaily(e).catch(() => []); last[e] = d.length > 21 ? d.at(-1).close / d.at(-21).close - 1 : null; }
   const earn = new Set(Object.values(st.cal?.earn || {}).flat().map(x => x.sym));
-  const rows = buildScanRows(all, s => dailyCache.get(s), {
-    exch: s => (UNI.meta?.[s] ? (UNI.meta[s].nasdaq ? "Q" : "N") : null), sec: s => UNI.meta?.[s]?.sec || null, earn, lead: sectorLead20(last), etfOf: sec => SECTOR_ETF[sec],
+  const have = new Set(all.map(a => a.sym)), sp60 = spy.length > 61 ? (spy.at(-1).close / spy.at(-61).close - 1) * 100 : 0;
+  const idxA = (await Promise.all(Object.keys(IDX_ETF).filter(s => !have.has(s)).map(s => analyze(s, { spyRet60: sp60 }).catch(() => null)))).filter(Boolean);
+  const rows = buildScanRows([...all, ...idxA].map(a => (IDX_ETF[a.sym] ? { ...a, passed: false } : a)), s => dailyCache.get(s), {
+    exch: s => (IDX_ETF[s] ? "ETF" : UNI.meta?.[s] ? (UNI.meta[s].nasdaq ? "Q" : "N") : null), sec: s => IDX_ETF[s] || UNI.meta?.[s]?.sec || null, earn, lead: sectorLead20(last), etfOf: sec => SECTOR_ETF[sec],
     momOf: (s, r) => r.length >= 260 && !!holdPick("MOM", r, indicators(r), r.length - 1, ir120),
     revOf: r => !!reboundSignal(r, { deep: 2 }),
     taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prep(r), r.length - 1).map(x => x.name + x.dir))] : []),

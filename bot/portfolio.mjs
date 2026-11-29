@@ -51,7 +51,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
     if (top.length >= AIM.N) {
       const ai = validatePick(await aiPick(top).catch(() => null), top), by = ai ? "ai" : "quant", pick = ai || quantPick(cands).map(x => ({ sym: x.sym, why: null }));
       const prev = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
-      if (prev) { (st.aimHist ||= []).push({ d: st.aim.d, ...prev }); if (st.aimHist.length > 52) st.aimHist.shift(); }
+      if (prev) { (st.aimHist ||= []).push({ d: st.aim.d, ...prev }); if (st.aimHist.length > 520) st.aimHist.shift(); }
       const C = Object.fromEntries(cands.map(x => [x.sym, x]));
       // hafta sonu kurulursa o haftaya sayılır (Pazartesi yeniden kurulmaz)
       st.aim = { d: today, wk: weekKey(wd === "Sun" || wd === "Sat" ? shiftDays(today, wd === "Sat" ? 2 : 1) : today), by, spy0: spyNow, al: {},
@@ -79,8 +79,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
       if (st.paperWk?.wk !== weekKey(today)) st.paperWk = { wk: weekKey(today), eq: paper.equity };
     }
   }
-  const ok = optStats(st.optBook || []), off = await regime(st).catch(() => false);
-  writeMarket({ ver: VER(), aim: st.aim ? { ...st.aim, perf: aimPerf(st.aim, priceOf, spyNow), hist: (st.aimHist || []).slice(-26) } : null,
+  const ok = optStats(st.optBook || []), off = await regime(st).catch(() => false), perf = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
+  if (perf) aimEqPoint(st, today, perf);
+  writeMarket({ ver: VER(), aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), optk: ok, reg: st.reg ? { off: st.reg.off, vix: st.reg.vix } : null,
     opts: optBest({ fast: ideaBooks.fast?.ideas || [], exits: ideaBooks.fast?.exits || {}, morning: st.morning?.book || [], ideas: st.optIdeas || [],
       learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off }, Date.now(), today),
@@ -88,6 +89,13 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
   await weeklySummary(st, today, mins, wd, priceOf, spyNow, paper).catch(e => console.error("[Haftalık özet]", e?.message || e));
 }
 
+// Model 10 getiri eğrisi: [gün, model $, SPY $] — 10.000$ başlangıç; kapanmış haftalar zincirlenir, bu hafta güncel getiriyle (günde 1 nokta, son değer)
+export function aimEqPoint(st, today, perf) {
+  const h = st.aimHist || [], m = h.reduce((x, z) => x * (1 + z.ret), 1e4) * (1 + perf.ret), s = h.reduce((x, z) => x * (1 + (z.spy ?? 0)), 1e4) * (1 + (perf.spy ?? 0));
+  const pt = [today, +m.toFixed(2), +s.toFixed(2)], a = (st.aimEq ||= []);
+  if (a.at(-1)?.[0] === today) a[a.length - 1] = pt; else a.push(pt);
+  if (a.length > 800) a.splice(0, a.length - 800);
+}
 // 🔔 Model 10: hisse girişten −%8 düştüyse ya da bilançosu 3 gün içindeyse (hisse başına bir kez)
 export function aimAlertLines(aim, priceOf, earn = {}, today) {
   const L = [];
@@ -130,7 +138,7 @@ async function weeklySummary(st, today, mins, wd, priceOf, spyNow, paper) {
 export function nedenText(st, sym, a, M = {}) {
   const L = [`🔎 ${sym} — botun görüşü`];
   if (a) {
-    L.push(`Sinyal: ${a.signal === "AL" ? "🟢 AL" : a.signal === "SAT" ? "🔴 SAT" : "⚪ NÖTR"}${a.confidence != null ? ` (güven ${a.confidence})` : ""} · fiyat $${a.price}`);
+    L.push(`Sinyal: ${a.signal === "AL" ? "🟢 AL" : a.signal === "SAT" ? "🔴 SAT" : "⚪ NÖTR"}${a.confidence ? ` (güven ${a.confidence})` : ""} · fiyat $${a.price}`);
     L.push(`Trend: 200g ort. ${a.a200 == null ? "—" : a.a200 >= 0 ? `üstünde (${P(a.a200)})` : `altında (${P(a.a200)})`} · 12 ay ${P(a.mom12)} · SPY'a göre 60 gün ${a.rs60 >= 0 ? "+" : "−"}${Math.abs(a.rs60)} puan`);
     L.push(`RSI ${a.rsi ?? "—"} · ADX ${a.adx ?? "—"}${a.htf ? ` · haftalık ${a.htf === "YUKARI" ? "yukarı" : a.htf === "ASAGI" ? "aşağı" : "yatay"}` : ""}${a.hi52 ? ` · 52 haftalık zirvenin %${Math.round(a.hi52 * 100)} seviyesinde` : ""}`);
     if (a.waitReasons?.length) L.push(`Bekleme nedeni: ${a.waitReasons.slice(0, 2).join(" · ")}`);

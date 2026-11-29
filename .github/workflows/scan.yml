@@ -14,6 +14,11 @@ on:
   schedule:
     - cron: "30 12-21 * * 1-5"   # TR 15:30, 16:30, … 00:30
     - cron: "0 13-21 * * 1-5"    # TR 16:00, 17:00, … 00:00
+  # Push: bot kodu değişince zincir kendiliğinden yeni kodla başlar (çalışan zincir varsa bu tetik kuyrukta bekler;
+  # çalışan döngü 2 dk içinde yeni kodu görüp kendini yeniler). Yalnız site (panel/) değişirse zincire dokunulmaz.
+  push:
+    branches: [main]
+    paths: ["bot/**", "data/**", "spot/**", "options/**", "research/**", "package.json", ".github/workflows/scan.yml"]
   workflow_dispatch:
     inputs:
       force:
@@ -99,7 +104,7 @@ jobs:
               echo "=== Tarama · NY $(TZ=America/New_York date +%H:%M) ==="
               timeout 900 node bot/run.mjs
             fi
-            if [ $(( now - last_git )) -ge 1800 ]; then              # 30 dk'da bir: main'e yeni kod geldi mi?
+            if [ $(( now - last_git )) -ge 120 ]; then               # 2 dk'da bir: main'e yeni kod geldi mi? (push → en geç ~2 dk'da yeni kod)
               last_git=$now
               head=$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)
               if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then echo "main'de yeni kod ($head) — zincir yeni kodla yenileniyor."; break; fi

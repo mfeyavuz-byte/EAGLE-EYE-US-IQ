@@ -161,3 +161,26 @@ test("bot: portföy adımı piyasa AÇIK ve KAPALI yolda çağrılır (bugünkü
   assert.match(closed, /portfolioStep\(/); assert.match(closed, /marketStep\(/);
   assert.equal((s.match(/await portfolioStep\(/g) || []).length, 2);
 });
+
+import { aimEqPoint } from "../bot/portfolio.mjs";
+import { buildScanRows } from "../bot/scanpub.mjs";
+
+test("Model 10 getiri eğrisi: geçmiş haftalar zincirlenir, günde tek nokta", () => {
+  const st = { aimHist: [{ ret: 0.1, spy: 0.05 }] };
+  aimEqPoint(st, "2026-12-01", { ret: 0.02, spy: 0.01 }); aimEqPoint(st, "2026-12-01", { ret: 0.03, spy: 0.01 }); aimEqPoint(st, "2026-12-02", { ret: 0.04, spy: 0.02 });
+  assert.equal(st.aimEq.length, 2); assert.deepEqual(st.aimEq[0], ["2026-12-01", 11330, 10605]); assert.equal(st.aimEq[1][1], 11440);
+});
+
+test("endeks ETF satırı: sinyal taşımaz, sektörü 'Endeks ETF', arama için hazır", () => {
+  const rows = Array.from({ length: 40 }, (_, i) => ({ ts: Date.parse("2026-10-01") + i * 864e5, close: 500 + i }));
+  const [r] = buildScanRows([{ sym: "IWM", price: 540, signal: "AL", passed: false, rsi: 55, adx: 20 }], () => rows, { sec: () => "Endeks ETF · Russell 2000", exch: () => "ETF" });
+  assert.equal(r.s, "IWM"); assert.equal(r.sig, null); assert.equal(r.sec, "Endeks ETF · Russell 2000"); assert.equal(r.sp.length, 22);
+});
+
+test("push sonrası kendiliğinden: zincir push ile başlar, yeni kodu 2 dk'da alır; site yalnız açık tema", () => {
+  const wf = readFileSync(new URL("../.github/workflows/scan.yml", import.meta.url), "utf8");
+  assert.match(wf, /\n  push:\n    branches: \[main\]/); assert.match(wf, /last_git \)\) -ge 120 \]/);
+  const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  assert.ok(!/data-theme="dark"|prefers-color-scheme: dark\) \{ :root/.test(html));
+  assert.match(html, /\["idx", "📊 Endeksler"\]/);
+});
