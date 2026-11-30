@@ -57,6 +57,7 @@ import { optStats, fmtOptKarne } from "./optbook.mjs";
 import { tb, oi, portfolioStep, nedenText, fmtWeekly } from "./portfolio.mjs";
 import { evalList, fmtDegerle } from "./degerle.mjs";
 import { intraPublish } from "./intraday.mjs";
+import { writeSignals } from "./optflow.mjs";
 // Site "1G": bugünün 5 dk mumları (seans içinde ~10 dk'da bir, kapanıştan sonra son kez) — pc: dünkü kapanış
 const intraStep = (st, today, force = false) => intraPublish(st, [...new Set([...SYMS, "SPY", "QQQ", "IWM"])], nyTs(today, 9, 30), today,
   s => dailyCache.get(s)?.filter(r => nyParts(new Date(r.ts)).date < today).at(-1)?.close ?? null, { force }).catch(e => (console.error("[1G]", e?.message || e), false));
@@ -1147,6 +1148,7 @@ export async function main() {
   }
   // /sinyaller için filtreyi geçen TÜM sinyaller (kısa alanlarla — Gist boyutu küçük kalsın)
   st.lastScan = { at: fmtTR(), analyzed, signals: signals.map(compactSignal) };
+  writeSignals(signals.map(s => ({ sym: s.sym, signal: s.signal, price: s.price, target1: s.target1 ?? null, stopLoss: s.stopLoss ?? null, dollarVol: s.dollarVol ?? 0 })));   // 15 dk opsiyon hacmi (idx15) için
 
   // --- CANLI KALİBRASYON: kapanmış spot sinyallerinden yön avantajı (günde 1) → opsiyon motoruna ---
   if (st.calib?.at !== today) st.calib = calibrate(st.spotBook, today);

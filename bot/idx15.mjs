@@ -17,6 +17,8 @@ import { gexFor, fmtGex } from "./gex.mjs";
 import { readInternals, fmtInternals } from "./setuplive.mjs";
 import { PREFS_FILE, isOn, sizeLine } from "./prefs.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
+import { readSignals, buildFlowSig, fmtFlowSig } from "./optflow.mjs";
+import { writeMarket } from "./pazar.mjs";
 
 export const IDX = { SYMS: ["SPY", "QQQ"], START: 585, END: 950, ODTE_UNTIL: 870, MIN_SCORE: 3, R_ATR: 1.5, R_MIN: 0.0015, RR: 2, SLIP: 0.3, MAX_SPREAD: 0.15 };
 const YR = 365 * 864e5;
@@ -154,6 +156,13 @@ async function main() {
   if (isOn(prefs, "saatlik") && (process.env.FORCE === "1" || (mins % 60 >= 30 && mins % 60 < 45 && mins >= 630))) {
     const h = await buildHourly(new Date()).catch(e => (console.error("[saatlik]", e?.message || e), null));
     if (h) console.log(`[saatlik] ${(await sendTG(h, { panel: "saatlik" })) ? "gönderildi" : "GÖNDERİLEMEDİ"}.`);
+  }
+  // 🔥 Motorun AL/SAT hisselerinde bugün en çok işlem gören opsiyonlar (CALL/PUT alımı) — 15 dk'da bir
+  if (isOn(prefs, "opsakis")) {
+    const rows = await buildFlowSig(readSignals(), { chain: optionChain }).catch(e => (console.error("[ops hacim]", e?.message || e), []));
+    writeMarket({ oflow: { ts: Date.now(), rows } });
+    const hm = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`, txt = fmtFlowSig(rows, hm);
+    console.log(`[ops hacim] ${rows.length} kontrat${txt ? ` · ${(await sendTG(txt, { panel: "oakis" })) ? "gönderildi" : "GÖNDERİLEMEDİ"}` : ""}.`);
   }
   return ok ? 0 : 1;
 }

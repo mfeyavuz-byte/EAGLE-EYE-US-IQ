@@ -214,3 +214,17 @@ test("değer listesi: motor AL/SAT önce; ucuz + trend yukarı = aday; 200g alt�
   const t = fmtDegerle([grade("B", { passed: false, a200: 0.1, mom12: 0.2, price: 10, rsi: 25 }, v, true), grade("E", null, v)], "test");
   assert.match(t, /🧠 B \$10\.00 · F\/K 10\.0 · büyüme \+%10/); assert.match(t, /aşırı satılmış/); assert.match(t, /— VERİ YOK\nE/);
 });
+
+
+import { flowOf, rankFlow, fmtFlowSig } from "../bot/optflow.mjs";
+test("opsiyon hacmi: AL → CALL, SAT → PUT; yönde en hacimli alınabilir kontrat; toplam hacme göre sıra", () => {
+  const now = Date.parse("2026-11-30T17:00:00Z") / 1e3, exp = now + 4 * 864e2;
+  const ch = [{ exp, calls: [{ strike: 100, bid: 1, ask: 1.2, vol: 500, oi: 900 }, { strike: 105, bid: 0, ask: 0.1, vol: 9000, oi: 1 }], puts: [{ strike: 95, bid: 0.8, ask: 1, vol: 2000, oi: 50 }] }];
+  const a = flowOf({ sym: "A", signal: "AL", price: 99.123, target1: 110, stopLoss: 95 }, ch, now);
+  assert.equal(a.dir, "C"); assert.equal(a.K, 100); assert.equal(a.tot, 9500);
+  const b = flowOf({ sym: "B", signal: "SAT", price: 50 }, ch, now);
+  assert.equal(b.dir, "P"); assert.equal(b.K, 95);
+  assert.equal(flowOf({ sym: "C", signal: "AL", price: 1 }, [{ exp: now + 90 * 864e2, calls: ch[0].calls }], now), null);
+  assert.deepEqual(rankFlow([b, null, a]).map(x => x.sym), ["A", "B"]);
+  assert.match(fmtFlowSig([a], "12:00"), /🟢 A CALL · \d\d\.\d\d 100C ~\$1\.10 · hacim 500 \(call toplam 9\.5K\) · hisse AL \$99\.12 h110 s95/);
+});

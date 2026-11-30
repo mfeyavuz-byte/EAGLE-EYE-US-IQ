@@ -138,7 +138,7 @@ const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1
 const pct = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`);
 const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", cikis: "Çıkış", tutus: "1–2 ay tutuş", donus: "Aşırı satım dönüşü",
   hisse: "Hisse sinyalleri", premarket: "Açılış öncesi", bilanco: "Bilanço", etf: "SPY/QQQ kısa vade", sabah: "Sabah", veri: "Veri denetimi",
-  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
+  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
 
 // NY saatinin bugünkü TR karşılığı (yaz/kış saati farkı otomatik)
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
@@ -165,6 +165,11 @@ function render(p) {
   $("#opsiyon").innerHTML = (O.off ? `<div class="banner">⚠ Temkin: piyasa risk kapalı (SPY 200 günlük ortalamanın altında + VIX yüksek${MK.reg?.vix ? ` · VIX ${MK.reg.vix}` : ""}) — CALL ve PUT fikirleri birlikte gösteriliyor; kısa vadede stoplara sadık kal.</div>` : "") +
     `<h2>🎯 Vadeye göre en iyi fikirler</h2>` + Object.entries(OH).map(([k, [h, v]]) => `<div class="card"><div class="hz"><b>${h}</b><span>${v}</span></div>` +
       ((O[k] || []).length ? O[k].map(oRow).join("") : `<div class="empty">Şu an fikir yok — ${k === "intra" || k === "idx" ? "seans içinde gelir" : "kapanışa yakın taramada gelir"}.</div>`) + `</div>`).join("") +
+    (() => { const F = MK.oflow, fK = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : n);
+      return `<h2>🔥 En hacimli opsiyonlar · motor AL/SAT</h2>` + (F?.rows?.length ? `<div class="card"><div class="t"><span>Motorun AL (→ CALL) / SAT (→ PUT) verdiği hisselerde bugün en çok işlem gören kontrat</span><span>${ago(F.ts)}</span></div>` +
+        F.rows.map(x => `<div class="row"><span class="sym ${x.dir}">${symA(x.sym)} ${x.dir === "P" ? "PUT" : "CALL"}</span><span>${esc(x.exp.slice(8, 10) + "." + x.exp.slice(5, 7))} ${x.K}${x.dir} ~$${(+x.mid).toFixed(2)}</span><span class="sub" style="grid-column:auto">hacim ${fK(x.vol)}</span>
+          <span class="sub">${x.dir === "P" ? "put" : "call"} toplam ${fK(x.tot)} · açık poz. ${fK(x.oi)} · hisse ${esc(x.sig)} $${(+x.px).toFixed(2)}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}</span></div>`).join("") + `</div>`
+        : `<div class="empty">Seans içinde 15 dk'da bir güncellenir (Telegram'a da gelir).</div>`); })() +
     `<p class="note" style="margin-top:4px">Yalnız alım (CALL / PUT alımı) · ölçülmüş beklenti + kendi karnesine göre sıralı · sektör başına en çok 2 · bilanço öncesi opsiyon fikri yok${O.paused?.length ? ` · ⏸ durdurulan: ${esc(O.paused.join(", "))}` : ""}</p>` + okHtml +
     `<h2>Açık fikirler</h2>` + (open.length ? `<div class="card">${open.map(o => `<div class="row"><span class="sym ${o.dir}">${esc(o.sym)} ${o.dir === "C" ? "CALL" : "PUT"}</span>
       <span>${esc(o.contract || "")}</span><span class="sub" style="grid-column:auto">${ago(o.ts)}</span>
@@ -583,7 +588,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v24";
+const SITE_V = "v25";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
