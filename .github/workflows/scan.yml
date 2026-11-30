@@ -106,6 +106,7 @@ jobs:
               echo "=== Tarama · NY $(TZ=America/New_York date +%H:%M) ==="
               timeout 900 node bot/run.mjs
             fi
+            timeout 120 node bot/cmd.mjs || true                        # ⚡ Telegram komutları ~20 sn'de bir (yeni komut yoksa anında çıkar)
             if [ $(( now - last_git )) -ge 120 ]; then               # 2 dk'da bir: main'e yeni kod geldi mi? (push → en geç ~2 dk'da yeni kod)
               last_git=$now
               head=$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)

@@ -56,13 +56,15 @@ import { optStats, fmtOptKarne, ivRank } from "./optbook.mjs";
 // Trade portföyü (tb) + opsiyon fikri/karnesi (oi) + Model 10 + site yazımı → bot/portfolio.mjs. hz: intra|d3|w|m|q · ohz: intra|idx|swing|long
 import { tb, oi, portfolioStep, nedenText, fmtWeekly, withMarks } from "./portfolio.mjs";
 import { tpStudy, chainSnap } from "./optwatch.mjs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { evalList, fmtDegerle } from "./degerle.mjs";
 import { intraPublish } from "./intraday.mjs";
 import { writeSignals } from "./optflow.mjs";
 // Site "1G": bugünün 5 dk mumları (seans içinde ~10 dk'da bir, kapanıştan sonra son kez) — pc: dünkü kapanış
 const intraStep = (st, today, force = false) => intraPublish(st, [...new Set([...SYMS, "SPY", "QQQ", "IWM"])], nyTs(today, 9, 30), today,
   s => dailyCache.get(s)?.filter(r => nyParts(new Date(r.ts)).date < today).at(-1)?.close ?? null, { force }).catch(e => (console.error("[1G]", e?.message || e), false));
-import { existsSync as reqExists, readFileSync as reqRead } from "node:fs";
+import { existsSync as reqExists, readFileSync as reqRead, readFileSync, writeFileSync } from "node:fs";
 // Dış liste değerlendirmesi (/degerle ve requests/degerle.json): motor analizi + ileri F/K + büyüme beklentisi
 const degerleRun = async (st, syms, title, ctx) => fmtDegerle(await evalList(syms, {
   analyze: async s => analyze(s, { live: null, spyRet60: (await ctx.spy()).ret60 }), valuation: valuationQuotes, inAim: s => !!st.aim?.picks?.some(p => p.sym === s) }), title);
@@ -809,7 +811,7 @@ async function optionsFor(sym, ivStore, r, spyRet60) {
 // ---------- Komutlar ----------
 async function handleCommands(st, ivStore, ctx) {
   const { updates, offset } = await fetchCommands(st.tgOffset || 0);
-  st.tgOffset = offset;
+  st.tgOffset = offset; writeTgOff(offset);
   for (const { text } of updates) {
     const [cmdRaw, arg] = text.split(/\s+/);
     const cmd = cmdRaw.toLowerCase().split("@")[0];
@@ -954,6 +956,29 @@ function pickScanSet(st) {
 }
 
 // ---------- Ana ----------
+// ⚡ HIZLI KOMUT: döngü her ~20 sn'de bunu çalıştırır (bot/cmd.mjs). Yeni komut yoksa Gist'e hiç dokunmaz (yalnız Telegram'a bakar);
+// varsa durumu yükler, komutları cevaplar, kaydeder. Tarama (run.mjs) ile aynı anda çalışmaz (döngü sıralı).
+const TGOFF = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_tgoff.json");
+function readTgOff() { try { return JSON.parse(readFileSync(TGOFF, "utf8")).off ?? null; } catch { return null; } }
+function writeTgOff(off) { try { writeFileSync(TGOFF, JSON.stringify({ off })); } catch {} }
+export async function commandsOnly() {
+  const off = readTgOff();
+  if (off != null) { const peek = await fetchCommands(off); if (!peek.updates.length) { if (peek.offset !== off) writeTgOff(peek.offset); return 0; } }
+  const files = await loadFiles([STATE_FILE, IVHIST_FILE, IDEA_FILES.fast]);
+  if (files === READ_FAILED) return 0;
+  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore;
+  setMomCuts(st.momCuts);
+  const ideaBooks = { fast: files[IDEA_FILES.fast] }; CUR_FAST = ideaBooks.fast?.ideas || []; CUR_EXITS = ideaBooks.fast?.exits || {};
+  let _r = null, _spy = null;
+  const ctx = { r: async () => (_r ??= await riskFreeRate()), spy: async () => (_spy ??= await spyReturn60()), ideas: ideaBooks };
+  const before = st.tgOffset;
+  await handleCommands(st, ivStore, ctx);
+  if (st.tgOffset === before && off != null) return 0;
+  if (st.prefsDirty) { if (!gistEnabled() || await saveFiles({ [PREFS_FILE]: st.prefs })) delete st.prefsDirty; }
+  await saveFiles({ [STATE_FILE]: st });
+  return 0;
+}
+
 export async function main() {
   const t0 = Date.now();
   const files = await loadFiles([STATE_FILE, IVHIST_FILE, IDEA_FILES.fast]);   // fikir dosyaları YALNIZ OKUNUR
