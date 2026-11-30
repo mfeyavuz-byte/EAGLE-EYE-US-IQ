@@ -27,6 +27,15 @@ export function validatePick(picks, pool, n = AIM.N) {
   for (const p of picks || []) if (set.has(p.sym) && !seen.has(p.sym)) { seen.add(p.sym); out.push(p); }
   return out.length >= n ? out.slice(0, n) : null;
 }
+// Yapay zekâ seçimi eksikse (≥ min geçerli) nicel sıradan tamamla → { picks, n: yapay zekânın verdiği sayı } | null
+export function mergePick(picks, pool, cands, n = AIM.N, min = 6) {
+  const set = new Set(pool.map(x => x.sym)), seen = new Set(), out = [];
+  for (const p of picks || []) if (set.has(p.sym) && !seen.has(p.sym) && out.length < n) { seen.add(p.sym); out.push(p); }
+  const k = out.length;
+  if (k < min) return null;
+  for (const x of quantPick(cands, 3 * n)) { if (out.length >= n) break; if (!seen.has(x.sym)) { seen.add(x.sym); out.push({ sym: x.sym, why: null }); } }
+  return out.length >= n ? { picks: out, n: k } : null;
+}
 const P = x => `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(1)}`;
 export function aimPerf(m, priceOf, spyNow) {
   if (!m?.picks?.length) return null;
@@ -36,6 +45,7 @@ export function aimPerf(m, priceOf, spyNow) {
 export function fmtAim(m, perf = null, prev = null) {
   if (!m?.picks?.length) return null;
   return [`🧠 MODEL PORTFÖY · 10 hisse (${m.by === "ai" ? "yapay zekâ seçimi" : "nicel seçim"} · ileri F/K + momentum + büyüme)`,
+    ...(m.by !== "ai" && m.aiErr ? [`(yapay zekâ kullanılamadı: ${m.aiErr} — nicel sıralama kullanıldı)`] : []),
     ...m.picks.map(p => `${p.sym} ~$${p.px0.toFixed(2)} · ileri F/K ${p.fpe?.toFixed(1) ?? "—"} · büyüme ${p.gr > AIM.GR_CAP ? "+%60+" : P(p.gr ?? 0)}${p.why ? ` — ${p.why}` : ""}`),
     ...(prev ? [`Geçen hafta: portföy ${P(prev.ret)} · SPY ${prev.spy != null ? P(prev.spy) : "—"}`] : []),
     ...(perf ? [`Bu dönem: portföy ${P(perf.ret)} · SPY ${perf.spy != null ? P(perf.spy) : "—"}`] : [])].join("\n");

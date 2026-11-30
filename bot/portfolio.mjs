@@ -6,12 +6,12 @@ import { alpacaEnabled } from "../data/alpaca.mjs";
 import { holdUniverse, weekKey } from "./hold.mjs";
 import { shiftDays } from "./model.mjs";
 import { isOn } from "./prefs.mjs";
-import { aiPick } from "./ai.mjs";
+import { aiPick, aiEnabled, aiState } from "./ai.mjs";
 import { sendTG } from "./telegram.mjs";
 import { readMarket, writeMarket } from "./pazar.mjs";
 import { paperEnabled, account as paperAccount, positions as paperPositions, paperState } from "./paper.mjs";
 import { riskOff } from "./ta.mjs";
-import { aimCandidates, quantPick, validatePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
+import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
 import { addOpt, settleOpt, optStats } from "./optbook.mjs";
@@ -44,17 +44,21 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
   for (let i = 0; i < need.length; i += 10) await Promise.all(need.slice(i, i + 10).map(s => fetchDaily(s).then(r => { if (r?.length) px.set(s, r.at(-1).close); }).catch(() => null)));
   const spyNow = priceOf("SPY");
   // 🧠 Model 10: ilk kez hemen; sonra her hafta ilk işlem günü 10:00 NY sonrası
-  if ((!st.aim || (st.aim.wk !== weekKey(today) && mins >= 600 && wd !== "Sat" && wd !== "Sun")) && isOn(st.prefs, "model10")) {
+  const aiRetry = st.aim && st.aim.by !== "ai" && !st.aim.aiTried && aiEnabled();          // nicel kurulmuş eski portföy → bir kez yapay zekâyla
+  if ((!st.aim || aiRetry || (st.aim.wk !== weekKey(today) && mins >= 600 && wd !== "Sat" && wd !== "Sun")) && isOn(st.prefs, "model10")) {
     const pool = holdUniverse(UNI, 300).filter(s => px.has(s)), vq = pool.length ? await valuationQuotes(pool).catch(() => ({})) : {};
     const rows = all.filter(a => vq[a.sym]).map(a => ({ sym: a.sym, sec: UNI.meta?.[a.sym]?.sec || null, price: a.price, mom12: a.mom12, a200: a.a200, fpe: vq[a.sym].fpe, epsF: vq[a.sym].epsF, epsCY: vq[a.sym].epsCY }));
     const cands = aimCandidates(rows), top = cands.slice(0, AIM.POOL);
     if (top.length >= AIM.N) {
-      const ai = validatePick(await aiPick(top).catch(() => null), top), by = ai ? "ai" : "quant", pick = ai || quantPick(cands).map(x => ({ sym: x.sym, why: null }));
+      aiState.lastErr = null;
+      const mp = aiEnabled() ? mergePick(await aiPick(top).catch(() => null), top, cands) : null, by = mp ? "ai" : "quant";
+      const pick = mp?.picks || quantPick(cands).map(x => ({ sym: x.sym, why: null }));
+      const aiErr = mp ? null : !aiEnabled() ? "ANTHROPIC_API_KEY tanımlı değil" : aiState.lastErr || "geçerli seçim gelmedi";
       const prev = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
       if (prev) { (st.aimHist ||= []).push({ d: st.aim.d, ...prev }); if (st.aimHist.length > 520) st.aimHist.shift(); }
       const C = Object.fromEntries(cands.map(x => [x.sym, x]));
       // hafta sonu kurulursa o haftaya sayılır (Pazartesi yeniden kurulmaz)
-      st.aim = { d: today, wk: weekKey(wd === "Sun" || wd === "Sat" ? shiftDays(today, wd === "Sat" ? 2 : 1) : today), by, spy0: spyNow, al: {},
+      st.aim = { d: today, wk: weekKey(wd === "Sun" || wd === "Sat" ? shiftDays(today, wd === "Sat" ? 2 : 1) : today), by, aiTried: true, aiErr, spy0: spyNow, al: {},
         picks: pick.map(p => ({ sym: p.sym, px0: C[p.sym].price, fpe: C[p.sym].fpe, gr: +C[p.sym].gr.toFixed(4), why: p.why })) };
       for (const p of st.aim.picks) tb(st, { hz: "q", src: "Model 10", sym: p.sym, d: today, entry: p.px0 });
       await sendTG(fmtAim(st.aim, null, prev), { panel: "model" });

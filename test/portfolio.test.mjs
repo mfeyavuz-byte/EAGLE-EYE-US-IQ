@@ -184,3 +184,13 @@ test("push sonrası kendiliğinden: zincir push ile başlar, yeni kodu 2 dk'da a
   assert.ok(!/data-theme="dark"|prefers-color-scheme: dark\) \{ :root/.test(html));
   assert.match(html, /\["idx", "📊 Endeksler"\]/);
 });
+
+import { mergePick } from "../bot/aimodel.mjs";
+test("Model 10: yapay zekâ eksik seçerse (≥6) nicel sıradan tamamlanır; nicelse nedeni mesajda", () => {
+  const rows = Array.from({ length: 30 }, (_, i) => row("S" + i, { sec: "X" + (i % 6), mom12: 0.1 + i / 100 }));
+  const c = aimCandidates(rows), pool = c.slice(0, 25);
+  assert.equal(mergePick(pool.slice(0, 5).map(x => ({ sym: x.sym, why: "g" })), pool, c), null);
+  const m = mergePick([...pool.slice(3, 10).map(x => ({ sym: x.sym, why: "g" })), { sym: "ZZZ", why: "x" }], pool, c);
+  assert.equal(m.n, 7); assert.equal(m.picks.length, 10); assert.equal(new Set(m.picks.map(p => p.sym)).size, 10);
+  assert.match(fmtAim({ by: "quant", aiErr: "ANTHROPIC_API_KEY tanımlı değil", picks: [{ sym: "A", px0: 1, fpe: 10, gr: 0.1 }] }), /yapay zekâ kullanılamadı: ANTHROPIC_API_KEY/);
+});

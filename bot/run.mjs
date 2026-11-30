@@ -19,7 +19,7 @@ import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor } from 
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
 import { sendTG, sendPhoto, fetchCommands } from "./telegram.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
-import { aiComments, aiItem, AI_MODEL } from "./ai.mjs";
+import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState } from "./ai.mjs";
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
 import { calibrate, fmtCalib } from "./calib.mjs";
 import { initModel, stepModel, equity, fmtModel, dueReports, prevMonthEnd, prevQuarterEnd, shiftDays, MCFG, periodStats } from "./model.mjs";
@@ -414,7 +414,12 @@ async function premarketStep(st) {
   const q = { ...qy }; for (const [s, v] of Object.entries(qa)) if (fresh(v) || !fresh(q[s])) q[s] = v;
   const list = pmMovers(q, now, 8);
   console.log(`[Açılış öncesi] Alpaca ${Object.values(qa).filter(fresh).length} · Yahoo ${Object.values(qy).filter(fresh).length} taze fiyat · hareketli ${list.length}`);
-  if (!list.length) return;
+  if (!list.length) {
+    const na = Object.values(qa).filter(fresh).length, ny = Object.values(qy).filter(fresh).length;
+    await sendTG(na + ny ? `🌅 AÇILIŞ ÖNCESİ · %3+ boşlukla açılan likit hisse yok (${na + ny} hissede taze seans öncesi fiyat)`
+      : "🌅 AÇILIŞ ÖNCESİ · ⚠ seans öncesi fiyat alınamadı (Alpaca ve Yahoo boş) — hareketliler bugün gösterilemiyor", { panel: "premarket" });
+    return;
+  }
   for (const x of list) x.news = (await news(x.sym, 1).catch(() => []))[0]?.headline || null;
   if (await sendTG(fmtPmMovers(list), { panel: "premarket" })) for (const x of list) tb(st, { hz: "intra", src: "Açılış öncesi", sym: x.sym, dir: x.dir, d: today, entry: x.entry, target: x.target, stop: x.stop, trig: true });
 }
@@ -832,6 +837,7 @@ async function handleCommands(st, ivStore, ctx) {
         await (async () => { if (!alpacaEnabled()) return "🔑 Alpaca anahtarı: ❌ tanımlı değil (GitHub → Settings → Secrets → ALPACA_KEY_ID + ALPACA_SECRET_KEY)";
           const acc = await paperAccount().catch(() => null);
           return `🔑 Alpaca anahtarı: ✅ tanımlı · paper hesap: ${acc ? `✅ okundu (sanal bakiye $${Math.round(+acc.equity).toLocaleString("en-US")})` : `⚠ okunamadı (${String(paperState.lastErr || "?").slice(0, 60)})`} · otomatik paper işlem: ${paperEnabled() ? "açık" : "kapalı (PAPER_TRADE=1 değil)"}`; })(),
+        `🧠 Yapay zekâ: ${!aiEnabled() ? "❌ ANTHROPIC_API_KEY tanımlı değil (yorum ve Model 10 seçimi nicel)" : `✅ anahtar var${aiState.lastOk ? ` · son başarı ${fmtTR(new Date(aiState.lastOk))}` : ""}${aiState.lastErr ? ` · ⚠ son hata: ${aiState.lastErr}` : ""}`}${st.aim ? ` · Model 10: ${st.aim.by === "ai" ? "yapay zekâ seçimi" : `nicel${st.aim.aiErr ? ` (${st.aim.aiErr})` : ""}`}` : ""}`,
         "Kaynaklar: hisse canlı fiyat = Alpaca IEX · günlük mumlar = Alpaca SIP (15 dk gecikmeli; yoksa Yahoo) · opsiyon zinciri = Yahoo (~15 dk gecikmeli) · haber = Alpaca/Benzinga · Investing.com kullanılmaz.",
         `IV geçmişi: ${Object.keys(ivStore).length} sembol · son kayıt ${st.lastIvDay || "yok"}`,
         `AL kuralı: momentum en iyi %${Math.round((1 - CFG.MOM_TOP) * 100)} · zirvenin %${Math.round((1 - CFG.HI52_MAX) * 100)}–${Math.round((1 - CFG.HI52_MIN) * 100)} altı · hacim ≥ ${usd(CFG.MIN_DVOL / 1e6)}M`,

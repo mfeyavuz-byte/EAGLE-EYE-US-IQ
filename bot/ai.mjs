@@ -6,6 +6,8 @@
 // • Güvenlik reddinde sunucu tarafı yedek model devreye girer (fallbacks: "default").
 export const aiEnabled = () => !!process.env.ANTHROPIC_API_KEY && process.env.AI_COMMENT !== "0";
 export const AI_MODEL = process.env.AI_MODEL || "claude-opus-5-5";
+export const aiState = { lastErr: null, lastOk: null };                    // /durum ve Model 10 mesajı için (anahtar değeri yok)
+const aiFail = e => { aiState.lastErr = String(e?.message || e || "?").replace(/sk-[\w-]+/g, "***").slice(0, 120); };
 
 const SYSTEM = [
   "Sen bir ABD borsası analiz asistanısın. Kullanıcı sana JSON olarak hisse sinyalleri verir.",
@@ -47,7 +49,7 @@ export async function aiComments(items) {
       if (m && items.some(i => i.sym === m[1])) out[m[1]] = m[2].trim().slice(0, 400);
     }
     return out;
-  } catch (e) {
+  } catch (e) { aiFail(e);
     const A = _Anthropic;
     if (A && e instanceof A.RateLimitError) console.error("[AI] hız sınırı — yorum atlandı");
     else if (A && e instanceof A.AuthenticationError) console.error("[AI] API anahtarı geçersiz — yorum atlandı");
@@ -80,9 +82,10 @@ export async function aiPick(pool, n = 10) {
         "veri uydurma. Biçim: her satır 'SEMBOL: tek kısa Türkçe gerekçe'. Başka metin yazma."].join(" "),
       messages: [{ role: "user", content: JSON.stringify(pool.map(x => ({ sym: x.sym, sec: x.sec, fpe: +x.fpe.toFixed(1), gr: +x.gr.toFixed(3), mom12: +x.mom12.toFixed(3), a200: +x.a200.toFixed(3) }))) }],
     });
-    if (r.stop_reason === "refusal") return null;
+    if (r.stop_reason === "refusal") { aiFail("model reddetti"); return null; }
     const text = (r.content || []).filter(b => b.type === "text").map(b => b.text).join("\n"), out = [];
     for (const line of text.split("\n")) { const m = line.match(/^\s*[-*\d.)\s]*\**\s*([A-Z][A-Z.\-]{0,9})\s*\**\s*:\s*(.+)$/); if (m) out.push({ sym: m[1], why: m[2].trim().slice(0, 160) }); }
+    if (out.length) aiState.lastOk = Date.now(); else aiFail("cevap biçimi okunamadı");
     return out;
-  } catch (e) { console.error("[AI] model portföy seçimi atlandı:", e?.message || e); return null; }
+  } catch (e) { aiFail(e); console.error("[AI] model portföy seçimi atlandı:", e?.message || e); return null; }
 }
