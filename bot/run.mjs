@@ -56,6 +56,10 @@ import { optStats, fmtOptKarne } from "./optbook.mjs";
 // Trade portföyü (tb) + opsiyon fikri/karnesi (oi) + Model 10 + site yazımı → bot/portfolio.mjs. hz: intra|d3|w|m|q · ohz: intra|idx|swing|long
 import { tb, oi, portfolioStep, nedenText, fmtWeekly } from "./portfolio.mjs";
 import { evalList, fmtDegerle } from "./degerle.mjs";
+import { intraPublish } from "./intraday.mjs";
+// Site "1G": bugünün 5 dk mumları (seans içinde ~10 dk'da bir, kapanıştan sonra son kez) — pc: dünkü kapanış
+const intraStep = (st, today, force = false) => intraPublish(st, [...new Set([...SYMS, "SPY", "QQQ", "IWM"])], nyTs(today, 9, 30), today,
+  s => dailyCache.get(s)?.filter(r => nyParts(new Date(r.ts)).date < today).at(-1)?.close ?? null, { force }).catch(e => (console.error("[1G]", e?.message || e), false));
 import { existsSync as reqExists, readFileSync as reqRead } from "node:fs";
 // Dış liste değerlendirmesi (/degerle ve requests/degerle.json): motor analizi + ileri F/K + büyüme beklentisi
 const degerleRun = async (st, syms, title, ctx) => fmtDegerle(await evalList(syms, {
@@ -974,6 +978,8 @@ export async function main() {
       } catch (e) { console.error("[Tara]", e?.message || e); }
     }
     { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e)); }   // model · trade · opsiyon · paper → site (kapalıyken de)
+    { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
+      if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d; }
     await saveFiles({ [STATE_FILE]: st });
     return 3;
   }
@@ -1006,6 +1012,7 @@ export async function main() {
 
   // --- SİTE TARA SEKMESİ (20 dk'da bir) ---
   await scanPublishStep(st, all, today).catch(e => console.error("[Tara]", e?.message || e));
+  if (mins >= 575) await intraStep(st, today);                                  // 09:35 NY'den itibaren
 
   // --- PİYASA PANOSU (temalar, hareketliler, takvim, opsiyon akışı, içeriden alımlar) ---
   await marketStep(st, today, mins, all, nyParts().wd).catch(e => console.error("[Pano]", e?.message || e));

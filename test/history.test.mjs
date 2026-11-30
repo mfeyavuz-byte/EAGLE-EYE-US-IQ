@@ -21,3 +21,14 @@ test("parça seçimi site ile birebir aynı", () => {
   const siteBucket = new Function(src + "; return bucketOf;")();
   for (const s of ["AAPL", "NVDA", "BRK.B", "SPY", "Z", "GOOGL"]) { assert.equal(siteBucket(s), bucketOf(s)); assert.ok(bucketOf(s) < HIST_BUCKETS); }
 });
+
+import { encodeIntra, INTRA } from "../bot/intraday.mjs";
+test("1G: 5 dk mumlar doğru parçaya, sıraya yazılır; boş 5 dk önceki kapanışla dolar; bitmemiş mum yazılmaz; 32 parça hep var", () => {
+  const t0 = Date.parse("2026-11-30T14:30:00Z"), now = t0 + 4 * INTRA.STEP + 60e3;               // 4 mum bitti, 5.si sürüyor
+  const bars = { AAPL: [0, 1, 3, 4].map(i => ({ ts: t0 + i * INTRA.STEP, close: 100 + i })), Z: [{ ts: t0, close: 5 }] };
+  const f = encodeIntra(bars, t0, "2026-11-30", s => (s === "AAPL" ? 99 : null), now);
+  const k = "ii_" + String(bucketOf("AAPL")).padStart(2, "0") + ".json";
+  assert.deepEqual(f[k].s.AAPL, { pc: 99, c: [100, 101, 101, 103] });                     // 2. mum yok → 101; 4. (sürüyor) yok
+  assert.equal(f[k].t0, t0); assert.equal(Object.keys(f).length, HIST_BUCKETS);
+  assert.ok(!Object.values(f).some(x => x.s.Z));                                           // tek mum → çizgi yok
+});
