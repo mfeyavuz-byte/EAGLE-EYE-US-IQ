@@ -158,11 +158,12 @@ async function main() {
     if (h) console.log(`[saatlik] ${(await sendTG(h, { panel: "saatlik" })) ? "gönderildi" : "GÖNDERİLEMEDİ"}.`);
   }
   // 🔥 Motorun AL/SAT hisselerinde bugün en çok işlem gören opsiyonlar (CALL/PUT alımı) — 15 dk'da bir
-  if (isOn(prefs, "opsakis")) {
-    const rows = await buildFlowSig(readSignals(), { chain: optionChain }).catch(e => (console.error("[ops hacim]", e?.message || e), []));
-    writeMarket({ oflow: { ts: Date.now(), rows } });
+  const sigs = readSignals();                                                    // yeni makinede ilk tarama bitmeden boş → sitedeki son liste korunur
+  if (isOn(prefs, "opsakis") && sigs.length) {
+    const rows = await buildFlowSig(sigs, { chain: optionChain }).catch(e => (console.error("[ops hacim]", e?.message || e), null));
+    if (rows) writeMarket({ oflow: { ts: Date.now(), rows } });
     const hm = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`, txt = fmtFlowSig(rows, hm);
-    console.log(`[ops hacim] ${rows.length} kontrat${txt ? ` · ${(await sendTG(txt, { panel: "oakis" })) ? "gönderildi" : "GÖNDERİLEMEDİ"}` : ""}.`);
+    console.log(`[ops hacim] ${rows?.length ?? 0} kontrat${txt ? ` · ${(await sendTG(txt, { panel: "oakis" })) ? "gönderildi" : "GÖNDERİLEMEDİ"}` : ""}.`);
   }
   return ok ? 0 : 1;
 }
