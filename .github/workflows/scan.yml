@@ -18,7 +18,7 @@ on:
   # çalışan döngü 2 dk içinde yeni kodu görüp kendini yeniler). Yalnız site (panel/) değişirse zincire dokunulmaz.
   push:
     branches: [main]
-    paths: ["bot/**", "data/**", "spot/**", "options/**", "research/**", "package.json", ".github/workflows/scan.yml"]
+    paths: ["bot/**", "data/**", "spot/**", "options/**", "research/**", "requests/**", "package.json", ".github/workflows/scan.yml"]
   workflow_dispatch:
     inputs:
       force:

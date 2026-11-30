@@ -202,3 +202,15 @@ test("yeni opsiyon karnesi eski opsiyon karnesine (st.optBook) karışmaz; karı
   const mig = new Function("st", s.match(/if \(st\.optBook\?\.some[^\n]*/)[0]);
   mig(st); assert.equal(st.optBook.length, 1); assert.equal(st.optKarne.length, 1); assert.equal(st.optKarne[0].sym, "A");
 });
+
+import { grade, fmtDegerle } from "../bot/degerle.mjs";
+test("değer listesi: motor AL/SAT önce; ucuz + trend yukarı = aday; 200g altı = değer tuzağı riski", () => {
+  const v = { fpe: 10, epsF: 11, epsCY: 10 };
+  assert.equal(grade("A", { passed: true, signal: "AL", a200: 0.1, mom12: 0.2, price: 10 }, v).cat, "al");
+  assert.equal(grade("B", { passed: false, signal: "NÖTR", a200: 0.1, mom12: 0.2, price: 10, rsi: 50 }, v).cat, "aday");
+  assert.equal(grade("C", { passed: false, a200: -0.1, mom12: 0.3, price: 10 }, v).cat, "tuzak");
+  assert.equal(grade("D", { passed: false, a200: 0.1, mom12: 0.3, price: 10 }, { fpe: 10, epsF: 9, epsCY: 10 }).cat, "notr");
+  assert.equal(grade("E", null, v).cat, "yok");
+  const t = fmtDegerle([grade("B", { passed: false, a200: 0.1, mom12: 0.2, price: 10, rsi: 25 }, v, true), grade("E", null, v)], "test");
+  assert.match(t, /🧠 B \$10\.00 · F\/K 10\.0 · büyüme \+%10/); assert.match(t, /aşırı satılmış/); assert.match(t, /— VERİ YOK\nE/);
+});

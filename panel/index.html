@@ -138,7 +138,7 @@ const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1
 const pct = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`);
 const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", cikis: "Çıkış", tutus: "1–2 ay tutuş", donus: "Aşırı satım dönüşü",
   hisse: "Hisse sinyalleri", premarket: "Açılış öncesi", bilanco: "Bilanço", etf: "SPY/QQQ kısa vade", sabah: "Sabah", veri: "Veri denetimi",
-  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
+  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
 
 // NY saatinin bugünkü TR karşılığı (yaz/kış saati farkı otomatik)
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
@@ -184,7 +184,8 @@ function render(p) {
     block(feed, "donus", "Aşırı satım dönüşü", `Uygun aday çıkınca ~${trOf(15, 30)} TR gelir.`) +
     block(feed, "hisse", "Hisse sinyalleri", "Yeni hisse sinyali yok.") +
     block(feed, "premarket", "Açılış öncesi hareketliler", `Seans öncesi ~${trOf(9, 0)} TR gelir.`) +
-    block(feed, "deger", "Değer portföyü (aylık)", "Ay başında dengelenir.");
+    block(feed, "deger", "Değer portföyü (aylık)", "Ay başında dengelenir.") +
+    block(feed, "analiz", "🔎 Değer listesi analizi", "Telegram'da /degerle SEMBOL … ile istediğin listeyi motordan geçirebilirsin.");
   renderPort(MK);
   // PİYASA
   const it = p.internals, ld = p.lead;
@@ -485,7 +486,7 @@ document.addEventListener("click", e => { if (e.target.closest("#pushBtn")) enab
 
 // ---------- BİLDİRİM KUTUSU: telefona gelen bildirimler cihazda saklanır (IndexedDB, sw.js ile ortak) · 🔔 → liste → dokun → aç ----------
 // Uygulama kapalıyken kaçan ya da bildirimi açık olmayan cihazlar için bot mesaj akışındaki aynı türler de kutuya eklenir.
-const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus"]);              // bot/telegram.mjs PUSH_CATS ile aynı
+const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz"]);              // bot/telegram.mjs PUSH_CATS ile aynı
 const nid = (cat, title, body) => cat + "|" + String(title || "").slice(0, 120) + "|" + String(body || "").slice(0, 80);
 let _ndb = null;
 const ndb = () => (_ndb ||= new Promise((res, rej) => { const r = indexedDB.open("eagle", 1); r.onupgradeneeded = () => r.result.createObjectStore("notifs", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));

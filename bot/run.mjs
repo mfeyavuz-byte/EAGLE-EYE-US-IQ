@@ -55,6 +55,20 @@ import { optBest, fmtOptBest } from "./optbest.mjs";
 import { optStats, fmtOptKarne } from "./optbook.mjs";
 // Trade portföyü (tb) + opsiyon fikri/karnesi (oi) + Model 10 + site yazımı → bot/portfolio.mjs. hz: intra|d3|w|m|q · ohz: intra|idx|swing|long
 import { tb, oi, portfolioStep, nedenText, fmtWeekly } from "./portfolio.mjs";
+import { evalList, fmtDegerle } from "./degerle.mjs";
+import { existsSync as reqExists, readFileSync as reqRead } from "node:fs";
+// Dış liste değerlendirmesi (/degerle ve requests/degerle.json): motor analizi + ileri F/K + büyüme beklentisi
+const degerleRun = async (st, syms, title, ctx) => fmtDegerle(await evalList(syms, {
+  analyze: async s => analyze(s, { live: null, spyRet60: (await ctx.spy()).ret60 }), valuation: valuationQuotes, inAim: s => !!st.aim?.picks?.some(p => p.sym === s) }), title);
+// Tek seferlik istek (depoya konan liste): id başına bir kez çalışır, sonuç Telegram + telefon bildirimi + site bildirim kutusu
+async function degerleRequest(st, ctx) {
+  const f = new URL("../requests/degerle.json", import.meta.url);
+  if (!reqExists(f)) return;
+  let r = null; try { r = JSON.parse(reqRead(f, "utf8")); } catch { return; }
+  if (!r?.id || !r.syms?.length || (st.reqDone ||= {})[r.id]) return;
+  const txt = await degerleRun(st, r.syms, r.title || "", ctx);
+  if (await sendTG(txt, { panel: "analiz" })) { st.reqDone[r.id] = Date.now(); console.log(`[Değerle] ${r.id} gönderildi (${r.syms.length} hisse)`); }
+}
 import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
@@ -576,6 +590,7 @@ const HELP = [
   "Piyasa panosu: temalar ve VIX/risk radarı sabah mesajında · olağandışı opsiyon hacmi 14:30 NY · içeriden toplu alımlar sabah · takvim Pazartesi",
   "/bildirim KOD — telefona doğrudan bildirim (sitede Karne → 🔔) · /bildirim test · /bildirim kapat",
   "/model10 — yapay zekâ model portföyü (10 hisse, haftalık) · /trade — trade portföyü (vadeye göre) · /opsiyonlar — vadeye göre en iyi opsiyon fikirleri + opsiyon karnesi",
+  "/degerle SEMBOL SEMBOL … — dışarıdan bir hisse listesini motordan geçir (ucuz mu, trend, momentum, büyüme, AL/SAT)",
   "/neden SEMBOL — botun o hisse hakkındaki görüşü (sinyal, trend, portföy, opsiyon fikri) · /haftaozet — haftalık özet (Cuma kapanışta kendiliğinden gelir)",
   "/karnem — senin işlemlerinin sonucu (bot fikriyle / kendi kararınla) · haftalık karar raporu her Cuma otomatik gelir",
   "/tutus — 1–2 ay tutuş listesi (momentum liderleri; haftada 1 otomatik gelir)",
@@ -780,6 +795,10 @@ async function handleCommands(st, ivStore, ctx) {
       const ai = a ? await aiComments([aiItem(a, { news: nw.map(n => n.headline).slice(0, 5) })]) : {};
       await sendTG(fmtDetail(a, nw) + (ai[sym] ? `\n\n🧠 Yorum (yapay zekâ): ${ai[sym]}` : ""), { buttons: a ? [[{ text: "📊 Opsiyon analizi", data: `/opsiyon ${sym}` }, { text: "👁 Takip et", data: `/takip ${sym}` }]] : null });
       if (a && chartsEnabled() && dailyCache.get(sym)?.length > 30) await sendPhoto(chartUrl(sym, dailyCache.get(sym), { stop: a.stopLoss, target: a.target1 }), `${sym} · son ~6 ay · 50g/200g ortalama${a.pick ? " · stop/hedef" : ""}`);
+    } else if (cmd === "/degerle") {
+      const syms = text.split(/\s+/).slice(1).join(" ").split(/[\s,;]+/).filter(Boolean);
+      if (!syms.length) { await sendTG("Kullanım: /degerle SEMBOL SEMBOL … (örn. /degerle JPM COP VZ) — en çok 60 hisse"); continue; }
+      await sendTG(await degerleRun(st, syms, "", ctx), { panel: "analiz" });
     } else if (cmd === "/neden") {
       if (!sym) { await sendTG("Kullanım: /neden SEMBOL (örn. /neden NVDA)"); continue; }
       const a = await analyze(sym, { live: (await liveQuotes([sym]))[sym] || null, spyRet60: (await ctx.spy()).ret60 }).catch(() => null);
@@ -931,6 +950,7 @@ export async function main() {
   const ctx = { r: async () => (_r ??= await riskFreeRate()), spy: async () => (_spy ??= await spyReturn60()), ideas: ideaBooks };
 
   await handleCommands(st, ivStore, ctx);
+  await degerleRequest(st, ctx).catch(e => console.error("[Değerle]", e?.message || e));
   if (st.prefsDirty) { if (!gistEnabled() || await saveFiles({ [PREFS_FILE]: st.prefs })) delete st.prefsDirty; }   // 15 dk / ani hareket süreçleri okur
   await premarketStep(st).catch(e => console.error("[Açılış öncesi]", e?.message || e));
   await eodStep(st, ideaBooks).catch(e => console.error("[Gün sonu]", e?.message || e));
