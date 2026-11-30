@@ -92,6 +92,8 @@ jobs:
           FAST_PID=$!
           trap 'kill $FAST_PID 2>/dev/null; pkill -f "node bot/fast.mjs" 2>/dev/null; true' EXIT
           t0=$(date +%s); last_scan=0; last_q=""; last_git=$t0
+          # Zincir halkası çeyrek ortasında başladıysa (önceki halka bu çeyreğin planını/saatlik listesini zaten gönderdi) → tekrar gönderme
+          if [ $(( 10#$(TZ=America/New_York date +%M) % 15 )) -ge 1 ]; then last_q=$(TZ=America/New_York date +%Y%m%d%H)$(( 10#$(TZ=America/New_York date +%M) / 15 )); fi
           while [ $(( $(date +%s) - t0 )) -lt 19800 ]; do          # 330 dk; 355 dk iş sınırının altında
             now=$(date +%s)
             q=$(TZ=America/New_York date +%Y%m%d%H)$(( 10#$(TZ=America/New_York date +%M) / 15 ))

@@ -44,6 +44,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
   for (let i = 0; i < need.length; i += 10) await Promise.all(need.slice(i, i + 10).map(s => fetchDaily(s).then(r => { if (r?.length) px.set(s, r.at(-1).close); }).catch(() => null)));
   const spyNow = priceOf("SPY");
   // 🧠 Model 10: ilk kez hemen; sonra her hafta ilk işlem günü 10:00 NY sonrası
+  if (st.aim && st.aim.by !== "ai" && !aiEnabled()) st.aim.aiErr = "ANTHROPIC_API_KEY tanımlı değil";   // nicel olmasının nedeni görünsün
   const aiRetry = st.aim && st.aim.by !== "ai" && !st.aim.aiTried && aiEnabled();          // nicel kurulmuş eski portföy → bir kez yapay zekâyla
   const fullish = !!process.env.SYMBOLS || all.length >= Math.min(600, (UNI.symbols?.length || 0) * 0.5);          // kısmi taramada (evrenin bir parçası) model kurulmaz
   if (fullish && (!st.aim || aiRetry || (st.aim.wk !== weekKey(today) && mins >= 600 && wd !== "Sat" && wd !== "Sun")) && isOn(st.prefs, "model10")) {
