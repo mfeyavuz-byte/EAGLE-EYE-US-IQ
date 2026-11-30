@@ -21,6 +21,8 @@ import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./ideabook.mjs";
 import { riskOff } from "./ta.mjs";
 import { readMarket, seedMarket } from "./pazar.mjs";
+import { tapeSyms, buildTape } from "./tape.mjs";
+import { loadUniverse } from "../spot/scan.mjs";
 import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
@@ -342,7 +344,7 @@ function upCount(mem, ts) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // WEB PANELİ yayını (bot/panel.mjs): seans içinde 2 dk, dışında 15 dk'da bir. Yeni makinede yerel kayıt boşsa yayındaki panelden doldurulur.
-let pubAt = 0, seeded = false, pubFeedTs = 0;
+let pubAt = 0, seeded = false, pubFeedTs = 0, TAPE = null;
 async function panelStep(st, book, open) {
   const newest = readFeed().at(-1)?.ts || 0;                                // yeni bot mesajı varsa beklemeden yayınla (makine kapanırken kaybolmasın)
   if (!panelEnabled() || (Date.now() - pubAt < (open ? PANEL.PUB_MS : PANEL.PUB_IDLE_MS) && !(seeded && newest > pubFeedTs))) return;
@@ -356,7 +358,9 @@ async function panelStep(st, book, open) {
   }
   const now = Date.now(), done = { ...(book?.exits || {}), ...(st.exits || {}) };
   const openIdeas = readOpenLocal().filter(o => o.id && !done[o.id] && o.ts <= now && now - o.ts < 6 * 3600e3);
-  await publishPanel(buildSnapshot({ feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
+  TAPE ||= tapeSyms(loadUniverse());                                         // kayan şerit: SPY QQQ GLD SLV + en hacimli 100 (canlı fiyat)
+  const tape = alpacaEnabled() ? buildTape(TAPE, await liveQuotes(TAPE).catch(() => ({}))) : null;
+  await publishPanel(buildSnapshot({ tape, feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
     karne: [book ? fmtIdeaReport({ fast: book }, now) : null, readTaKarne()].filter(Boolean).join("\n\n") || null, paused: book ? pausedList(book.ideas, now) : [], open: openIdeas, recent: recentIdeas(book?.ideas, readTaRecent(), now), market: readMarket(), now }));
 }
 // Uzun yaşayan döngü: ~55 dk çalışır, sonra çıkar (iş akışı yeniden başlatır). FAST_ONCE=1 → tek tarama (test).

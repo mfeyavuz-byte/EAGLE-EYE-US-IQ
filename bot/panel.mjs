@@ -54,9 +54,9 @@ export function seedFeed(items, file = PANEL_FEED) {
   try { writeFileSync(file, (items || []).map(x => JSON.stringify(x)).join("\n") + (items?.length ? "\n" : "")); } catch {}
 }
 
-export function buildSnapshot({ feed, internals = null, lead = null, karne = null, paused = [], open = [], recent = [], market = null, now = Date.now() }) {
+export function buildSnapshot({ feed, internals = null, lead = null, karne = null, paused = [], open = [], recent = [], market = null, tape = null, now = Date.now() }) {
   return {
-    v: 1, ts: now, feed, recent, market,
+    v: 1, ts: now, feed, recent, market, ...(tape?.length ? { tape } : {}),
     internals: internals ? { dt: internals.dt ?? null, mb: internals.mb ?? null, br: internals.br ?? null, up: internals.up ?? null, ts: internals.ts ?? null } : null,
     lead: lead?.rel ? { ts: lead.ts, spy: lead.spy, rel: lead.rel, ret: lead.ret } : null,
     karne: karne ? sanitize(karne) : null,
