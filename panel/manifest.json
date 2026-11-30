@@ -1,6 +1,6 @@
 {
-  "name": "EAGLE-EYE US Panel",
-  "short_name": "EAGLE US",
+  "name": "EAGLE EYE: US IQ",
+  "short_name": "US IQ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
