@@ -226,5 +226,6 @@ test("opsiyon hacmi: AL → CALL, SAT → PUT; yönde en hacimli alınabilir kon
   assert.equal(b.dir, "P"); assert.equal(b.K, 95);
   assert.equal(flowOf({ sym: "C", signal: "AL", price: 1 }, [{ exp: now + 90 * 864e2, calls: ch[0].calls }], now), null);
   assert.deepEqual(rankFlow([b, null, a]).map(x => x.sym), ["A", "B"]);
-  assert.match(fmtFlowSig([a], "12:00"), /🟢 A CALL · \d\d\.\d\d 100C ~\$1\.10 · hacim 500 \(call toplam 9\.5K\) · hisse AL \$99\.12 h110 s95/);
+  assert.match(fmtFlowSig([a], "12:00"), /🟢 A CALL · \d\d\.\d\d 100C ~\$1\.10 · hacim 500\/açık 900 \(call toplam 9\.5K · P\/C 0\.21\) · ⚠ spread geniş · hisse AL \$99\.12 h110 s95/);
+  assert.equal(a.newPos, false); assert.equal(b.newPos, true); assert.ok(a.iv > 0); assert.equal(a.prem, 1.16);
 });

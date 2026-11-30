@@ -110,6 +110,12 @@
   .ti b { font-weight: 800; color: #0a3161; letter-spacing: .2px; } .ti i { font-style: normal; color: var(--tx); } .ti u { text-decoration: none; font-size: 11px; font-weight: 700; }
   .ti.fu i { animation: flU 1.2s; } .ti.fd i { animation: flD 1.2s; }
   @keyframes flU { 0% { background: rgba(155,205,157,.5); } 100% { background: transparent; } } @keyframes flD { 0% { background: rgba(213,77,77,.25); } 100% { background: transparent; } }
+  .calc { display: inline-block; margin: 6px 0 0; font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--field); color: var(--tx); cursor: pointer; }
+  .calcov { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); display: none; align-items: flex-end; justify-content: center; }
+  .calcbox { background: var(--card); width: 100%; max-width: 560px; border-radius: 14px 14px 0 0; padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px); max-height: 88vh; overflow: auto; }
+  .calcbox button#cX { border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--mut); }
+  .cl { display: block; font-size: 13px; margin: 10px 0 0; } .cl input[type=number] { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-top: 4px; } .cl input[type=range] { width: 100%; }
+  .ctab { width: 100%; border-collapse: collapse; font-size: 12px; font-feature-settings: "tnum"; } .ctab td, .ctab th { padding: 4px 3px; text-align: right; border-top: 1px solid var(--line); } .ctab th { color: var(--mut); font-weight: 600; } .ctab td.k { text-align: center; font-weight: 800; background: var(--card2); }
   .setup code { background: var(--card2); padding: 2px 6px; border-radius: 6px; }
 </style>
 </head>
@@ -152,7 +158,7 @@ const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1
 const pct = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`);
 const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", cikis: "Çıkış", tutus: "1–2 ay tutuş", donus: "Aşırı satım dönüşü",
   hisse: "Hisse sinyalleri", premarket: "Açılış öncesi", bilanco: "Bilanço", etf: "SPY/QQQ kısa vade", sabah: "Sabah", veri: "Veri denetimi",
-  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
+  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", ouyari: "Opsiyon fikir uyarısı", bilhafta: "Bilanço haftası", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
 
 // NY saatinin bugünkü TR karşılığı (yaz/kış saati farkı otomatik)
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
@@ -170,20 +176,32 @@ function render(p) {
   const ideas = feed.filter(x => (x.cat === "fikir" || x.cat === "cikis") && x.ts >= since).reverse();
   const O = MK.opts || {}, OH = { intra: ["⚡ Gün içi", "0–7 gün vade"], idx: ["📊 SPY / QQQ", "endeks"], swing: ["🌊 Swing", "2–6 hafta vade"], long: ["🗓 Uzun vade", "1–3 ay vade"] };
   const oRow = x => `<div class="row"><span class="sym ${x.dir === "P" ? "P" : "C"}">${symA(x.sym)} ${x.dir === "P" ? "PUT" : "CALL"}</span><span>${esc(x.contract || "")}</span><span class="sub" style="grid-column:auto">${x.ts ? ago(x.ts) : esc(x.d || "")}</span>
-    <span class="sub">${x.S ? `Giriş ${(+x.S).toFixed(2)} · ` : ""}Hedef ${x.target ?? "—"} · Stop ${x.stop ?? "—"}${(m => (m ? ` · başa baş ${m.be}${m.atT != null ? ` · hedefte (vade sonu) ≥ ${p1(m.atT)}` : ""}` : ""))(optMath(x))}${x.why ? `<span class="why">${star(x.sym)}${esc(x.why)}${x.learned ? ` · karne ${x.learned > 0 ? "▲" : "▼"}` : ""}</span>` : ""}</span></div>`;
+    <span class="sub">${x.S ? `Giriş ${(+x.S).toFixed(2)} · ` : ""}Hedef ${x.target ?? "—"} · Stop ${x.stop ?? "—"}${(m => (m ? ` · başa baş ${m.be}${m.atT != null ? ` · hedefte (vade sonu) ≥ ${p1(m.atT)}` : ""}` : ""))(optMath(x))}${ivTag(x.ivr)}${x.mk ? ` · <b class="${sg(x.mk.r)}">şimdi $${x.mk.v} (${pct(x.mk.r)})</b>` : ""}${x.why ? `<span class="why">${star(x.sym)}${esc(x.why)}${x.learned ? ` · karne ${x.learned > 0 ? "▲" : "▼"}` : ""}</span>` : ""}${x.K > 0 && x.prem > 0 ? `<button class="calc" data-c="${esc(JSON.stringify({ sym: x.sym, dir: x.dir, K: x.K, prem: x.prem, exp: x.exp, iv: x.iv, S: x.S, target: x.target, stop: x.stop }))}">🧮 hesapla</button>` : ""}</span></div>`;
   const OK = MK.optk;
+  const VSUF = { " · OTM": "OTM", " · uzun vade": "uzun vade", " · ana": "ana" }, isVar = k => Object.keys(VSUF).some(v => k.endsWith(v));
   const okHtml = `<h2>🎯 Opsiyon karnesi</h2>` + (OK?.all?.n ? `<div class="card"><div class="stats">${stat("Kapanan (90 g)", OK.all.n)}${stat("Kazanan", "%" + Math.round(OK.all.win * 100))}${stat("Ort. getiri", pct(OK.all.avg), sg(OK.all.avg))}</div>` +
-      Object.entries(OK.src).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">${esc(k)}</span><span class="kv">${v.n} · kazanan %${Math.round(v.win * 100)}</span><span class="${sg(v.avg)}">${pct(v.avg)}</span></div>`).join("") +
-      `<div class="t" style="margin:8px 0 0"><span>Opsiyon üzerinden (zaman kaybı dahil, girişteki oynaklıkla tahmini) · açık ${OK.open}</span></div></div>`
-    : `<div class="empty">Henüz kapanan opsiyon fikri yok${OK ? ` (açık ${OK.open})` : ""} — swing ve uzun vade fikirleri hissede stop/hedef ya da 15/30 işlem günü sonunda opsiyon değeriyle kapanır.</div>`);
+      Object.entries(OK.src).filter(([k]) => !isVar(k)).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">${esc(k)}${OK.var?.[k] ? ` <span class="tg">${OK.var[k] === "OTM" ? "OTM seçildi" : "uzun vade seçildi"}</span>` : ""}</span><span class="kv">${v.n} · kazanan %${Math.round(v.win * 100)}</span><span class="${sg(v.avg)}">${pct(v.avg)}</span>` +
+        `${Object.entries(VSUF).map(([suf, lab]) => (OK.src[k + suf]?.n ? `${lab} ${pct(OK.src[k + suf].avg)} (${OK.src[k + suf].n})` : "")).filter(Boolean).map(t => `<span class="sub">kontrat türü karşılaştırması: ${t}</span>`).join("")}</div>`).join("") +
+      (Object.keys(OK.ivb || {}).length ? `<div class="t" style="margin:8px 0 0"><span>IV sırasına göre: ${Object.entries(OK.ivb).map(([k, v]) => `${k} ${pct(v.avg)} (${v.n})`).join(" · ")}</span></div>` : "") +
+      (OK.tp ? `<div class="t" style="margin:6px 0 0"><span>Kâr alma ölçümü (${OK.tp.n} fikir): tutsaydın ${pct(OK.tp.hold)} · +%50'de çıksaydın ${pct(OK.tp.tp50)} · +%50'de yarısı ${pct(OK.tp.half50)} · +%100'de ${pct(OK.tp.tp100)}</span></div>` : "") +
+      `<div class="t" style="margin:8px 0 0"><span>Opsiyon üzerinden · ${OK.all.real || 0} fikir gerçek zincir fiyatıyla, kalanı tahmini · açık ${OK.open}</span></div></div>`
+    : `<div class="empty">Henüz kapanan opsiyon fikri yok${OK ? ` (açık ${OK.open})` : ""} — fikirler hissede stop/hedef ya da süre sonunda gerçek zincir fiyatıyla kapanır.</div>`);
+  // SPY/QQQ paneli · bilanço haftası
+  const IX = MK.idxp, idxHtml = IX && (IX.SPY || IX.QQQ) ? `<h2>📊 SPY / QQQ seviyeleri</h2><div class="card">${["SPY", "QQQ"].filter(k => IX[k]).map(k => { const v = IX[k];
+      return `<div class="row" style="grid-template-columns:auto 1fr"><span class="sym">${symA(k)} $${v.S}</span><span class="kv">${v.em ? `beklenen hareket ±$${v.em} → ${(v.S - v.em).toFixed(2)}–${(v.S + v.em).toFixed(2)}` : ""}${v.pc != null ? ` · P/C ${v.pc}` : ""}</span>
+        <span class="sub">${[v.putWall ? `put duvarı ${v.putWall}` : "", v.flip ? `gamma dönüş ${v.flip}` : "", v.callWall ? `call duvarı ${v.callWall}` : ""].filter(Boolean).join(" · ") || "gamma seviyesi yok"}</span></div>`; }).join("")}
+      <div class="t" style="margin:6px 0 0"><span>Seviyeler 1G grafiğinde çizgi olarak · ${ago(IX.ts)}</span></div></div>` : "";
+  const EW = MK.earnw, ewHtml = `<h2>🗓 Bilanço haftası · motor AL/SAT</h2>` + (EW?.rows?.length ? `<div class="card">${EW.rows.map(x => `<div class="row"><span class="sym ${x.sig === "SAT" ? "P" : "C"}">${symA(x.sym)}</span><span>${esc(x.d.slice(8, 10) + "." + x.d.slice(5, 7))} · ±%${(x.implied * 100).toFixed(1)}</span><span class="${x.ratio != null && x.ratio <= 0.8 ? "C" : x.ratio >= 1.2 ? "P" : ""}">${x.ratio == null ? "—" : x.ratio <= 0.8 ? "ucuz" : x.ratio >= 1.2 ? "pahalı" : "normal"}</span>
+      <span class="sub">fiyatlanan ±%${(x.implied * 100).toFixed(1)}${x.real != null ? ` · geçmiş ort ±%${(x.real * 100).toFixed(1)} (${x.n} bilanço)` : ""} · ${x.sig === "SAT" ? "PUT" : "CALL"} yönü · straddle ${x.K} ~$${x.cost}</span></div>`).join("")}
+      <div class="t" style="margin:6px 0 0"><span>Bilanço sonrası oynaklık çöker: pahalıysa vadeyi uzat ya da bilançoyu bekle · ${esc(EW.d)}</span></div></div>` : `<div class="empty">7 gün içinde bilançosu olan AL/SAT hissesi yok ya da liste seansta (~10:30 NY) güncellenir.</div>`);
   $("#opsiyon").innerHTML = (O.off ? `<div class="banner">⚠ Temkin: piyasa risk kapalı (SPY 200 günlük ortalamanın altında + VIX yüksek${MK.reg?.vix ? ` · VIX ${MK.reg.vix}` : ""}) — CALL ve PUT fikirleri birlikte gösteriliyor; kısa vadede stoplara sadık kal.</div>` : "") +
-    `<h2>🎯 Vadeye göre en iyi fikirler</h2>` + Object.entries(OH).map(([k, [h, v]]) => `<div class="card"><div class="hz"><b>${h}</b><span>${v}</span></div>` +
+    idxHtml + `<h2>🎯 Vadeye göre en iyi fikirler</h2>` + Object.entries(OH).map(([k, [h, v]]) => `<div class="card"><div class="hz"><b>${h}</b><span>${v}</span></div>` +
       ((O[k] || []).length ? O[k].map(oRow).join("") : `<div class="empty">Şu an fikir yok — ${k === "intra" || k === "idx" ? "seans içinde gelir" : "kapanışa yakın taramada gelir"}.</div>`) + `</div>`).join("") +
     (() => { const F = MK.oflow, fK = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : n);
       return `<h2>🔥 En hacimli opsiyonlar · motor AL/SAT</h2>` + (F?.rows?.length ? `<div class="card"><div class="t"><span>Motorun AL (→ CALL) / SAT (→ PUT) verdiği hisselerde bugün en çok işlem gören kontrat</span><span>${ago(F.ts)}</span></div>` +
-        F.rows.map(x => `<div class="row"><span class="sym ${x.dir}">${symA(x.sym)} ${x.dir === "P" ? "PUT" : "CALL"}</span><span>${esc(x.exp.slice(8, 10) + "." + x.exp.slice(5, 7))} ${x.K}${x.dir} ~$${(+x.mid).toFixed(2)}</span><span class="sub" style="grid-column:auto">hacim ${fK(x.vol)}</span>
-          <span class="sub">${x.dir === "P" ? "put" : "call"} toplam ${fK(x.tot)} · açık poz. ${fK(x.oi)} · hisse ${esc(x.sig)} $${(+x.px).toFixed(2)}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}</span></div>`).join("") + `</div>`
-        : `<div class="empty">Seans içinde 15 dk'da bir güncellenir (Telegram'a da gelir).</div>`); })() +
+        (F.rows.some(x => x.newPos) ? `<div class="t" style="margin:0 0 4px"><span>⚡ = bugünkü hacim açık pozisyondan büyük (yeni pozisyon açılıyor) · etkisi karnede "Hacim ⚡" olarak ölçülür</span></div>` : "") + F.rows.map(x => `<div class="row"><span class="sym ${x.dir}">${x.newPos ? "⚡" : ""}${symA(x.sym)} ${x.dir === "P" ? "PUT" : "CALL"}</span><span>${esc(x.exp.slice(8, 10) + "." + x.exp.slice(5, 7))} ${x.K}${x.dir} ~$${(+x.mid).toFixed(2)}</span><span class="sub" style="grid-column:auto">hacim ${fK(x.vol)}</span>
+          <span class="sub">${x.dir === "P" ? "put" : "call"} toplam ${fK(x.tot)} · açık poz. ${fK(x.oi)}${x.pc != null ? ` · P/C ${x.pc}` : ""}${x.wide ? ` · <span class="P">spread geniş</span>` : ""}${ivTag(x.ivr)} · hisse ${esc(x.sig)} $${(+x.px).toFixed(2)}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}</span></div>`).join("") + `</div>`
+        : `<div class="empty">Seans içinde 15 dk'da bir güncellenir (Telegram'a da gelir).</div>`); })() + ewHtml +
     `<p class="note" style="margin-top:4px">Yalnız alım (CALL / PUT alımı) · ölçülmüş beklenti + kendi karnesine göre sıralı · sektör başına en çok 2 · bilanço öncesi opsiyon fikri yok${O.paused?.length ? ` · ⏸ durdurulan: ${esc(O.paused.join(", "))}` : ""}</p>` + okHtml +
     `<h2>Açık fikirler</h2>` + (open.length ? `<div class="card">${open.map(o => `<div class="row"><span class="sym ${o.dir}">${esc(o.sym)} ${o.dir === "C" ? "CALL" : "PUT"}</span>
       <span>${esc(o.contract || "")}</span><span class="sub" style="grid-column:auto">${ago(o.ts)}</span>
@@ -281,6 +299,41 @@ function miniLine(series, labels) {
 }
 const optMath = x => { if (!(x?.K > 0) || !(x.prem > 0)) return null; const be = x.dir === "P" ? x.K - x.prem : x.K + x.prem;
   const atT = x.target ? Math.max(0, x.dir === "P" ? x.K - x.target : x.target - x.K) / x.prem - 1 : null; return { be: +be.toFixed(2), atT }; };
+const ivTag = r => (r == null ? "" : ` · <span class="${r > 0.7 ? "P" : r < 0.3 ? "C" : ""}">IV %${Math.round(r * 100)} ${r > 0.7 ? "pahalı" : r < 0.3 ? "ucuz" : "orta"}</span>`);
+const nCdf = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), q = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - q : q; };
+const bsPx = (dir, S, K, T, v, r = 0.04) => { if (T <= 0 || v <= 0) return Math.max(0, dir === "P" ? K - S : S - K); const d1 = (Math.log(S / K) + (r + v * v / 2) * T) / (v * Math.sqrt(T)), d2 = d1 - v * Math.sqrt(T);
+  return dir === "P" ? K * Math.exp(-r * T) * nCdf(-d2) - S * nCdf(-d1) : S * nCdf(d1) - K * Math.exp(-r * T) * nCdf(d2); };
+// 🧮 Opsiyon hesaplayıcı: seçilen gün + hisse fiyatında tahmini prim, kâr/zarar, günlük zaman kaybı, riske göre kontrat sayısı (yalnız bu cihazda)
+function openCalc(c) {
+  const ov = document.getElementById("calcOv") || Object.assign(document.body.appendChild(document.createElement("div")), { id: "calcOv", className: "calcov" });
+  const now = Date.now(), expMs = c.exp ? Date.parse(c.exp + "T21:00:00Z") : now + 30 * 864e5, dte = Math.max(0, Math.round((expMs - now) / 864e5)), iv = c.iv > 0 ? c.iv : 0.3;
+  let risk = 500; try { risk = +localStorage.getItem("calcRisk") || 500; } catch {}
+  const S0 = c.S > 0 ? c.S : c.K, f = n => `$${(+n).toFixed(2)}`;
+  ov.innerHTML = `<div class="calcbox"><div class="hz"><b>🧮 ${esc(c.sym)} ${c.K}${c.dir} · ${esc((c.exp || "").slice(8, 10) + "." + (c.exp || "").slice(5, 7))}</b><button id="cX">✕</button></div>
+    <div class="t" style="margin:0">Giriş primi ${f(c.prem)} · oynaklık %${Math.round(iv * 100)}${c.iv > 0 ? "" : " (tahmini)"} · vadeye ${dte} gün</div>
+    <label class="cl">Gün: <b id="cDl"></b><input id="cD" type="range" min="0" max="${dte}" value="${Math.min(dte, 5)}"></label>
+    <label class="cl">Hisse fiyatı: <input id="cS" type="number" step="0.01" value="${S0.toFixed(2)}"></label>
+    <label class="cl">Risk (bu işlemde kaybetmeyi göze aldığın $): <input id="cR" type="number" step="50" value="${risk}"></label>
+    <div id="cOut"></div><div class="t" style="margin:8px 0 0">Black-Scholes tahmini (oynaklık sabit varsayılır) · gerçek fiyat alış-satış farkı kadar farklı olabilir · bilgiler yalnız bu cihazda</div></div>`;
+  ov.style.display = "flex";
+  const calc = () => {
+    const d = +$("#cD").value, S = +$("#cS").value || S0, R = Math.max(0, +$("#cR").value || 0), T = Math.max(0, (expMs - now) / 864e5 - d) / 365;
+    try { localStorage.setItem("calcRisk", R); } catch {}
+    $("#cDl").textContent = d === 0 ? "bugün" : new Date(now + d * 864e5).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + ` (+${d} g)`;
+    const v = bsPx(c.dir, S, c.K, T, iv), vT = c.target ? bsPx(c.dir, c.target, c.K, T, iv) : null, vS = c.stop ? bsPx(c.dir, c.stop, c.K, T, iv) : null, th = v - bsPx(c.dir, S, c.K, Math.max(0, T - 1 / 365), iv);
+    const per = x => `${f(x)} · ${(x - c.prem) >= 0 ? "+" : "−"}$${Math.abs((x - c.prem) * 100).toFixed(0)} (${pct(x / c.prem - 1)}) / kontrat`;
+    const lossPer = vS != null ? Math.max(0.01, (c.prem - vS) * 100) : c.prem * 100, n = Math.floor(R / lossPer);
+    $("#cOut").innerHTML = `<div class="row" style="grid-template-columns:1fr auto"><span>Bu fiyatta</span><b class="${sg(v - c.prem)}">${per(v)}</b></div>` +
+      (vT != null ? `<div class="row" style="grid-template-columns:1fr auto"><span>Hedefte (${c.target})</span><b class="${sg(vT - c.prem)}">${per(vT)}</b></div>` : "") +
+      (vS != null ? `<div class="row" style="grid-template-columns:1fr auto"><span>Stopta (${c.stop})</span><b class="${sg(vS - c.prem)}">${per(vS)}</b></div>` : "") +
+      `<div class="row" style="grid-template-columns:1fr auto"><span>Günlük zaman kaybı</span><b class="P">−$${Math.abs(th * 100).toFixed(0)} / kontrat</b></div>` +
+      `<div class="row" style="grid-template-columns:1fr auto"><span>Başa baş (vade sonu)</span><b>${f(c.dir === "P" ? c.K - c.prem : c.K + c.prem)}</b></div>` +
+      `<div class="row" style="grid-template-columns:1fr auto"><span>Riskine göre (${vS != null ? "stopta" : "tamamı gitse"} −$${lossPer.toFixed(0)}/kontrat)</span><b>${n} kontrat · maliyet $${(n * c.prem * 100).toFixed(0)}</b></div>`;
+  };
+  ["cD", "cS", "cR"].forEach(id => ($("#" + id).oninput = calc)); calc();
+  $("#cX").onclick = () => (ov.style.display = "none"); ov.onclick = e => { if (e.target === ov) ov.style.display = "none"; };
+}
+document.addEventListener("click", e => { const b = e.target.closest(".calc"); if (b) { e.preventDefault(); try { openCalc(JSON.parse(b.dataset.c)); } catch {} } });
 const sg = x => (x == null ? "" : x >= 0 ? "C" : "P");
 // Getiri eğrisi kutusu: hisse grafiğiyle aynı (zaman dilimi + parmakla gezdirince o günkü değer)
 const EQ_R = [["1A", 31], ["3A", 92], ["6A", 183], ["1Y", 366], ["Tümü", 1e6]], EQ_D = {};
@@ -417,11 +470,12 @@ function drawChart(box, head, pts, days, ov = {}) {
   if (ov.spy?.length > 1) { let j = 0; const at = t => { while (j + 1 < ov.spy.length && ov.spy[j + 1].t <= t) j++; return ov.spy[j].t <= t + 4 * 864e5 ? ov.spy[j].c : null; };
     const raw = p.map(x => at(x.t)), b = raw.find(v => v > 0); sp = b ? raw.map(v => (v > 0 ? p[0].c * v / b : null)) : null; }
   if (ov.ma) { m50 = p.map(x => maOf(pts, x.t, 73)); m200 = p.map(x => maOf(pts, x.t, 290)); }
-  const W = 360, H = 200, cs = [...p.map(x => x.c), ...[sp, m50, m200].flatMap(a => (a || []).filter(v => v > 0)), ...(ov.intra && ov.base > 0 ? [ov.base] : [])], lo = Math.min(...cs), hi = Math.max(...cs), X = i => (i / (p.length - 1)) * W, Y = c => H - 8 - ((c - lo) / (hi - lo || 1)) * (H - 20);
+  const pr = p.map(x => x.c), lvIn = (ov.levels || []).filter(([y]) => y >= Math.min(...pr) * 0.985 && y <= Math.max(...pr) * 1.015);   // grafiği ezmeyecek yakınlıktaki seviyeler
+  const W = 360, H = 200, cs = [...p.map(x => x.c), ...[sp, m50, m200].flatMap(a => (a || []).filter(v => v > 0)), ...(ov.intra && ov.base > 0 ? [ov.base] : []), ...lvIn.map(z => z[0])], lo = Math.min(...cs), hi = Math.max(...cs), X = i => (i / (p.length - 1)) * W, Y = c => H - 8 - ((c - lo) / (hi - lo || 1)) * (H - 20);
   const up = p.at(-1).c >= base, col = up ? "#387744" : "#d54d4d", line = p.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(x.c).toFixed(1)}`).join("");
   const gid = "gf_" + (box.id || "c");
   box.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up ? "#9bcd9d" : "#e8a3a3"}" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--bg)" stop-opacity="0"/></linearGradient></defs>
-    <path d="${line}L${W},${H}L0,${H}Z" fill="url(#${gid})"/>${ov.intra && ov.base > 0 ? `<line x1="0" x2="${W}" y1="${Y(ov.base).toFixed(1)}" y2="${Y(ov.base).toFixed(1)}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : ""}${[[sp, "var(--spyc)", "4 3"], [m50, "#b7791f", ""], [m200, "#7b4fa0", ""]].filter(z => z[0]).map(([a, c, d]) =>
+    <path d="${line}L${W},${H}L0,${H}Z" fill="url(#${gid})"/>${(lvIn || []).map(([y, lab, c]) => `<line x1="0" x2="${W}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" style="stroke:${c}" stroke-opacity=".7" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`).join("")}${ov.intra && ov.base > 0 ? `<line x1="0" x2="${W}" y1="${Y(ov.base).toFixed(1)}" y2="${Y(ov.base).toFixed(1)}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : ""}${[[sp, "var(--spyc)", "4 3"], [m50, "#b7791f", ""], [m200, "#7b4fa0", ""]].filter(z => z[0]).map(([a, c, d]) =>
       `<path d="${a.map((v, i) => (v > 0 ? `${i && a[i - 1] > 0 ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}` : "")).join("")}" fill="none" style="stroke:${c}" stroke-width="1.5" ${d ? `stroke-dasharray="${d}"` : ""} vector-effect="non-scaling-stroke" opacity=".85"/>`).join("")}
     <path d="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>
     <line id="cx" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><circle id="cd" r="4" fill="${col}" style="display:none"/></svg>`;
@@ -438,6 +492,7 @@ function drawChart(box, head, pts, days, ov = {}) {
   svg.addEventListener("pointerleave", off); svg.addEventListener("pointerup", () => setTimeout(off, 1200));
   show(p.length - 1);
   const lg = document.getElementById(ov.lg || "spLg");
+  if (lg && lvIn.length) { lg.innerHTML = `<div class="lg">${lvIn.map(([y, lab, c]) => `<span><i style="background:${c}"></i>${lab} ${(+y).toFixed(2)}</span>`).join("")}</div>`; return; }
   if (lg) lg.innerHTML = sp || m50 ? `<div class="lg">${sp ? `<span><i style="background:var(--spyc)"></i>${ov.spyLab || "SPY (aynı başlangıç)"}${(() => { const a = sp.filter(v => v > 0); return a.length > 1 ? " " + pct(a.at(-1) / a[0] - 1) : ""; })()}</span>` : ""}${m50 ? `<span><i style="background:#b7791f"></i>50g ort.</span><span><i style="background:#7b4fa0"></i>200g ort.</span>` : ""}</div>` : "";
 }
 async function openStock(sym) {
@@ -457,6 +512,9 @@ async function openStock(sym) {
     ${op.length ? `<h2>Açık fikir</h2><div class="card">${op.map(o => `<div class="row"><span class="sym ${o.dir}">${o.dir === "C" ? "CALL" : "PUT"}</span><span>${esc(o.contract || "")}</span><span class="sub" style="grid-column:auto">${ago(o.ts)}</span><span class="sub">Giriş ${o.S?.toFixed?.(2) ?? "—"} · Hedef ${o.target ?? "—"} · Stop ${o.stop ?? "—"}</span></div>`).join("")}</div>` : ""}
     ${inAim || trs.length ? `<h2>Portföyde</h2><div class="card">${inAim ? `<div class="row"><span class="sym">🧠 Model 10</span><span class="kv">${esc(inAim.d || MK.aim.d)} · giriş ${(+inAim.px0).toFixed(2)}</span><span></span>${inAim.why ? `<span class="sub">${esc(inAim.why)}</span>` : ""}</div>` : ""}${trs.map(z => `<div class="row"><span class="sym">📊 ${esc(z.lab)}</span><span class="kv">${esc(z.src)} · giriş ${(+z.entry).toFixed(2)}</span><span class="${sg(z.ret)}">${pct(z.ret)}</span></div>`).join("")}</div>` : ""}
     ${ops.length ? `<h2>Opsiyon motoru</h2><div class="card">${ops.map(z => `<div class="row"><span class="sym ${z.dir === "P" ? "P" : "C"}">${z.dir === "P" ? "PUT" : "CALL"}</span><span>${esc(z.contract || "")}</span><span class="sub" style="grid-column:auto">${esc(z.why || "")}</span></div>`).join("")}</div>` : ""}
+    ${(c => (c ? `<h2>Opsiyon zinciri</h2><div class="card">${c.ex.map(e => `<div class="t" style="margin:4px 0"><span>Vade ${esc(e.exp.slice(8, 10) + "." + e.exp.slice(5, 7))} · hisse $${c.S}</span><span>${ago(MK.chains.ts)}</span></div>
+      <table class="ctab"><tr><th>CALL al/sat</th><th>IV</th><th>hacim</th><th></th><th>PUT al/sat</th><th>IV</th><th>hacim</th></tr>${e.rows.map(r => `<tr><td>${r.c ? `${r.c.b}/${r.c.a}` : "—"}</td><td>${r.c?.iv ? Math.round(r.c.iv * 100) : "—"}</td><td>${r.c?.v ?? "—"}</td><td class="k">${r.K}</td><td>${r.p ? `${r.p.b}/${r.p.a}` : "—"}</td><td>${r.p?.iv ? Math.round(r.p.iv * 100) : "—"}</td><td>${r.p?.v ?? "—"}</td></tr>`).join("")}</table>`).join("")}
+      <div class="t" style="margin:6px 0 0"><span>Motor AL/SAT verdiği hisselerde 15 dk'da bir · ATM ± 2 strike</span></div></div>` : ""))(MK.chains?.s?.[sym])}
     ${rel.length ? `<h2>Bu hisseyle ilgili mesajlar</h2>${rel.map(f => card(f)).join("")}` : ""}`;
   $("#spBack").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
   const favNote = () => { $("#spFavNote").innerHTML = FAV.has(sym) ? `<div class="t" style="margin:6px 2px 0">⭐ İzleme listende (Tara → ⭐). Telegram'da uyarı için botuna <b>/takip ${esc(sym)}</b> yaz.</div>` : ""; };
@@ -468,12 +526,14 @@ async function openStock(sym) {
   $("#spChart").className = "";
   let days = 366, spyPts = null;
   const redraw = async () => {
-    el.querySelector(".ov").style.display = days === 1 ? "none" : ""; if (days === 1) $("#spLg").innerHTML = "";
+    el.querySelector(".ov").style.display = days === 1 ? "none" : ""; $("#spLg").innerHTML = "";
     if (days === 1) {
       const it = await intraOf(sym); if (location.hash !== "#/h/" + sym || days !== 1) return;
       if (!it || it.pts.length < 2) { $("#spChart").innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar, ~10 dk'da bir).</div>`; return; }
       const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
-      return drawChart($("#spChart"), $("#spHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl });
+      const ix = last?.market?.idxp?.[sym], lv = ix && dl === "bugün" ? [[ix.putWall, "put duvarı", "#d54d4d"], [ix.flip, "gamma dönüş", "#b7791f"], [ix.callWall, "call duvarı", "#387744"],
+        ...(ix.em ? [[ix.S - ix.em, "−beklenen", "#7b4fa0"], [ix.S + ix.em, "+beklenen", "#7b4fa0"]] : [])].filter(z => z[0] > 0) : [];
+      return drawChart($("#spChart"), $("#spHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: lv });
     }
     if (OV.spy && !spyPts && sym !== "SPY") { spyPts = await histOf("SPY"); if (location.hash !== "#/h/" + sym) return; }
     drawChart($("#spChart"), $("#spHead"), pts, days, { spy: OV.spy && sym !== "SPY" ? spyPts : null, ma: OV.ma }); };
@@ -526,7 +586,7 @@ document.addEventListener("click", e => { if (e.target.closest("#pushBtn")) enab
 
 // ---------- BİLDİRİM KUTUSU: telefona gelen bildirimler cihazda saklanır (IndexedDB, sw.js ile ortak) · 🔔 → liste → dokun → aç ----------
 // Uygulama kapalıyken kaçan ya da bildirimi açık olmayan cihazlar için bot mesaj akışındaki aynı türler de kutuya eklenir.
-const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz"]);              // bot/telegram.mjs PUSH_CATS ile aynı
+const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari"]);              // bot/telegram.mjs PUSH_CATS ile aynı
 const nid = (cat, title, body) => cat + "|" + String(title || "").slice(0, 120) + "|" + String(body || "").slice(0, 80);
 let _ndb = null;
 const ndb = () => (_ndb ||= new Promise((res, rej) => { const r = indexedDB.open("eagle", 1); r.onupgradeneeded = () => r.result.createObjectStore("notifs", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
@@ -624,7 +684,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v26";
+const SITE_V = "v27";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

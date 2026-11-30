@@ -28,8 +28,10 @@ test("pozisyon: ayrıştırma ve tek seferlik uyarılar", () => {
   assert.equal(parseExp("01.01", "2026-11-30"), "2027-01-01");
   const p = { ...parseBuy(["SPY", "728C", "04.12", "4", "2", "hedef", "735", "stop", "720"], "2026-11-30"), alerts: {}, id: "x" };
   assert.deepEqual([p.K, p.type, p.exp, p.px, p.qty, p.tgtU, p.stopU], [728, "C", "2026-12-04", 4, 2, 735, 720]);
-  assert.deepEqual(checkPos(p, { mid: 1.9, S: 725, today: "2026-11-30" }).map(a => a.key), ["sl"]);
+  assert.deepEqual(checkPos(p, { mid: 1.9, S: 725, today: "2026-11-30" }).map(a => a.key).sort(), ["dt", "sl"]);   // vadeye 4 gün → zaman kaybı uyarısı
+  p.alerts.dt = 1;
   assert.deepEqual(checkPos(p, { mid: 8.2, S: 736, today: "2026-11-30" }).map(a => a.key).sort(), ["tp", "tu"]);
+  assert.deepEqual(checkPos(p, { mid: 6.1, S: 726, today: "2026-11-30", earnD: "2026-12-02" }).map(a => a.key).sort(), ["er", "t1"]);   // +%52 · bilanço vadeden önce
   p.alerts.sl = 1;
   assert.deepEqual(checkPos(p, { mid: 1.5, S: 719, today: "2026-12-04", toCloseMin: 20 }).map(a => a.key).sort(), ["ex", "su"]);   // sl bir daha yok
   assert.match(fmtPositions([p], { x: 5 }), /SPY 728C 04\.12 ×2 · giriş \$4 · şimdi \$5\.00 \(\+%25, \+\$200\)/);

@@ -1,0 +1,95 @@
+// 👁 OPSİYON İZLEME (seans içinde ~15 dk'da bir, run.mjs): açık opsiyon fikirleri GERÇEK zincir fiyatıyla değerlenir.
+// • Hissede stop/hedef → fikir o an kapanır, sonuç gerçek fiyatla (orta − %30 spread) · paper hesapta varsa satılır
+// • Çıkış asistanı (bir kez): prim +%50 (yarısını sat) · +%100 · −%50 · vadeye ≤ 7 gün · vadeden önce bilanço
+// • Gece kapanan (süre) fikirlerin gerçek sonucu ertesi seansın fiyatıyla yazılır · tepe getiri (peak) eşik ölçümü için saklanır
+// Ayrıca: 🗓 bilanço haftası listesi (motor AL/SAT) ve hisse sayfası için zincir özeti.
+import { atmStraddle, realizedMoves } from "./earnings.mjs";
+
+export const OW = { EVERY_MS: 14 * 60e3, TP1: 0.5, TP2: 1.0, SL: -0.5, DTE_WARN: 7, EARN_DAYS: 7, MAX_EARN_SYMS: 40 };
+const dd = d => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+const P = x => `${x >= 0 ? "+" : "−"}%${Math.abs(Math.round(x * 100))}`;
+export const expTsOf = exp => Date.parse(exp + "T00:00:00Z") / 1e3;
+// Satış (çıkış) değeri: orta fiyat − %30 spread (giriş primi orta + %30 spread ile hesaplanmıştı → simetrik, dürüst)
+export function exitValue(o, ch) {
+  const list = o.dir === "P" ? ch?.puts : ch?.calls, c = (list || []).find(x => (o.occ && x.sym === o.occ) || x.strike === o.K);
+  if (!c || !(c.bid >= 0) || !(c.ask > 0) || c.ask < c.bid) return null;
+  return Math.max(0, (c.bid + c.ask) / 2 - 0.3 * (c.ask - c.bid));
+}
+// Saf karar: açık fikir + güncel değer/hisse → { close?: "HEDEF"|"STOP", alerts: [{ key, text }] }
+export function judge(o, { v, S, today, earnD = null }) {
+  const out = [], al = o.al || {}, r = v != null ? v / o.prem - 1 : null, name = `${o.sym} ${o.K}${o.dir} ${dd(o.exp)}`, rt = r != null ? `prim ${P(r)} ($${v.toFixed(2)}, giriş $${o.prem})` : "";
+  const up = o.dir !== "P";
+  if (S > 0 && o.target && (up ? S >= o.target : S <= o.target)) return { close: "HEDEF", alerts: [{ key: "x", text: `🎯 ${name} — ${o.sym} hedefte (${S.toFixed(2)}) · ${rt} → KAPAT (fikir kapandı)` }] };
+  if (S > 0 && o.stop && (up ? S <= o.stop : S >= o.stop)) return { close: "STOP", alerts: [{ key: "x", text: `🛑 ${name} — ${o.sym} stopta (${S.toFixed(2)}) · ${rt} → KAPAT (fikir kapandı)` }] };
+  if (r != null && r >= OW.TP2 && !al.t2) out.push({ key: "t2", text: `🚀 ${name} — ${rt} → en az yarısını sat, kalanında stopu girişe çek` });
+  else if (r != null && r >= OW.TP1 && !al.t1) out.push({ key: "t1", text: `✅ ${name} — ${rt} → yarısını satmayı düşün` });
+  if (r != null && r <= OW.SL && !al.sl) out.push({ key: "sl", text: `⚠ ${name} — ${rt} → zarar büyüyor, hisse stopunu kontrol et` });
+  const dte = (Date.parse(o.exp) - Date.parse(today)) / 864e5;
+  if (dte <= OW.DTE_WARN && dte >= 0 && !al.dt) out.push({ key: "dt", text: `⏳ ${name} — vadeye ${Math.round(dte)} gün: zaman kaybı hızlanıyor${rt ? " · " + rt : ""}` });
+  if (earnD && earnD >= today && earnD <= o.exp && !al.er) out.push({ key: "er", text: `💼 ${name} — bilanço ${dd(earnD)} (vadeden önce): oynaklık çöküşü riski${rt ? " · " + rt : ""}` });
+  return { alerts: out };
+}
+// Açık fikirleri izle. deps: { chain(sym, expTs), live(syms) → { SYM: price }, paperClose(occ), now }
+export async function watchIdeas(book, today, deps) {
+  const open = (book || []).filter(o => !o.res), late = (book || []).filter(o => o.res && o.rret == null && o.end && (Date.parse(today) - Date.parse(o.end)) / 864e5 <= 5);
+  if (!open.length && !late.length) return [];
+  const px = await deps.live([...new Set(open.map(o => o.sym))]).catch(() => ({})), cache = {}, lines = [];
+  const chOf = async o => (cache[o.sym + o.exp] ??= await deps.chain(o.sym, expTsOf(o.exp)).catch(() => null));
+  for (const o of late) { const v = exitValue(o, await chOf(o)); if (v != null) { o.rret = +(v / o.prem - 1).toFixed(4); if (o.pq) await deps.paperClose(o.occ).catch(() => null); } }
+  for (const o of open) {
+    const ch = await chOf(o), v = exitValue(o, ch), S = px[o.sym] ?? ch?.quote?.price ?? null;
+    if (v != null) { const r = +(v / o.prem - 1).toFixed(4); o.mk = { ts: deps.now ?? Date.now(), v: +v.toFixed(2), r }; o.peak = Math.max(o.peak ?? r, r); }
+    const ed = ch?.quote?.earningsTs ? new Date(ch.quote.earningsTs * 1e3).toISOString().slice(0, 10) : null;
+    const j = judge(o, { v, S, today, earnD: ed });
+    if (j.close) { o.res = j.close; o.end = today; o.Sx = S; o.ret = o.rret = v != null ? +(v / o.prem - 1).toFixed(4) : null; if (o.pq) await deps.paperClose(o.occ).catch(() => null); }
+    if (o.shadow) continue;                                                        // gölge kayıt: yalnız ölçüm, uyarı yok
+    for (const a of j.alerts) { (o.al ||= {})[a.key] = 1; lines.push(a.text); }
+  }
+  return lines;
+}
+// Kâr alma eşiği ölçümü: kapanan fikirlerde "tepe +%50'yi gördüyse orada çıksaydık" ortalaması vs gerçek
+export function tpStudy(book, now = Date.now()) {
+  const xs = (book || []).filter(o => o.res && !o.shadow && (o.rret ?? o.ret) != null && o.peak != null && Date.parse(o.d) >= now - 90 * 864e5);
+  if (xs.length < 5) return null;
+  const v = o => o.rret ?? o.ret, avg = f => +(xs.reduce((s, o) => s + f(o), 0) / xs.length).toFixed(4);
+  return { n: xs.length, hold: avg(v), tp50: avg(o => (o.peak >= OW.TP1 ? OW.TP1 : v(o))), tp100: avg(o => (o.peak >= OW.TP2 ? OW.TP2 : v(o))), half50: avg(o => (o.peak >= OW.TP1 ? (OW.TP1 + v(o)) / 2 : v(o))) };
+}
+
+// 🗓 Bilanço haftası: motorun AL/SAT verdiği hisselerde 7 gün içinde bilanço → fiyatlanan hareket (ATM straddle) vs geçmiş ortalama hareket
+// deps: { chain(sym, exp?), reportDates(sym), daily(sym) }
+export async function earnWeek(sigs, today, deps) {
+  const list = (sigs || []).filter(s => s.signal === "AL" || s.signal === "SAT").sort((a, b) => (b.dollarVol || 0) - (a.dollarVol || 0)).slice(0, OW.MAX_EARN_SYMS), out = [];
+  const lim = new Date(Date.parse(today) + OW.EARN_DAYS * 864e5).toISOString().slice(0, 10);
+  for (const s of list) {
+    const c0 = await deps.chain(s.sym).catch(() => null), et = c0?.quote?.earningsTs;
+    if (!et) continue;
+    const ed = new Date(et * 1e3).toISOString().slice(0, 10);
+    if (ed < today || ed > lim) continue;
+    const S = c0.quote.price, ex = (c0.expirations || []).find(e => new Date(e * 1e3).toISOString().slice(0, 10) >= ed);
+    if (!S || !ex) continue;
+    const ch = ex === c0.exp ? c0 : await deps.chain(s.sym, ex).catch(() => null), st = ch && atmStraddle(ch.calls, ch.puts, S);
+    if (!st) continue;
+    const dates = (await deps.reportDates(s.sym).catch(() => [])).filter(d => d < today), mv = realizedMoves(await deps.daily(s.sym).catch(() => []), dates);
+    const real = mv.length >= 2 ? mv.reduce((a, b) => a + b, 0) / mv.length : null, implied = st.cost / S;
+    out.push({ sym: s.sym, sig: s.signal, d: ed, S: +S.toFixed(2), exp: new Date(ex * 1e3).toISOString().slice(0, 10), K: st.K, cost: st.cost, implied: +implied.toFixed(4), real: real != null ? +real.toFixed(4) : null, n: mv.length, ratio: real ? +(implied / real).toFixed(2) : null });
+  }
+  return out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.ratio ?? 9) - (b.ratio ?? 9)));
+}
+export function fmtEarnWeek(rows) {
+  if (!rows?.length) return null;
+  return ["🗓 BİLANÇO HAFTASI · motorun AL/SAT hisseleri (fiyatlanan hareket vs geçmiş ortalama)", ...rows.map(x =>
+    `${x.sig === "SAT" ? "🔴" : "🟢"} ${x.sym} ${dd(x.d)} · fiyatlanan ±%${(x.implied * 100).toFixed(1)}${x.real != null ? ` · geçmiş ort ±%${(x.real * 100).toFixed(1)} (${x.n})` : ""}` +
+    `${x.ratio != null ? (x.ratio <= 0.8 ? " · opsiyon UCUZ" : x.ratio >= 1.2 ? " · opsiyon PAHALI" : " · normal") : ""} · ${x.sig === "SAT" ? "PUT" : "CALL"} yönü (straddle ${x.K} ~$${x.cost})`),
+    "Bilanço sonrası oynaklık çöküşü olur: pahalıysa vadeyi bilançodan sonraya uzat ya da bilançoyu bekle."].join("\n");
+}
+
+// Hisse sayfası zincir özeti: en yakın 2 vade, ATM ± 2 strike, call ve put
+export function chainSnap(chains, S) {
+  const ex = [];
+  for (const ch of (chains || []).filter(Boolean).slice(0, 2)) {
+    const ks = [...new Set([...(ch.calls || []), ...(ch.puts || [])].map(o => o.strike))].sort((a, b) => Math.abs(a - S) - Math.abs(b - S)).slice(0, 5).sort((a, b) => a - b);
+    const leg = o => (o ? { b: o.bid, a: o.ask, iv: o.yIV != null ? +o.yIV.toFixed(3) : null, v: o.vol || 0, oi: o.oi || 0 } : null);
+    ex.push({ exp: new Date(ch.exp * 1e3).toISOString().slice(0, 10), rows: ks.map(K => ({ K, c: leg(ch.calls.find(o => o.strike === K)), p: leg(ch.puts.find(o => o.strike === K)) })) });
+  }
+  return ex.length ? { S: +S.toFixed(2), ex } : null;
+}

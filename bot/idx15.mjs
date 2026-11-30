@@ -19,6 +19,15 @@ import { PREFS_FILE, isOn, sizeLine } from "./prefs.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { readSignals, buildFlowSig, fmtFlowSig } from "./optflow.mjs";
 import { writeMarket } from "./pazar.mjs";
+import { atmStraddle } from "./earnings.mjs";
+// SPY/QQQ paneli (site): gamma seviyeleri + bugünkü beklenen hareket (en yakın vade ATM straddle) + put/call hacim oranı
+const IDXP = {};
+async function idxPanel(sym, S, lv) {
+  const ch = await optionChain(sym).catch(() => null);
+  const st = ch && atmStraddle(ch.calls, ch.puts, S), cv = (ch?.calls || []).reduce((a, o) => a + (o.vol || 0), 0), pv = (ch?.puts || []).reduce((a, o) => a + (o.vol || 0), 0);
+  return { S: +S.toFixed(2), flip: lv?.flip ?? null, callWall: lv?.callWall ?? null, putWall: lv?.putWall ?? null,
+    em: st ? +st.cost.toFixed(2) : null, emExp: ch?.exp ? new Date(ch.exp * 1e3).toISOString().slice(0, 10) : null, pc: cv > 0 ? +(pv / cv).toFixed(2) : null };
+}
 
 export const IDX = { SYMS: ["SPY", "QQQ"], START: 585, END: 950, ODTE_UNTIL: 870, MIN_SCORE: 3, R_ATR: 1.5, R_MIN: 0.0015, RR: 2, SLIP: 0.3, MAX_SPREAD: 0.15 };
 const YR = 365 * 864e5;
@@ -121,7 +130,8 @@ export async function buildPlans(now = new Date(), extra = {}) {
       const c = await contractIdea({ sym, dir: p.trend === "↑" ? "C" : "P", S: side.entry, stop: side.stop, target: side.target, r, today, allow0: toClose > 90 }).catch(() => null);
       if (c?.pick) contract = c.contract + (c.size ? ` · ${c.size.replace("Boyut: ", "")}` : "");
     }
-    const gx = (sym === "SPY" || sym === "QQQ") ? fmtGex(await gexFor(sym, p.S, t).catch(() => null)) : null;
+    const ix = sym === "SPY" || sym === "QQQ", lv = ix ? await gexFor(sym, p.S, t).catch(() => null) : null, gx = ix ? fmtGex(lv) : null;
+    if (ix) IDXP[sym] = await idxPanel(sym, p.S, lv).catch(() => null);
     blocks.push(fmtPlan(sym, p, contract) + (gx ? "\n" + gx : ""));
   }
   const near = fmtNear(nearEvent(extra.ev, t), t), inn = fmtInternals(readInternals(t));
@@ -152,6 +162,7 @@ async function main() {
   const ev = await macroEvents().catch(() => []);
   let ok = true;
   if (isOn(prefs, "plan15")) { ok = await sendTG(await buildPlans(new Date(), { ev }), { panel: "plan" }); console.log(`[15dk] plan ${ok ? "gönderildi" : "GÖNDERİLEMEDİ"}.`); }
+  if (IDXP.SPY || IDXP.QQQ) writeMarket({ idxp: { ts: Date.now(), ...IDXP } });
   // Saatlik (10:30, 11:30 … 15:30 NY): en hacimli 25 hisse
   if (isOn(prefs, "saatlik") && (process.env.FORCE === "1" || (mins % 60 >= 30 && mins % 60 < 45 && mins >= 630))) {
     const h = await buildHourly(new Date()).catch(e => (console.error("[saatlik]", e?.message || e), null));
@@ -160,8 +171,8 @@ async function main() {
   // 🔥 Motorun AL/SAT hisselerinde bugün en çok işlem gören opsiyonlar (CALL/PUT alımı) — 15 dk'da bir
   const sigs = readSignals();                                                    // yeni makinede ilk tarama bitmeden boş → sitedeki son liste korunur
   if (isOn(prefs, "opsakis") && sigs.length) {
-    const rows = await buildFlowSig(sigs, { chain: optionChain }).catch(e => (console.error("[ops hacim]", e?.message || e), null));
-    if (rows) writeMarket({ oflow: { ts: Date.now(), rows } });
+    const fl = await buildFlowSig(sigs, { chain: optionChain }).catch(e => (console.error("[ops hacim]", e?.message || e), null)), rows = fl?.rows || null;
+    if (fl) writeMarket({ oflow: { ts: Date.now(), rows }, chains: { ts: Date.now(), s: fl.chains } });
     const hm = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`, txt = fmtFlowSig(rows, hm);
     console.log(`[ops hacim] ${rows?.length ?? 0} kontrat${txt ? ` · ${(await sendTG(txt, { panel: "oakis" })) ? "gönderildi" : "GÖNDERİLEMEDİ"}` : ""}.`);
   }
