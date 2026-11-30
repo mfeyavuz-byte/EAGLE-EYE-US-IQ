@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { impliedVol } from "../options/bs.mjs";
 import { chainSnap } from "./optwatch.mjs";
+import { isLottery } from "./optbook.mjs";
 
 export const OF = { MAX_SYMS: 30, TOP: 8, MIN_VOL: 300, FRESH_MS: 40 * 60e3, MAX_DTE: 45, WIDE: 0.15 };
 export const SIG_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_signals.json");
@@ -17,13 +18,19 @@ export const readSignals = (now = Date.now()) => { try { const j = JSON.parse(re
 // Bir hissenin zinciri(leri) → yöndeki toplam hacim + en hacimli (alınabilir: alış > 0) kontrat + işaretler
 export function flowOf(sig, chains, nowSec = Date.now() / 1e3, r = 0.04) {
   const t = sig.signal === "SAT" ? "puts" : "calls";
-  let tot = 0, ctot = 0, ptot = 0, best = null;
+  let tot = 0, ctot = 0, ptot = 0, best = null, lotto = null;
+  const today = new Date(nowSec * 1e3).toISOString().slice(0, 10);
   for (const ch of chains || []) {
     if (!ch?.exp || (ch.exp - nowSec) / 864e2 > OF.MAX_DTE) continue;
     for (const o of ch.calls || []) ctot += o.vol || 0;
     for (const o of ch.puts || []) ptot += o.vol || 0;
     for (const o of ch[t] || []) {
       tot += o.vol || 0;
+      const exp = new Date(ch.exp * 1e3).toISOString().slice(0, 10), mid = (o.bid + o.ask) / 2;
+      if (o.bid > 0 && o.ask >= o.bid && isLottery({ prem: mid + 0.3 * (o.ask - o.bid), K: o.strike, S: sig.price, exp, today })) {   // piyango: önerilmez, ölçülür
+        if (!lotto || o.vol > lotto.vol) lotto = { K: o.strike, exp, expSec: ch.exp, vol: o.vol || 0, mid: +mid.toFixed(2), prem: +(mid + 0.3 * (o.ask - o.bid)).toFixed(2), occ: o.sym || null };
+        continue;
+      }
       if (o.bid > 0 && o.ask >= o.bid && (!best || o.vol > best.vol)) best = { K: o.strike, exp: new Date(ch.exp * 1e3).toISOString().slice(0, 10), expSec: ch.exp, vol: o.vol || 0, oi: o.oi || 0,
         mid: +((o.bid + o.ask) / 2).toFixed(2), spr: +((o.ask - o.bid) / ((o.bid + o.ask) / 2)).toFixed(3), occ: o.sym || null, prem: +((o.bid + o.ask) / 2 + 0.3 * (o.ask - o.bid)).toFixed(2) };
     }
@@ -32,8 +39,10 @@ export function flowOf(sig, chains, nowSec = Date.now() / 1e3, r = 0.04) {
   const dir = sig.signal === "SAT" ? "P" : "C", T = Math.max(1 / 365, (best.expSec + 20 * 3600 - nowSec) / (365 * 864e2));
   const iv = sig.price > 0 ? impliedVol(dir, best.mid, sig.price, best.K, T, r, 0) : null;
   const { expSec, ...b } = best;
+  const ivOf = (x, sec) => { const v = sig.price > 0 ? impliedVol(dir, x.mid, sig.price, x.K, Math.max(1 / 365, (sec + 20 * 3600 - nowSec) / (365 * 864e2)), r, 0) : null; return v > 0 ? +v.toFixed(4) : null; };
+  const lot = lotto ? (({ expSec: ls, ...l }) => ({ ...l, iv: ivOf(lotto, ls) }))(lotto) : null;
   return { sym: sig.sym, dir, sig: sig.signal, px: sig.price, target: sig.target1 ?? null, stop: sig.stopLoss ?? null, tot, ...b,
-    iv: iv > 0 ? +iv.toFixed(4) : null, newPos: b.vol > b.oi, pc: ctot > 0 ? +(ptot / ctot).toFixed(2) : null, wide: b.spr > OF.WIDE };
+    iv: iv > 0 ? +iv.toFixed(4) : null, newPos: b.vol > b.oi, pc: ctot > 0 ? +(ptot / ctot).toFixed(2) : null, wide: b.spr > OF.WIDE, ...(lot ? { lotto: lot } : {}) };
 }
 export const rankFlow = rows => rows.filter(Boolean).sort((a, b) => b.tot - a.tot).slice(0, OF.TOP);
 

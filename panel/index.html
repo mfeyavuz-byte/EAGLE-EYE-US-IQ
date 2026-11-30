@@ -158,7 +158,7 @@ const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1
 const pct = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`);
 const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", cikis: "Çıkış", tutus: "1–2 ay tutuş", donus: "Aşırı satım dönüşü",
   hisse: "Hisse sinyalleri", premarket: "Açılış öncesi", bilanco: "Bilanço", etf: "SPY/QQQ kısa vade", sabah: "Sabah", veri: "Veri denetimi",
-  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", ouyari: "Opsiyon fikir uyarısı", bilhafta: "Bilanço haftası", duyuru: "Duyuru", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
+  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", ouyari: "Opsiyon fikir uyarısı", bilhafta: "Bilanço haftası", duyuru: "Duyuru", koruma: "Ucuz koruma", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
 
 // NY saatinin bugünkü TR karşılığı (yaz/kış saati farkı otomatik)
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
@@ -183,6 +183,8 @@ function render(p) {
       Object.entries(OK.src).filter(([k]) => !isVar(k)).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">${esc(k)}${OK.var?.[k] ? ` <span class="tg">${OK.var[k] === "OTM" ? "OTM seçildi" : "uzun vade seçildi"}</span>` : ""}</span><span class="kv">${v.n} · kazanan %${Math.round(v.win * 100)}</span><span class="${sg(v.avg)}">${pct(v.avg)}</span>` +
         `${Object.entries(VSUF).map(([suf, lab]) => (OK.src[k + suf]?.n ? `${lab} ${pct(OK.src[k + suf].avg)} (${OK.src[k + suf].n})` : "")).filter(Boolean).map(t => `<span class="sub">kontrat türü karşılaştırması: ${t}</span>`).join("")}</div>`).join("") +
       (Object.keys(OK.ivb || {}).length ? `<div class="t" style="margin:8px 0 0"><span>IV sırasına göre: ${Object.entries(OK.ivb).map(([k, v]) => `${k} ${pct(v.avg)} (${v.n})`).join(" · ")}</span></div>` : "") +
+      (Object.keys(OK.ivhvb || {}).length ? `<div class="t" style="margin:6px 0 0"><span>IV/HV'ye göre: ${Object.entries(OK.ivhvb).map(([k, v]) => `${k} ${pct(v.avg)} (${v.n})`).join(" · ")}</span></div>` : "") +
+      (OK.src?.["Piyango (uzak, ucuz, ≤1 gün)"]?.n ? `<div class="t" style="margin:6px 0 0"><span>Piyango opsiyonları (önerilmez, yalnız ölçülür): ${OK.src["Piyango (uzak, ucuz, ≤1 gün)"].n} · ort ${pct(OK.src["Piyango (uzak, ucuz, ≤1 gün)"].avg)}</span></div>` : "") +
       (OK.tp ? `<div class="t" style="margin:6px 0 0"><span>Kâr alma ölçümü (${OK.tp.n} fikir): tutsaydın ${pct(OK.tp.hold)} · +%50'de çıksaydın ${pct(OK.tp.tp50)} · +%50'de yarısı ${pct(OK.tp.half50)} · +%100'de ${pct(OK.tp.tp100)}</span></div>` : "") +
       `<div class="t" style="margin:8px 0 0"><span>Opsiyon üzerinden · ${OK.all.real || 0} fikir gerçek zincir fiyatıyla, kalanı tahmini · açık ${OK.open}</span></div></div>`
     : `<div class="empty">Henüz kapanan opsiyon fikri yok${OK ? ` (açık ${OK.open})` : ""} — fikirler hissede stop/hedef ya da süre sonunda gerçek zincir fiyatıyla kapanır.</div>`);
@@ -191,6 +193,10 @@ function render(p) {
       return `<div class="row" style="grid-template-columns:auto 1fr"><span class="sym">${symA(k)} $${v.S}</span><span class="kv">${v.em ? `beklenen hareket ±$${v.em} → ${(v.S - v.em).toFixed(2)}–${(v.S + v.em).toFixed(2)}` : ""}${v.pc != null ? ` · P/C ${v.pc}` : ""}</span>
         <span class="sub">${[v.putWall ? `put duvarı ${v.putWall}` : "", v.flip ? `gamma dönüş ${v.flip}` : "", v.callWall ? `call duvarı ${v.callWall}` : ""].filter(Boolean).join(" · ") || "gamma seviyesi yok"}</span></div>`; }).join("")}
       <div class="t" style="margin:6px 0 0"><span>Seviyeler 1G grafiğinde çizgi olarak · ${ago(IX.ts)}</span></div></div>` : "";
+  const HD = MK.hedge, hdHtml = HD?.calm ? `<h2>🛡 Ucuz koruma (SPY put)</h2><div class="card"><div class="hz"><b>${HD.pass ? "Test geçti" : "Test geçmedi — uyarı kapalı"}</b><span>VIX ${HD.vix ?? "—"}${HD.calmNow ? " · sakin" : ""}</span></div>
+      <div class="kv">Sakin piyasada (VIX &lt; ${HD.th}) alınan %5 aşağıdaki 45 günlük put, 1 ayda ort ${pct(HD.calm.avg)} · tüm günler ${pct(HD.all.avg)} · ${HD.from?.slice(0, 4)}'ten beri ${HD.calm.n} örnek</div>
+      ${(HD.periods || []).map(p => `<div class="row" style="grid-template-columns:1fr auto auto"><span>${esc((p.from || "").slice(0, 4))}'ten itibaren</span><span class="kv">sakin ${pct(p.calm)} · tümü ${pct(p.all)}</span><span class="${p.ok ? "C" : "P"}">${p.ok ? "✓" : "✗"}</span></div>`).join("")}
+      <div class="t" style="margin:6px 0 0"><span>Uyarı yalnız her dönemde sakin piyasa korumayı daha verimli yapıyorsa açılır · haftalık yeniden test</span></div></div>` : "";
   const EW = MK.earnw, ewHtml = `<h2>🗓 Bilanço haftası · motor AL/SAT</h2>` + (EW?.rows?.length ? `<div class="card">${EW.rows.map(x => `<div class="row"><span class="sym ${x.sig === "SAT" ? "P" : "C"}">${symA(x.sym)}</span><span>${esc(x.d.slice(8, 10) + "." + x.d.slice(5, 7))} · ±%${(x.implied * 100).toFixed(1)}</span><span class="${x.ratio != null && x.ratio <= 0.8 ? "C" : x.ratio >= 1.2 ? "P" : ""}">${x.ratio == null ? "—" : x.ratio <= 0.8 ? "ucuz" : x.ratio >= 1.2 ? "pahalı" : "normal"}</span>
       <span class="sub">fiyatlanan ±%${(x.implied * 100).toFixed(1)}${x.real != null ? ` · geçmiş ort ±%${(x.real * 100).toFixed(1)} (${x.n} bilanço)` : ""} · ${x.sig === "SAT" ? "PUT" : "CALL"} yönü · straddle ${x.K} ~$${x.cost}</span></div>`).join("")}
       <div class="t" style="margin:6px 0 0"><span>Bilanço sonrası oynaklık çöker: pahalıysa vadeyi uzat ya da bilançoyu bekle · ${esc(EW.d)}</span></div></div>` : `<div class="empty">7 gün içinde bilançosu olan AL/SAT hissesi yok ya da liste seansta (~10:30 NY) güncellenir.</div>`);
@@ -201,7 +207,7 @@ function render(p) {
       return `<h2>🔥 En hacimli opsiyonlar · motor AL/SAT</h2>` + (F?.rows?.length ? `<div class="card"><div class="t"><span>Motorun AL (→ CALL) / SAT (→ PUT) verdiği hisselerde bugün en çok işlem gören kontrat</span><span>${ago(F.ts)}</span></div>` +
         (F.rows.some(x => x.newPos) ? `<div class="t" style="margin:0 0 4px"><span>⚡ = bugünkü hacim açık pozisyondan büyük (yeni pozisyon açılıyor) · etkisi karnede "Hacim ⚡" olarak ölçülür</span></div>` : "") + F.rows.map(x => `<div class="row"><span class="sym ${x.dir}">${x.newPos ? "⚡" : ""}${symA(x.sym)} ${x.dir === "P" ? "PUT" : "CALL"}</span><span>${esc(x.exp.slice(8, 10) + "." + x.exp.slice(5, 7))} ${x.K}${x.dir} ~$${(+x.mid).toFixed(2)}</span><span class="sub" style="grid-column:auto">hacim ${fK(x.vol)}</span>
           <span class="sub">${x.dir === "P" ? "put" : "call"} toplam ${fK(x.tot)} · açık poz. ${fK(x.oi)}${x.pc != null ? ` · P/C ${x.pc}` : ""}${x.wide ? ` · <span class="P">spread geniş</span>` : ""}${ivTag(x.ivr)} · hisse ${esc(x.sig)} $${(+x.px).toFixed(2)}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}</span></div>`).join("") + `</div>`
-        : `<div class="empty">Seans içinde 15 dk'da bir güncellenir (Telegram'a da gelir).</div>`); })() + ewHtml +
+        : `<div class="empty">Seans içinde 15 dk'da bir güncellenir (Telegram'a da gelir).</div>`); })() + ewHtml + hdHtml +
     `<p class="note" style="margin-top:4px">Yalnız alım (CALL / PUT alımı) · ölçülmüş beklenti + kendi karnesine göre sıralı · sektör başına en çok 2 · bilanço öncesi opsiyon fikri yok${O.paused?.length ? ` · ⏸ durdurulan: ${esc(O.paused.join(", "))}` : ""}</p>` + okHtml +
     `<h2>Açık fikirler</h2>` + (open.length ? `<div class="card">${open.map(o => `<div class="row"><span class="sym ${o.dir}">${esc(o.sym)} ${o.dir === "C" ? "CALL" : "PUT"}</span>
       <span>${esc(o.contract || "")}</span><span class="sub" style="grid-column:auto">${ago(o.ts)}</span>
@@ -216,7 +222,8 @@ function render(p) {
     block(feed, "ouyari", "👁 Son opsiyon fikir uyarısı", "Açık opsiyon fikirlerinde +%50 / +%100 / −%50 / vade / bilanço uyarıları seans içinde gelir.") +
     block(feed, "bilhafta", "🗓 Bilanço haftası mesajı", "Seans içinde (~10:30 NY) günde bir gelir.") +
     block(feed, "oakis", "🔥 Son opsiyon hacmi mesajı", "Seans içinde 15 dk'da bir gelir.") +
-    block(feed, "duyuru", "📣 Duyuru", "Yeni özellik duyuruları burada görünür.");
+    block(feed, "duyuru", "📣 Duyuru", "Yeni özellik duyuruları burada görünür.") +
+    block(feed, "koruma", "🛡 Ucuz koruma uyarısı", "Yalnız geçmiş testi her dönemde geçerse ve piyasa sakinken gelir.");
   // HİSSE → SİNYALLER
   $("#stocks").innerHTML = block(feed, "ta", "Teknik formasyonlar (Elliott · trend kırılımı · dipten dönüş)", `Uygun formasyon çıkınca her gün ~${trOf(15, 30)} TR gelir.`) +
     block(feed, "wma", "200 haftalık ortalama", "Ortalamaya gelen ya da kıran hisse çıkınca gelir (kırılım: haftalık kapanışta).") +
@@ -701,7 +708,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v28";
+const SITE_V = "v29";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

@@ -20,6 +20,7 @@ import { loadUniverse } from "../spot/scan.mjs";
 import { readSignals, buildFlowSig, fmtFlowSig } from "./optflow.mjs";
 import { writeMarket } from "./pazar.mjs";
 import { atmStraddle } from "./earnings.mjs";
+import { isLottery } from "./optbook.mjs";
 // SPY/QQQ paneli (site): gamma seviyeleri + bugünkü beklenen hareket (en yakın vade ATM straddle) + put/call hacim oranı
 const IDXP = {};
 async function idxPanel(sym, S, lv) {
@@ -67,6 +68,7 @@ export async function contractIdea({ sym, dir, S, stop, target, r = 0.04, today,
     // stop/hedef aynı mesafeyle o fiyata taşınır (aksi halde 0DTE'de IV ve olasılıklar ciddi bozulur).
     const So = ch ? paritySpot([{ T, calls: ch.calls, puts: ch.puts }], S, r, q) ?? S : S;
     pick = ch ? pickIdxContract(dir === "C" ? ch.calls : ch.puts, dir, So, T, r, q, ex.d === today ? 0.45 : 0.5) : null;
+    if (pick && isLottery({ prem: pick.mid + IDX.SLIP * (pick.ask - pick.bid), K: pick.K, S, exp: ex.d, today })) pick = null;   // piyango opsiyonu önerilmez
     if (pick) {
       // CANLI FİYATA GÖRE PRİM: IV zincirin kendi anından (So) çıkarıldı; prim CANLI dayanak fiyatıyla (S) yeniden fiyatlanır
       // (+ spread payı). Zincir canlıdan geride kaldıysa eski prim gösterilmez.

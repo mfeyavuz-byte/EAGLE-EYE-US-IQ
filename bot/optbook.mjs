@@ -18,13 +18,22 @@ export function ivRank(hist, iv) {
   const lo = Math.min(...h), hi = Math.max(...h);
   return hi > lo ? +Math.max(0, Math.min(1, (iv - lo) / (hi - lo))).toFixed(2) : null;
 }
+// Piyango opsiyonu: satıcının kazandığı bölge (ucuz, uzak, çok kısa vade) — önerilmez, yalnız gölge olarak ölçülür
+export const LOTTO = { DTE: 1, PREM: 0.10, DIST: 0.01 };
+export function isLottery({ prem, K, S, exp, today }) {
+  if (!(prem > 0) || !(K > 0) || !(S > 0) || !exp) return false;
+  const dte = (Date.parse(exp) - Date.parse(today || new Date().toISOString().slice(0, 10))) / 864e5;
+  return dte <= LOTTO.DTE && prem < LOTTO.PREM && Math.abs(K / S - 1) > LOTTO.DIST;
+}
+// IV/HV: opsiyonun fiyatladığı oynaklık ÷ hissenin son 20 gün gerçekleşen oynaklığı (> 1.2 alıcı pahalı öder)
+export const ivhvBucket = x => (x == null ? null : x <= 0.9 ? "ucuz" : x >= 1.2 ? "pahalı" : "normal");
 export const ivBucket = r => (r == null ? null : r < 0.3 ? "ucuz" : r > 0.7 ? "pahalı" : "orta");
 
 export function addOpt(book, o) {
   if (!o?.sym || !(o.K > 0) || !(o.prem > 0) || !(o.iv > 0) || !o.exp || !OB.HOLD[o.hz]) return false;
   if (book.some(b => b.sym === o.sym && b.hz === o.hz && b.dir === o.dir && b.src === (o.src || "?") && !b.res)) return false;
   book.push({ src: o.src || "?", hz: o.hz, sym: o.sym, dir: o.dir === "P" ? "P" : "C", d: o.d, S: o.S, K: o.K, exp: o.exp, prem: o.prem, iv: o.iv,
-    target: o.target ?? null, stop: o.stop ?? null, occ: o.occ ?? null, ivr: o.ivr ?? null, ...(o.shadow ? { shadow: true } : {}), res: null });
+    target: o.target ?? null, stop: o.stop ?? null, occ: o.occ ?? null, ivr: o.ivr ?? null, ivhv: o.ivhv ?? null, ...(o.shadow ? { shadow: true } : {}), res: null });
   if (book.length > OB.MAX) book.splice(0, book.length - OB.MAX);
   return true;
 }
@@ -54,7 +63,7 @@ export function optStats(book, now = Date.now()) {
   const done = book.filter(o => o.res && val(o) != null && Date.parse(o.d) >= now - 90 * 864e5), main = done.filter(o => !o.shadow);
   const agg = xs => (xs.length ? { n: xs.length, real: xs.filter(o => o.rret != null).length, win: +(xs.filter(o => val(o) > 0).length / xs.length).toFixed(3), avg: +(xs.reduce((s, o) => s + val(o), 0) / xs.length).toFixed(4) } : { n: 0, real: 0, win: null, avg: null });
   const by = (xs, f) => { const g = {}; for (const o of xs) { const k = f(o); if (k != null) (g[k] ||= []).push(o); } return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, agg(v)])); };
-  return { all: agg(main), hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)),
+  return { all: agg(main), hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)), ivhvb: by(main, o => ivhvBucket(o.ivhv)),
     open: book.filter(o => !o.res && !o.shadow).length, last: main.slice(-6).reverse().map(o => ({ sym: o.sym, dir: o.dir, src: o.src, res: o.res, ret: val(o), real: o.rret != null })) };
 }
 // Öğrenme: kaynağın ölçülmüş sonucu → puan katkısı (yeterli örnek yoksa 0) · çok kötüyse "durdur"
@@ -79,5 +88,7 @@ export function fmtOptKarne(s) {
       .map(([k, v]) => `${k}: ${v.n} · kazanan %${Math.round(v.win * 100)} · ort ${P(v.avg)}${learnAdj(v).pause ? " · ⏸ durduruldu" : ""}` +
         Object.entries(VARS).map(([lab, suf]) => (s.src[k + suf]?.n ? ` · ${lab} ${P(s.src[k + suf].avg)} (${s.src[k + suf].n})` : "")).join(""))];
   const iv = Object.entries(s.ivb || {}); if (iv.length) L.push("IV sırasına göre: " + iv.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));
+  const ih = Object.entries(s.ivhvb || {}); if (ih.length) L.push("IV/HV'ye göre: " + ih.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));
+  if (s.tp) L.push(`Kâr alma ölçümü (${s.tp.n}): tutsaydın ${P(s.tp.hold)} · +%50'de ${P(s.tp.tp50)} · +%50'de yarısı ${P(s.tp.half50)} · +%100'de ${P(s.tp.tp100)}`);
   return L.join("\n");
 }

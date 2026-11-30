@@ -6,7 +6,7 @@
 //   uzun (1–3 ay vade): 1–2 ay tutuş listesi, 200 haftalık ortalama (son 7 gün)
 // Sıralama: ölçülmüş beklenti + KENDİ KARNESİ (kaynağın son 90 gün opsiyon sonucu; çok kötüyse kaynak durur) + tazelik.
 // Aynı sektörden vade başına en çok 2 fikir. Risk kapalı rejimde (SPY 200g altı + VIX yüksek) yalnız TEMKİN notu düşülür — CALL fikirleri de gelir.
-import { learnAdj } from "./optbook.mjs";
+import { learnAdj, isLottery } from "./optbook.mjs";
 export const OPT_HZ = { intra: "Gün içi (0–7 gün vade)", idx: "SPY / QQQ", swing: "Swing (2–6 hafta vade)", long: "Uzun vade (1–3 ay)" };
 export const OPT_MAX = 6, PER_SEC = 2;
 const fmtExp = d => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : "");
@@ -15,6 +15,7 @@ export function optBest({ fast = [], exits = {}, morning = [], ideas = [], learn
   const out = { intra: [], idx: [], swing: [], long: [] }, paused = new Set();
   for (const it of fast) {
     if (now - it.ts > 6 * 3600e3 || exits[it.id] || it.res) continue;
+    if (isLottery({ prem: it.prem, K: it.K, S: it.S, exp: it.exp, today })) continue;                  // piyango opsiyonu önerilmez
     const x = { sym: it.sym, dir: it.dir, contract: it.K ? `${fmtExp(it.exp)} ${it.K}${it.dir}${it.prem ? ` ~$${it.prem}` : ""}` : null, S: it.S, target: it.target, stop: it.stop,
       K: it.K ?? null, exp: it.exp ?? null, prem: it.prem ?? null, iv: it.iv ?? null,
       why: it.src === "setup" ? `ölçülmüş kurulum: ${it.setup}` : it.kind === "burst" ? "ani hareket" : "dönüş", score: it.src === "setup" ? 2 : 1, ts: it.ts };

@@ -6,6 +6,8 @@ import { alpacaEnabled, liveQuotes } from "../data/alpaca.mjs";
 import { reportDates } from "../data/nasdaq.mjs";
 import { optPaperEnabled, paperBuy, paperClose } from "./optpaper.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW } from "./optwatch.mjs";
+import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
+import { fetchHistory } from "../data/yahoo.mjs";
 import { holdUniverse, weekKey } from "./hold.mjs";
 import { shiftDays } from "./model.mjs";
 import { isOn } from "./prefs.mjs";
@@ -27,8 +29,8 @@ export const VER = () => ({ sha: (process.env.GITHUB_SHA || "yerel").slice(0, 7)
 export const tb = (st, t) => addTrade((st.tradeBook ||= []), t);
 export async function oi(st, o, opt = null) {
   if (opt?.soon) return false;                                              // bilanço vadeden önce → opsiyon fikri yok (oynaklık çöküşü)
-  const f = opt?.K ? { K: opt.K, exp: opt.exp, prem: opt.prem, iv: opt.iv, occ: opt.occ ?? null, ivr: opt.ivr ?? null } : {};
-  const why = (o.why || "") + (opt?.ivr >= 0.7 ? ` · ⚠ opsiyon pahalı (IV sırası %${Math.round(opt.ivr * 100)})` : "") + (opt?.var ? ` · karneye göre ${opt.var === "OTM" ? "OTM" : "uzun vade"} kontrat` : "");
+  const f = opt?.K ? { K: opt.K, exp: opt.exp, prem: opt.prem, iv: opt.iv, occ: opt.occ ?? null, ivr: opt.ivr ?? null, ivhv: opt.ivhv ?? null } : {};
+  const why = (o.why || "") + (opt?.ivhv >= 1.2 ? ` · ⚠ opsiyon gerçekleşen oynaklıktan pahalı (IV/HV ${opt.ivhv})` : "") + (opt?.ivr >= 0.7 ? ` · ⚠ opsiyon pahalı (IV sırası %${Math.round(opt.ivr * 100)})` : "") + (opt?.var ? ` · karneye göre ${opt.var === "OTM" ? "OTM" : "uzun vade"} kontrat` : "");
   (st.optIdeas ||= []).push({ ts: Date.now(), ...o, ...f, why });
   if (st.optIdeas.length > 120) st.optIdeas.splice(0, st.optIdeas.length - 120);
   if (!f.K) return true;
@@ -114,6 +116,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
     opts: withMarks(optBest({ fast: ideaBooks.fast?.ideas || [], exits: ideaBooks.fast?.exits || {}, morning: st.morning?.book || [], ideas: st.optIdeas || [],
       learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off }, Date.now(), today), mk),
     ...(st.earnW ? { earnw: st.earnW } : {}),
+    ...(st.hedge ? { hedge: { pass: st.hedge.pass, calm: st.hedge.calm, all: st.hedge.all, periods: st.hedge.periods, from: st.hedge.from, ts: st.hedge.ts, vix: st.reg?.vix ?? null, calmNow: (st.reg?.vix ?? 99) < HG.CALM, th: HG.CALM } } : {}),
     pinfo, ...(paper ? { paper } : {}) });
   await weeklySummary(st, today, mins, wd, priceOf, spyNow, paper).catch(e => console.error("[Haftalık özet]", e?.message || e));
 }
@@ -140,8 +143,21 @@ async function optionsLive(st, today, mins) {
     const of = readMarket().oflow;
     if (of?.rows?.length && of.ts > (st.ofIngest || 0)) {
       st.ofIngest = of.ts;
-      for (const x of of.rows) if (x.iv > 0 && !x.wide) addOpt((st.optKarne ||= []), { src: x.newPos ? "Hacim ⚡" : "Hacim", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: x.K, exp: x.exp, prem: x.prem, iv: x.iv, occ: x.occ, target: x.target, stop: x.stop });
+      for (const x of of.rows) {
+        if (x.iv > 0 && !x.wide) addOpt((st.optKarne ||= []), { src: x.newPos ? "Hacim ⚡" : "Hacim", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: x.K, exp: x.exp, prem: x.prem, iv: x.iv, occ: x.occ, target: x.target, stop: x.stop });
+        const l = x.lotto;                                                     // piyango opsiyonu: önerilmez, "satıcının bölgesi" ne kadar kaybettiriyor ölçülür
+        if (l?.iv > 0) addOpt(st.optKarne, { src: "Piyango (uzak, ucuz, ≤1 gün)", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: l.K, exp: l.exp, prem: l.prem, iv: l.iv, occ: l.occ, target: x.target, stop: x.stop, shadow: true });
+      }
     }
+  }
+  // 🛡 Ucuz koruma: test haftada bir (SPY + VIX 1993'ten) · uyarı YALNIZ test her dönemde geçtiyse, sakin piyasada, haftada bir
+  if (!st.hedge || st.hedge.wk !== weekKey(today)) {
+    const h = hedgeStudy(await fetchHistory("SPY").catch(() => []), await fetchHistory("^VIX").catch(() => []));
+    if (h.all) st.hedge = { wk: weekKey(today), ts: Date.now(), ...h };
+  }
+  const vixNow = st.reg?.vix ?? null;
+  if (st.hedge?.pass && vixNow > 0 && vixNow < HG.CALM && mins >= 600 && st.hedgeAl !== weekKey(today) && isOn(st.prefs, "koruma")) {
+    st.hedgeAl = weekKey(today); await sendTG(fmtHedge(st.hedge, vixNow, null), { panel: "koruma" });
   }
   if (st.ewDay !== today && mins >= 630 && isOn(st.prefs, "bilhafta")) {
     st.ewDay = today;

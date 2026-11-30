@@ -66,3 +66,25 @@ test("opsiyon fikri: IV pahalı uyarısı, gölge kontratlar ölçüme, bilanço
   assert.equal(st.optKarne.filter(o => o.shadow).length, 2); assert.equal(st.optKarne[0].ivr, 0.85);
   assert.equal(OB.HOLD.short, 5);
 });
+
+
+import { isLottery, ivhvBucket } from "../bot/optbook.mjs";
+import { hedgeStudy } from "../bot/hedge.mjs";
+import { flowOf } from "../bot/optflow.mjs";
+test("piyango opsiyonu önerilmez (≤1 gün, < $0.10, > %1 uzak); hacim listesinde atlanır ama ölçüm için saklanır", () => {
+  assert.equal(isLottery({ prem: 0.05, K: 95, S: 100, exp: "2026-12-01", today: "2026-12-01" }), true);
+  assert.equal(isLottery({ prem: 0.05, K: 99.5, S: 100, exp: "2026-12-01", today: "2026-12-01" }), false);     // başa başa yakın
+  assert.equal(isLottery({ prem: 0.5, K: 95, S: 100, exp: "2026-12-01", today: "2026-12-01" }), false);       // pahalı değil piyango
+  assert.equal(isLottery({ prem: 0.05, K: 95, S: 100, exp: "2026-12-10", today: "2026-12-01" }), false);      // vade uzun
+  const now = Date.parse("2026-12-01T17:00:00Z") / 1e3, exp = Date.parse("2026-12-01T00:00:00Z") / 1e3;
+  const f = flowOf({ sym: "A", signal: "AL", price: 100 }, [{ exp, calls: [{ strike: 110, bid: 0.01, ask: 0.03, vol: 50000, oi: 10 }, { strike: 100, bid: 1, ask: 1.1, vol: 900, oi: 50, sym: "A100" }], puts: [] }], now);
+  assert.equal(f.K, 100); assert.equal(f.tot, 50900); assert.equal(f.lotto.K, 110);
+  assert.equal(ivhvBucket(0.8), "ucuz"); assert.equal(ivhvBucket(1.3), "pahalı"); assert.equal(ivhvBucket(1), "normal");
+});
+test("ucuz koruma testi: tek dönemde geçmesi yetmez, her dönemde geçmeli", () => {
+  const spy = [], vix = [];
+  for (let i = 0; i < 1500; i++) { const ts = Date.parse("2000-01-03") + i * 864e5; spy.push({ ts, close: 100 * (1 + 0.0002 * i) }); vix.push({ ts, close: i % 40 < 20 ? 12 : 22 }); }
+  const h = hedgeStudy(spy, vix);
+  assert.equal(h.periods.length, 3); assert.ok(h.all.n > 0);
+  assert.equal(h.pass, h.periods.every(p => p.ok) && h.calm.avg > h.all.avg && h.calm.n >= 30);
+});
