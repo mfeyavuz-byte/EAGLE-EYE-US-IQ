@@ -30,9 +30,10 @@ jobs:
       - name: Gist kimliğini yaz
         env:
           PID: ${{ vars.PANEL_GIST_ID }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           case "$PID" in *[!0-9a-fA-F]*) echo "PANEL_GIST_ID geçersiz"; exit 1;; esac
-          printf 'window.PANEL_GIST = "%s";\n' "$PID" > panel/config.js
+          printf 'window.PANEL_GIST = "%s";\nwindow.PANEL_OWNER = "%s";\n' "$PID" "$OWNER" > panel/config.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

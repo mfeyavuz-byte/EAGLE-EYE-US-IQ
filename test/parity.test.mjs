@@ -23,5 +23,6 @@ test("site/Telegram eşitliği: her mesaj türünün sitede etiketi ve yeri var"
 test("site dakikada bir yenilenir, bot dakikada bir yayınlar; ara yüklemeler API sınırına takılmaz", () => {
   const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8"), pm = readFileSync(new URL("../bot/panel.mjs", import.meta.url), "utf8");
   assert.match(html, /const REFRESH = 60e3/); assert.match(pm, /PUB_MS: 60e3/);
-  assert.match(html, /\$\{RAW\}\/panel\.json\?t=/); assert.match(html, /Date\.now\(\) - apiAt < 30 \* 60e3/);
+  assert.match(html, /\$\{RAW\}\/panel\.json\?t=/); assert.match(html, /\$\{RAW\}\/histref\.json/); assert.match(html, /window\.PANEL_OWNER/);
+  assert.match(readFileSync(new URL("../.github/workflows/panel.yml", import.meta.url), "utf8"), /window\.PANEL_OWNER/);
 });

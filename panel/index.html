@@ -665,7 +665,10 @@ function renderTape(p) {
 $("#tapeIn").onclick = e => { const t = e.target.closest(".ti"); if (t) location.hash = "#/h/" + t.dataset.s; };
 
 let last = null;
-let RAW = null, apiAt = 0, scanAt = 0;
+// Veri HER ZAMAN ham dosyadan okunur (gist.githubusercontent.com — saatlik istek sınırı yok, CORS açık). GitHub API yalnız yedek:
+// sahibi bilinmiyorsa ya da ham dosya okunamazsa (API'nin IP başına saatte 60 istek sınırı siteyi "bağlantı yok"a düşürüyordu).
+const OWNER = new URLSearchParams(location.search).get("o") || window.PANEL_OWNER || "";
+let RAW = OWNER && G ? `https://gist.githubusercontent.com/${OWNER}/${G}/raw` : null, apiAt = 0, scanAt = 0;
 async function load() {
   if (!G && !new URLSearchParams(location.search).get("f")) {
     $("#opsiyon").innerHTML = `<div class="setup card"><b>Panel kurulumu bekleniyor</b><p class="txt">Depo ayarlarında <code>PANEL_GIST_ID</code> değişkeni tanımlanınca panel kendiliğinden dolar.</p></div>`;
@@ -677,9 +680,10 @@ async function load() {
       SCAN = await fetch(F.replace(/\.json$/, "_scan.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
       HREF = await fetch(F.replace(/\.json$/, "_histref.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null); renderScan(); return; }
     // Dakikalık yenileme: GitHub API saatte 60 istekle sınırlı → ilk yükleme (ve 30 dk'da bir) API, arada ham dosya (sınırsız)
-    if (RAW && Date.now() - apiAt < 30 * 60e3) {
+    if (RAW) {
       const t = Date.now(), p = await fetch(`${RAW}/panel.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
       if (p?.ts) {
+        if (!HREF) HREF = await fetch(`${RAW}/histref.json?t=${Math.floor(t / 3600e3)}`, { cache: "no-cache" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
         if (t - scanAt > 10 * 60e3) { scanAt = t; const sc = await fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
           if (sc?.rows?.length) { SCAN = sc; try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} renderScan(); } }
         last = p; try { localStorage.setItem("panel", JSON.stringify(p)); } catch {} render(p); status(p); return;
@@ -708,7 +712,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v29";
+const SITE_V = "v30";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
