@@ -6,6 +6,7 @@ export const HZ_ORDER = ["intra", "d3", "w", "m", "q"];
 const dayOf = ts => new Date(ts).toISOString().slice(0, 10);
 
 export function addTrade(book, t) {
+  if (t && t.stop != null && t.entry > 0 && (t.dir === "P" ? t.stop <= t.entry : t.stop >= t.entry)) t = { ...t, stop: null };   // yanlış taraftaki stop yok sayılır
   if (!t?.sym || !(t.entry > 0) || !HZ[t.hz]) return false;
   if (book.some(b => b.sym === t.sym && b.hz === t.hz && !b.res)) return false;           // aynı vadede açık olan tekrar eklenmez
   book.push({ dir: "C", ...t, res: null });

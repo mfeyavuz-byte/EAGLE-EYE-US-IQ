@@ -19,7 +19,7 @@ import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
-import { addOpt, settleOpt, optStats, variantChoice, VARS } from "./optbook.mjs";
+import { addOpt, settleOpt, optStats, variantChoice, VARS, badStop } from "./optbook.mjs";
 
 const FS = k => (process.env.FORCE_STEPS || "").split(",").includes(k);
 const P = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(1)}`);
@@ -58,6 +58,11 @@ async function regime(st) {                                                 // r
 
 export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, open = false) {
   // st.optBook botun ESKİ opsiyon karnesidir (options/book.mjs) — yeni opsiyon karnesi st.optKarne'de; yanlışlıkla oraya girmiş kayıt varsa taşınır
+  if (!st.migStop) {                                                          // yanlış taraftaki stop'la anında kapanan kayıtlar → geçersiz (istatistik dışı)
+    for (const o of st.optKarne || []) if (badStop(o.dir, o.S, o.stop)) { if (o.res === "STOP" && o.end === o.d) { o.res = "GEÇERSİZ"; o.ret = o.rret = null; } else if (!o.res) o.stop = null; }
+    for (const t of st.tradeBook || []) if (t.stop != null && t.entry > 0 && (t.dir === "P" ? t.stop <= t.entry : t.stop >= t.entry)) { if (!t.res) t.stop = null; else if (t.res === "STOP") t.res = "YOK"; }
+    st.migStop = 1;
+  }
   if (st.optBook?.some(b => b.hz && !b.id)) { (st.optKarne ||= []).push(...st.optBook.filter(b => b.hz && !b.id)); st.optBook = st.optBook.filter(b => !(b.hz && !b.id)); }
   const px = new Map(all.map(a => [a.sym, a.price])), priceOf = s => px.get(s) ?? dailyCache.get(s)?.at(-1)?.close ?? null;
   const need = [...new Set(["SPY", ...(st.aim?.picks || []).map(p => p.sym), ...(st.tradeBook || []).filter(t => !t.res).map(t => t.sym)])].filter(s => priceOf(s) == null).slice(0, 80);
@@ -95,6 +100,11 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   }
   await aimAlerts(st, priceOf, today).catch(e => console.error("[Model uyarı]", e?.message || e));
   if (open) await optionsLive(st, today, mins).catch(e => console.error("[Opsiyon izleme]", e?.message || e));
+  // 🛡 Ucuz koruma testi: haftada bir (SPY + VIX 1993'ten), piyasa açık ya da kapalı — sonuç sitede ve /opsiyonlar'da
+  if (!st.hedge || st.hedge.wk !== weekKey(today)) {
+    let h = null; try { h = hedgeStudy(await fetchHistory("SPY").catch(() => []), await fetchHistory("^VIX").catch(() => [])); } catch (e) { console.error("[Koruma testi]", e?.message || e); }
+    if (h?.all) st.hedge = { wk: weekKey(today), ts: Date.now(), ...h };
+  }
   { const ss = optStats(st.optKarne || []).src;                                   // karneye göre daha iyi kontrat türü (OTM / uzun vade) seçimi
     st.optVar = Object.fromEntries(Object.keys(ss).filter(k => !Object.values(VARS).some(v => k.endsWith(v)) && !k.endsWith(" · ana")).map(k => [k, variantChoice(ss, k)]).filter(([, v]) => v)); }
   let paper = null;
@@ -149,11 +159,6 @@ async function optionsLive(st, today, mins) {
         if (l?.iv > 0) addOpt(st.optKarne, { src: "Piyango (uzak, ucuz, ≤1 gün)", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: l.K, exp: l.exp, prem: l.prem, iv: l.iv, occ: l.occ, target: x.target, stop: x.stop, shadow: true });
       }
     }
-  }
-  // 🛡 Ucuz koruma: test haftada bir (SPY + VIX 1993'ten) · uyarı YALNIZ test her dönemde geçtiyse, sakin piyasada, haftada bir
-  if (!st.hedge || st.hedge.wk !== weekKey(today)) {
-    const h = hedgeStudy(await fetchHistory("SPY").catch(() => []), await fetchHistory("^VIX").catch(() => []));
-    if (h.all) st.hedge = { wk: weekKey(today), ts: Date.now(), ...h };
   }
   const vixNow = st.reg?.vix ?? null;
   if (st.hedge?.pass && vixNow > 0 && vixNow < HG.CALM && mins >= 600 && st.hedgeAl !== weekKey(today) && isOn(st.prefs, "koruma")) {

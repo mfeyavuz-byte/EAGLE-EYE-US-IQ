@@ -25,7 +25,7 @@ export function judge(o, { v, S, today, earnD = null }) {
   else if (r != null && r >= OW.TP1 && !al.t1) out.push({ key: "t1", text: `✅ ${name} — ${rt} → yarısını satmayı düşün` });
   if (r != null && r <= OW.SL && !al.sl) out.push({ key: "sl", text: `⚠ ${name} — ${rt} → zarar büyüyor, hisse stopunu kontrol et` });
   const dte = (Date.parse(o.exp) - Date.parse(today)) / 864e5;
-  if (dte <= OW.DTE_WARN && dte >= 0 && !al.dt) out.push({ key: "dt", text: `⏳ ${name} — vadeye ${Math.round(dte)} gün: zaman kaybı hızlanıyor${rt ? " · " + rt : ""}` });
+  if (dte <= OW.DTE_WARN && dte >= 0 && !al.dt && (Date.parse(o.exp) - Date.parse(o.d || today)) / 864e5 > 14) out.push({ key: "dt", text: `⏳ ${name} — vadeye ${Math.round(dte)} gün: zaman kaybı hızlanıyor${rt ? " · " + rt : ""}` });
   if (earnD && earnD >= today && earnD <= o.exp && !al.er) out.push({ key: "er", text: `💼 ${name} — bilanço ${dd(earnD)} (vadeden önce): oynaklık çöküşü riski${rt ? " · " + rt : ""}` });
   return { alerts: out };
 }

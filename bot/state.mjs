@@ -39,11 +39,11 @@ export const STATE_LIMIT = 700e3;
 export function trimState(st, limit = STATE_LIMIT) {
   let removed = 0;
   const size = () => JSON.stringify(st).length;
-  for (const key of ["spotBook", "optBook"]) {
+  for (const key of ["spotBook", "optBook", "optKarne", "tradeBook", "optIdeas"]) {     // en eski SONUÇLANMIŞ kayıtlar (açıklara dokunulmaz)
     const arr = st[key];
     if (!Array.isArray(arr)) continue;
     while (size() > limit) {
-      const i = arr.findIndex(b => b.closed && (key === "spotBook" || b.settled));
+      const i = arr.findIndex(b => (key === "optKarne" || key === "tradeBook" ? !!b.res : key === "optIdeas" ? true : b.closed && (key === "spotBook" || b.settled)));
       if (i < 0) break;
       arr.splice(i, 1); removed++;
     }

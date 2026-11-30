@@ -24,7 +24,8 @@ test("karne: gerçek fiyat önce; gölge kayıtlar ana istatistiğe girmez; daha
 });
 
 test("çıkış asistanı: hedef/stop kapatır; +%50 / +%100 / −%50 / vade / bilanço bir kez", () => {
-  const o = { sym: "A", dir: "C", K: 100, exp: "2026-12-10", prem: 4, target: 110, stop: 95, al: {} };
+  const o = { sym: "A", dir: "C", K: 100, exp: "2026-12-10", d: "2026-11-01", prem: 4, target: 110, stop: 95, al: {} };
+  assert.deepEqual(judge({ ...o, d: "2026-12-03", al: {} }, { v: 4, S: 100, today: "2026-12-05" }).alerts.map(a => a.key), []);   // baştan kısa vadeli → vade uyarısı yok
   assert.equal(judge(o, { v: 5, S: 111, today: "2026-12-01" }).close, "HEDEF");
   assert.equal(judge(o, { v: 2, S: 94, today: "2026-12-01" }).close, "STOP");
   assert.deepEqual(judge(o, { v: 6.2, S: 104, today: "2026-11-20" }).alerts.map(a => a.key), ["t1"]);
@@ -87,4 +88,28 @@ test("ucuz koruma testi: tek dönemde geçmesi yetmez, her dönemde geçmeli", (
   const h = hedgeStudy(spy, vix);
   assert.equal(h.periods.length, 3); assert.ok(h.all.n > 0);
   assert.equal(h.pass, h.periods.every(p => p.ok) && h.calm.avg > h.all.avg && h.calm.n >= 30);
+});
+
+
+import { holdStop } from "../bot/hold.mjs";
+import { badStop } from "../bot/optbook.mjs";
+import { addTrade } from "../bot/tradebook.mjs";
+test("stop her zaman doğru tarafta: tutuş stop'u fiyatın altında; yanlış taraftaki stop kabul edilmez", () => {
+  assert.equal(holdStop(100, 98, 90), 95.06);                                 // fiyat 50g'nin üstünde → 50g × 0.97
+  assert.equal(holdStop(234.68, 244.6, 220), 213.4);                           // CRWD durumu: 50g × 0.97 = 237.3 fiyatın üstünde → 200g × 0.97
+  assert.ok(holdStop(234.68, 244.6, 220) < 234.68);
+  assert.equal(badStop("C", 100, 101), true); assert.equal(badStop("P", 100, 99), true); assert.equal(badStop("C", 100, 95), false); assert.equal(badStop("C", 100, null), false);
+  const b = []; addOpt(b, { src: "T", hz: "long", sym: "X", dir: "C", d: "2026-12-01", S: 100, K: 100, exp: "2027-01-15", prem: 5, iv: 0.3, stop: 103 });
+  assert.equal(b[0].stop, null);
+  const t = []; addTrade(t, { hz: "m", sym: "X", d: "2026-12-01", entry: 100, stop: 103 }); assert.equal(t[0].stop, null);
+});
+
+import { trimState } from "../bot/state.mjs";
+test("durum boyut koruması yeni kayıtları da budar; açık kayıtlara dokunmaz", () => {
+  const big = "x".repeat(200);
+  const st = { optKarne: [...Array.from({ length: 50 }, (_, i) => ({ res: "SÜRE", pad: big, i })), { res: null, open: 1, pad: big }],
+    tradeBook: Array.from({ length: 50 }, (_, i) => ({ res: i < 40 ? "HEDEF" : null, pad: big })) };
+  const n = trimState(st, 6000);
+  assert.ok(n > 0); assert.ok(JSON.stringify(st).length <= 6000 || st.optKarne.every(o => !o.res));
+  assert.ok(st.optKarne.some(o => o.open)); assert.equal(st.tradeBook.filter(t => !t.res).length, 10);
 });

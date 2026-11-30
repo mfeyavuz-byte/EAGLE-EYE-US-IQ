@@ -51,6 +51,8 @@ export function indicators(rows) {
   return { c, ma50: smaArr(c, 50), ma200: smaArr(c, 200), rsi: rsiArr(c), adx: adxArr(rows), obv };
 }
 
+// Stop: 50g ortalamanın %3 altı; fiyat zaten oraya yakın/altındaysa (stop fiyatın üstüne çıkardı) 200g ortalamanın %3 altı
+export const holdStop = (c, m50, m200) => +((m50 * 0.97 < c * 0.98 ? m50 * 0.97 : m200 * 0.97)).toFixed(2);
 // i. gündeki karar (yalnız i ve öncesi kullanılır). ir120: SPY'ın 120 günlük getirisi. → { score, stop, rs, ext } | null
 export function holdPick(variant, rows, ind, i, ir120) {
   if (i < 252 || !rows[i]) return null;
@@ -59,7 +61,7 @@ export function holdPick(variant, rows, ind, i, ir120) {
   const rs = c / ind.c[i - 120] - 1 - ir120, ext = c / m50 - 1;
   if (variant === "MOM") {
     if (!(m50 > m200 && c > m200 && rs > 0)) return null;
-    return { score: rs, stop: +(m50 * 0.97).toFixed(2), rs, ext };
+    return { score: rs, stop: holdStop(c, m50, m200), rs, ext };
   }
   const p200 = ind.ma200[i - 21], adx = ind.adx[i] ?? 0, rsi = ind.rsi[i];
   if (!(m50 > m200 && c > m50 && p200 > 0 && m200 > p200 && rsi >= 50 && rsi <= 72 && adx >= 20 && rs > 0)) return null;

@@ -29,7 +29,9 @@ export function isLottery({ prem, K, S, exp, today }) {
 export const ivhvBucket = x => (x == null ? null : x <= 0.9 ? "ucuz" : x >= 1.2 ? "pahalı" : "normal");
 export const ivBucket = r => (r == null ? null : r < 0.3 ? "ucuz" : r > 0.7 ? "pahalı" : "orta");
 
+export const badStop = (dir, S, stop) => stop != null && S > 0 && (dir === "P" ? stop <= S : stop >= S);
 export function addOpt(book, o) {
+  if (o && badStop(o.dir, o.S, o.stop)) o = { ...o, stop: null };
   if (!o?.sym || !(o.K > 0) || !(o.prem > 0) || !(o.iv > 0) || !o.exp || !OB.HOLD[o.hz]) return false;
   if (book.some(b => b.sym === o.sym && b.hz === o.hz && b.dir === o.dir && b.src === (o.src || "?") && !b.res)) return false;
   book.push({ src: o.src || "?", hz: o.hz, sym: o.sym, dir: o.dir === "P" ? "P" : "C", d: o.d, S: o.S, K: o.K, exp: o.exp, prem: o.prem, iv: o.iv,
