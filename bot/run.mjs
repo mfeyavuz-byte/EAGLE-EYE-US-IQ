@@ -177,7 +177,8 @@ export async function taStep(st, today, wd) {
     for (const e of secs) { const d = dailyCache.get(e) || await fetchDaily(e).catch(() => []); last[e] = d.length > 21 ? d.at(-1).close / d.at(-21).close - 1 : null; }
     const lead = sectorLead20(last);
     const vix = (await fetchDaily("^VIX").catch(() => [])).at(-1)?.close ?? 0, off = riskOff(spy.map(r => r.close), vix);
-    if (off && cfg.regime?.filter) console.log(`[Formasyon] risk kapalı rejim (VIX ${vix.toFixed(1)}) → CALL formasyonları gönderilmez (ölçüm: ${cfg.regime.off}R)`);
+    const warnC = off && cfg.regime?.filter ? (cfg.regime.off ?? null) : undefined;          // risk kapalı: CALL'lar temkin notuyla gelir (atılmaz)
+    if (warnC !== undefined) console.log(`[Formasyon] risk kapalı rejim (VIX ${vix.toFixed(1)}) → CALL formasyonları temkin notuyla (ölçüm: ${cfg.regime.off}R)`);
     for (const s of uni) {
       const rows = dailyCache.get(s);
       if (!rows || rows.length < 260 || rows.at(-1).close < 10) continue;
@@ -186,10 +187,10 @@ export async function taStep(st, today, wd) {
       const fl = { mom: !!holdPick("MOM", rows, indicators(rows), rows.length - 1, ir120), lead: !!lead[SECTOR_ETF[UNI.meta?.[s]?.sec || ""]] };
       for (const sg of sgs) {
         const a = allow.find(x => x.name === sg.name && x.dir === sg.dir && tfMatch(x.tf, sg, fl));
-        if (!a || (off && cfg.regime?.filter && sg.dir === "C")) continue;
+        if (!a) continue;
         const ks = keyState(book, `ta|${sg.name}|${sg.dir}`);
         if (ks.paused) { console.log(`[Formasyon] ${s} ${sg.name} ${sg.dir} — ${keyLabel(`ta|${sg.name}|${sg.dir}`)} durdurulmuş`); continue; }
-        pats.push({ sym: s, ...sg, a });
+        pats.push({ sym: s, ...sg, a, ...(warnC !== undefined && sg.dir === "C" ? { warn: warnC } : {}) });
       }
     }
     const top = [];

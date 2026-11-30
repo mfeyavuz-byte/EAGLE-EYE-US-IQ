@@ -5,7 +5,7 @@
 //   swing (2–6 hafta vade): teknik formasyonlar (testi geçenler), aşırı satım dönüşü (son 5 gün)
 //   uzun (1–3 ay vade): 1–2 ay tutuş listesi, 200 haftalık ortalama (son 7 gün)
 // Sıralama: ölçülmüş beklenti + KENDİ KARNESİ (kaynağın son 90 gün opsiyon sonucu; çok kötüyse kaynak durur) + tazelik.
-// Aynı sektörden vade başına en çok 2 fikir. Risk kapalı rejimde (SPY 200g altı + VIX yüksek) CALL fikirleri geriye alınır.
+// Aynı sektörden vade başına en çok 2 fikir. Risk kapalı rejimde (SPY 200g altı + VIX yüksek) yalnız TEMKİN notu düşülür — CALL fikirleri de gelir.
 import { learnAdj } from "./optbook.mjs";
 export const OPT_HZ = { intra: "Gün içi (0–7 gün vade)", idx: "SPY / QQQ", swing: "Swing (2–6 hafta vade)", long: "Uzun vade (1–3 ay)" };
 export const OPT_MAX = 6, PER_SEC = 2;
@@ -29,7 +29,6 @@ export function optBest({ fast = [], exits = {}, morning = [], ideas = [], learn
     out[o.hz].push({ ...o, score: (o.score ?? 1) + L.adj, learned: L.adj || null });
   }
   for (const k of Object.keys(out)) {
-    if (off && k !== "idx") for (const x of out[k]) if (x.dir !== "P") x.score = (x.score ?? 0) - 0.3;
     const sorted = out[k].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.ts ?? 0) - (a.ts ?? 0)), c = {}, keep = [], seen = new Set();
     for (const x of sorted) {
       const key = x.sym + x.dir; if (seen.has(key)) continue;                               // aynı hisse aynı yön bir kez
@@ -52,7 +51,7 @@ export function optMath(x) {
 }
 export function fmtOptBest(b) {
   const L = ["🎯 EN İYİ OPSİYON FİKİRLERİ (vadeye göre)"];
-  if (b.off) L.push("⚠ Risk kapalı rejim: CALL fikirleri geriye alındı");
+  if (b.off) L.push("⚠ Temkin: piyasa risk kapalı (SPY 200g altında + VIX yüksek) — CALL ve PUT fikirleri birlikte; kısa vadede stoplara sadık kal");
   const head = L.length;
   for (const [k, lab] of Object.entries(OPT_HZ)) {
     const a = b[k] || []; if (!a.length) continue;

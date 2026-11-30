@@ -114,13 +114,13 @@ test("öğrenme: az örnekte etki yok; iyi kaynak öne, çok kötü kaynak durur
   assert.match(fmtOptBest(b), /durdurulan: Kötü/);
 });
 
-test("opsiyon motoru: sektör başına en çok 2; risk kapalıda CALL geriye; başa baş hesabı", () => {
+test("opsiyon motoru: sektör başına en çok 2; risk kapalıda CALL GERİ İTİLMEZ (yalnız temkin notu); başa baş hesabı", () => {
   const ideas = ["A", "B", "C", "D"].map((s, i) => ({ src: "F", hz: "swing", sym: s, dir: i === 3 ? "P" : "C", d: "2026-11-29", score: 2 - i * 0.1 }));
   const sec = s => (s === "D" ? "Y" : "X");
   let b = optBest({ ideas, secOf: sec }, Date.parse("2026-11-30T15:00:00Z"), "2026-11-30");
   assert.deepEqual(b.swing.map(x => x.sym), ["A", "B", "D"]);
   b = optBest({ ideas: [{ hz: "swing", sym: "A", dir: "C", d: "2026-11-29", score: 1.2 }, { hz: "swing", sym: "Z", dir: "P", d: "2026-11-29", score: 1 }], off: true }, Date.parse("2026-11-30T15:00:00Z"), "2026-11-30");
-  assert.equal(b.swing[0].sym, "Z"); assert.match(fmtOptBest(b), /Risk kapalı/);
+  assert.equal(b.swing[0].sym, "A"); assert.equal(b.swing[0].dir, "C"); assert.match(fmtOptBest(b), /CALL ve PUT fikirleri birlikte/); assert.match(fmtOptBest(b), /A CALL/);
   assert.deepEqual(optMath({ dir: "C", K: 100, prem: 4, target: 110 }), { be: 104, atT: 1.5 });
   assert.deepEqual(optMath({ dir: "P", K: 100, prem: 5, target: 90 }), { be: 95, atT: 1 });
 });
