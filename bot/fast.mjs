@@ -20,7 +20,7 @@ import { sendTG } from "./telegram.mjs";
 import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./ideabook.mjs";
 import { riskOff } from "./ta.mjs";
-import { readMarket } from "./pazar.mjs";
+import { readMarket, seedMarket } from "./pazar.mjs";
 import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
@@ -351,6 +351,7 @@ async function panelStep(st, book, open) {
     const prev = await loadPanel(), local = readFeed(), seen = new Set(local.map(x => x.ts + "|" + x.cat));
     const add = (prev?.feed || []).filter(x => x?.ts && !seen.has(x.ts + "|" + x.cat));
     if (add.length) seedFeed([...add, ...local].sort((a, b) => a.ts - b.ts));
+    seedMarket(prev?.market);                                               // Model 10 / trade / opsiyon / temalar yeniden başlarken boşalmasın
   }
   const now = Date.now(), done = { ...(book?.exits || {}), ...(st.exits || {}) };
   const openIdeas = readOpenLocal().filter(o => o.id && !done[o.id] && o.ts <= now && now - o.ts < 6 * 3600e3);

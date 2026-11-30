@@ -45,7 +45,8 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
   const spyNow = priceOf("SPY");
   // 🧠 Model 10: ilk kez hemen; sonra her hafta ilk işlem günü 10:00 NY sonrası
   const aiRetry = st.aim && st.aim.by !== "ai" && !st.aim.aiTried && aiEnabled();          // nicel kurulmuş eski portföy → bir kez yapay zekâyla
-  if ((!st.aim || aiRetry || (st.aim.wk !== weekKey(today) && mins >= 600 && wd !== "Sat" && wd !== "Sun")) && isOn(st.prefs, "model10")) {
+  const fullish = !!process.env.SYMBOLS || all.length >= Math.min(600, (UNI.symbols?.length || 0) * 0.5);          // kısmi taramada (evrenin bir parçası) model kurulmaz
+  if (fullish && (!st.aim || aiRetry || (st.aim.wk !== weekKey(today) && mins >= 600 && wd !== "Sat" && wd !== "Sun")) && isOn(st.prefs, "model10")) {
     const pool = holdUniverse(UNI, 300).filter(s => px.has(s)), vq = pool.length ? await valuationQuotes(pool).catch(() => ({})) : {};
     const rows = all.filter(a => vq[a.sym]).map(a => ({ sym: a.sym, sec: UNI.meta?.[a.sym]?.sec || null, price: a.price, mom12: a.mom12, a200: a.a200, fpe: vq[a.sym].fpe, epsF: vq[a.sym].epsF, epsCY: vq[a.sym].epsCY }));
     const cands = aimCandidates(rows), top = cands.slice(0, AIM.POOL);

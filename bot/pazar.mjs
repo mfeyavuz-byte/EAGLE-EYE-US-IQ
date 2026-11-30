@@ -18,6 +18,9 @@ export const THEMES = [
 export const MARKET_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_market.json");
 export const THEME_FILE = "abd_themes.json";
 export const readMarket = () => { try { return JSON.parse(readFileSync(MARKET_FILE, "utf8")); } catch { return {}; } };
+// Yeni makinede (zincir yeniden başlayınca) yerel dosya boştur → yayındaki son panelden EKSİK alanlar doldurulur (site boşalmaz)
+export const seedMarket = m => { try { const cur = readMarket(), add = Object.fromEntries(Object.entries(m || {}).filter(([k]) => !(k in cur)));
+  if (Object.keys(add).length) writeFileSync(MARKET_FILE, JSON.stringify({ ...add, ...cur })); } catch {} };
 export const writeMarket = patch => { try { writeFileSync(MARKET_FILE, JSON.stringify({ ...readMarket(), ...patch })); } catch {} };
 
 // 1) Temalar — rows: { ETF: [günlük mum] } (tamamlanmış + canlı son mum olabilir) → sıralı liste
