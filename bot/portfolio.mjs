@@ -126,7 +126,7 @@ export function aimEqPoint(st, today, perf) {
   if (a.length > 800) a.splice(0, a.length - 800);
 }
 // Açık fikirlerin güncel (gerçek zincir) değeri sitedeki fikir kartlarına
-function withMarks(b, mk) {
+export function withMarks(b, mk) {
   for (const k of ["intra", "idx", "swing", "long"]) for (const x of b[k] || []) { const m = mk[x.sym + (x.dir === "P" ? "P" : "C") + k]; if (m) x.mk = m; }
   return b;
 }

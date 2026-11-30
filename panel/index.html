@@ -151,14 +151,14 @@
 <script>
 "use strict";
 const G = new URLSearchParams(location.search).get("g") || window.PANEL_GIST || "";
-const REFRESH = 120e3, $ = s => document.querySelector(s);
+const REFRESH = 60e3, $ = s => document.querySelector(s);                     // dakikada bir (bot ~1 dk'da bir yazar)
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const trTime = ts => new Date(ts).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1 ? "az önce" : m < 60 ? `${m} dk önce` : m < 1440 ? `${Math.round(m / 60)} sa önce` : `${Math.round(m / 1440)} gün önce`; };
 const pct = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`);
 const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", cikis: "Çıkış", tutus: "1–2 ay tutuş", donus: "Aşırı satım dönüşü",
   hisse: "Hisse sinyalleri", premarket: "Açılış öncesi", bilanco: "Bilanço", etf: "SPY/QQQ kısa vade", sabah: "Sabah", veri: "Veri denetimi",
-  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", ouyari: "Opsiyon fikir uyarısı", bilhafta: "Bilanço haftası", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
+  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", ouyari: "Opsiyon fikir uyarısı", bilhafta: "Bilanço haftası", duyuru: "Duyuru", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
 
 // NY saatinin bugünkü TR karşılığı (yaz/kış saati farkı otomatik)
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
@@ -212,7 +212,11 @@ function render(p) {
     block(feed, "opsiyon", "Opsiyon fikirleri", "Seans içinde gelir.") +
     block(feed, "etf", "SPY/QQQ kısa vade", "Sinyal yok.") +
     block(feed, "akis", "🐋 Olağandışı opsiyon hacmi (bilgi)", `Her işlem günü ~${trOf(14, 30)} TR gelir.`) +
-    block(feed, "bilanco", "Bilanço", "Bilanço fırsatı yok.");
+    block(feed, "bilanco", "Bilanço", "Bilanço fırsatı yok.") +
+    block(feed, "ouyari", "👁 Son opsiyon fikir uyarısı", "Açık opsiyon fikirlerinde +%50 / +%100 / −%50 / vade / bilanço uyarıları seans içinde gelir.") +
+    block(feed, "bilhafta", "🗓 Bilanço haftası mesajı", "Seans içinde (~10:30 NY) günde bir gelir.") +
+    block(feed, "oakis", "🔥 Son opsiyon hacmi mesajı", "Seans içinde 15 dk'da bir gelir.") +
+    block(feed, "duyuru", "📣 Duyuru", "Yeni özellik duyuruları burada görünür.");
   // HİSSE → SİNYALLER
   $("#stocks").innerHTML = block(feed, "ta", "Teknik formasyonlar (Elliott · trend kırılımı · dipten dönüş)", `Uygun formasyon çıkınca her gün ~${trOf(15, 30)} TR gelir.`) +
     block(feed, "wma", "200 haftalık ortalama", "Ortalamaya gelen ya da kıran hisse çıkınca gelir (kırılım: haftalık kapanışta).") +
@@ -269,6 +273,7 @@ function render(p) {
   $("#backtest").innerHTML = recentHtml + pfHtml + `<h2>Gün içi fikir karnesi</h2>` + (p.karne ? `<div class="card"><div class="txt">${esc(p.karne)}</div></div>` : `<div class="empty">Henüz yok.</div>`) +
     (pz.length ? `<h2>Durdurulan türler</h2><div class="card">${pz.map(x => `<div class="row"><span class="sym">${esc(x.key.split("|").slice(1).join(" "))}</span><span>son 10: ${x.s10}R</span><span class="sub" style="grid-column:auto">${x.daysLeft} gün</span></div>`).join("")}</div>` : "") +
     block(feed, "karar", "Haftalık karar (kal / kapat)", "Her Cuma haftalık raporla gelir.") +
+    block(feed, "haftaozet", "🗓 Haftalık özet", "Cuma kapanıştan sonra gelir (Model 10 · trade · opsiyon karnesi · paper).") +
     block(feed, "gunsonu", "Gün sonu", "Kapanıştan sonra gelir.") +
     (feed.some(x => x.cat === "karne") ? `<h2>Durdurma bildirimleri</h2>` + feed.filter(x => x.cat === "karne").slice(-5).reverse().map(x => card(x)).join("") : "") +
     `<h2>🔔 Telefon bildirimleri</h2><div class="card"><div class="txt">Önemli fikirler, çıkışlar ve formasyonlar telefonuna doğrudan bildirim olarak gelsin.</div>
@@ -353,7 +358,7 @@ function renderPort(MK) {
     a.picks.map(x => { const n = pxNow(x.sym), r = n > 0 && x.px0 > 0 ? n / x.px0 - 1 : null;
       return `<div class="row"><span class="sym">${symA(x.sym)}</span><span class="kv">ileri F/K ${x.fpe?.toFixed?.(1) ?? "—"} · büyüme ${x.gr > 0.6 ? "+%60+" : p1(x.gr)}</span><span class="${sg(r)}">${pct(r)}</span>${x.why ? `<span class="sub">${esc(x.why)}</span>` : ""}</div>`; }).join("") + `</div>` +
     ((a.hist || []).length ? `<h2>Geçmiş haftalar</h2><div class="card">${[...a.hist].reverse().map(h => `<div class="row" style="grid-template-columns:1fr auto auto"><span>${esc(h.d)}</span><span class="${sg(h.ret)}">${pct(h.ret)}</span><span class="kv">SPY ${pct(h.spy)}</span></div>`).join("")}</div>` : "") +
-    `<p class="note">Haftalık yeniden kurulur · Telegram: /model10</p>`;
+    `<p class="note">Haftalık yeniden kurulur · Telegram: /model10</p>` + block(last?.feed || [], "model", "Son Model 10 mesajı", "Kurulunca ve uyarılarda gelir.");
   // Model 10 getiri eğrisi: bot günlük yazar (aim.eq: [gün, model $, SPY $], 10.000$ başlangıç); yoksa haftalık geçmişten
   const eq = (a?.eq || []).filter(z => z[1] > 0);
   let aimPts = eq.map(z => ({ t: Date.parse(z[0] + "T21:00:00Z"), c: z[1] })), aimSpy = eq.map(z => ({ t: Date.parse(z[0] + "T21:00:00Z"), c: z[2] }));
@@ -586,7 +591,7 @@ document.addEventListener("click", e => { if (e.target.closest("#pushBtn")) enab
 
 // ---------- BİLDİRİM KUTUSU: telefona gelen bildirimler cihazda saklanır (IndexedDB, sw.js ile ortak) · 🔔 → liste → dokun → aç ----------
 // Uygulama kapalıyken kaçan ya da bildirimi açık olmayan cihazlar için bot mesaj akışındaki aynı türler de kutuya eklenir.
-const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari"]);              // bot/telegram.mjs PUSH_CATS ile aynı
+const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari", "duyuru"]);              // bot/telegram.mjs PUSH_CATS ile aynı
 const nid = (cat, title, body) => cat + "|" + String(title || "").slice(0, 120) + "|" + String(body || "").slice(0, 80);
 let _ndb = null;
 const ndb = () => (_ndb ||= new Promise((res, rej) => { const r = indexedDB.open("eagle", 1); r.onupgradeneeded = () => r.result.createObjectStore("notifs", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
@@ -653,6 +658,7 @@ function renderTape(p) {
 $("#tapeIn").onclick = e => { const t = e.target.closest(".ti"); if (t) location.hash = "#/h/" + t.dataset.s; };
 
 let last = null;
+let RAW = null, apiAt = 0, scanAt = 0;
 async function load() {
   if (!G && !new URLSearchParams(location.search).get("f")) {
     $("#opsiyon").innerHTML = `<div class="setup card"><b>Panel kurulumu bekleniyor</b><p class="txt">Depo ayarlarında <code>PANEL_GIST_ID</code> değişkeni tanımlanınca panel kendiliğinden dolar.</p></div>`;
@@ -663,12 +669,23 @@ async function load() {
     if (F && /^[\w.-]+\.json$/.test(F)) { const p = await (await fetch(F, { cache: "no-store" })).json(); last = p; render(p); status(p);
       SCAN = await fetch(F.replace(/\.json$/, "_scan.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
       HREF = await fetch(F.replace(/\.json$/, "_histref.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null); renderScan(); return; }
+    // Dakikalık yenileme: GitHub API saatte 60 istekle sınırlı → ilk yükleme (ve 30 dk'da bir) API, arada ham dosya (sınırsız)
+    if (RAW && Date.now() - apiAt < 30 * 60e3) {
+      const t = Date.now(), p = await fetch(`${RAW}/panel.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
+      if (p?.ts) {
+        if (t - scanAt > 10 * 60e3) { scanAt = t; const sc = await fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
+          if (sc?.rows?.length) { SCAN = sc; try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} renderScan(); } }
+        last = p; try { localStorage.setItem("panel", JSON.stringify(p)); } catch {} render(p); status(p); return;
+      }
+    }
     const r = await fetch(`https://api.github.com/gists/${encodeURIComponent(G)}`, { cache: "no-store" });
     if (!r.ok) throw new Error(r.status === 403 ? "istek sınırı, birazdan" : "hata " + r.status);
+    apiAt = scanAt = Date.now();
     const files = (await r.json()).files || {}, f = files["panel.json"], sf = files["scan.json"];
     try { if (files["histref.json"]) HREF = JSON.parse(files["histref.json"].content); } catch {}
     if (sf) { try { SCAN = JSON.parse(sf.truncated ? await (await fetch(sf.raw_url, { cache: "no-store" })).text() : sf.content); try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} } catch {} renderScan(); }
     if (!f) throw new Error("veri henüz yok");
+    RAW = String(f.raw_url || "").replace(/\/raw\/[0-9a-f]+\/panel\.json$/, "/raw") || null; if (!/\/raw$/.test(RAW || "")) RAW = null;
     const p = JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: "no-store" })).text() : f.content);
     last = p; try { localStorage.setItem("panel", JSON.stringify(p)); } catch {}
     render(p); status(p);
@@ -684,7 +701,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v27";
+const SITE_V = "v28";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

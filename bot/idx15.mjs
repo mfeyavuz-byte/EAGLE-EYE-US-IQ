@@ -132,7 +132,8 @@ export async function buildPlans(now = new Date(), extra = {}) {
     }
     const ix = sym === "SPY" || sym === "QQQ", lv = ix ? await gexFor(sym, p.S, t).catch(() => null) : null, gx = ix ? fmtGex(lv) : null;
     if (ix) IDXP[sym] = await idxPanel(sym, p.S, lv).catch(() => null);
-    blocks.push(fmtPlan(sym, p, contract) + (gx ? "\n" + gx : ""));
+    const em = ix && IDXP[sym]?.em ? `📐 Beklenen hareket ±$${IDXP[sym].em} (${(p.S - IDXP[sym].em).toFixed(2)}–${(p.S + IDXP[sym].em).toFixed(2)})${IDXP[sym].pc != null ? ` · P/C ${IDXP[sym].pc}` : ""}` : null;
+    blocks.push(fmtPlan(sym, p, contract) + (gx ? "\n" + gx : "") + (em ? "\n" + em : ""));
   }
   const near = fmtNear(nearEvent(extra.ev, t), t), inn = fmtInternals(readInternals(t));
   const hm = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;

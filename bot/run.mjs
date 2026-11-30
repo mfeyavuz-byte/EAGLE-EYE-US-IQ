@@ -54,7 +54,8 @@ import { tradeSummary, fmtTrades } from "./tradebook.mjs";
 import { optBest, fmtOptBest } from "./optbest.mjs";
 import { optStats, fmtOptKarne, ivRank } from "./optbook.mjs";
 // Trade portföyü (tb) + opsiyon fikri/karnesi (oi) + Model 10 + site yazımı → bot/portfolio.mjs. hz: intra|d3|w|m|q · ohz: intra|idx|swing|long
-import { tb, oi, portfolioStep, nedenText, fmtWeekly } from "./portfolio.mjs";
+import { tb, oi, portfolioStep, nedenText, fmtWeekly, withMarks } from "./portfolio.mjs";
+import { tpStudy, chainSnap } from "./optwatch.mjs";
 import { evalList, fmtDegerle } from "./degerle.mjs";
 import { intraPublish } from "./intraday.mjs";
 import { writeSignals } from "./optflow.mjs";
@@ -68,11 +69,20 @@ const degerleRun = async (st, syms, title, ctx) => fmtDegerle(await evalList(sym
 // Tek seferlik istek (depoya konan liste): id başına bir kez çalışır, sonuç Telegram + telefon bildirimi + site bildirim kutusu
 async function degerleRequest(st, ctx) {
   const f = new URL("../requests/degerle.json", import.meta.url);
-  if (!reqExists(f)) return;
-  let r = null; try { r = JSON.parse(reqRead(f, "utf8")); } catch { return; }
-  if (!r?.id || !r.syms?.length || (st.reqDone ||= {})[r.id]) return;
+  if (!reqExists(f)) return duyuruRequest(st);
+  let r = null; try { r = JSON.parse(reqRead(f, "utf8")); } catch { return duyuruRequest(st); }
+  if (!r?.id || !r.syms?.length || (st.reqDone ||= {})[r.id]) return duyuruRequest(st);
   const txt = await degerleRun(st, r.syms, r.title || "", ctx);
   if (await sendTG(txt, { panel: "analiz" })) { st.reqDone[r.id] = Date.now(); console.log(`[Değerle] ${r.id} gönderildi (${r.syms.length} hisse)`); }
+  return duyuruRequest(st);
+}
+// Tek seferlik duyuru (requests/duyuru.json: { id, text }) → Telegram + telefon + site bildirim kutusu
+async function duyuruRequest(st) {
+  const f = new URL("../requests/duyuru.json", import.meta.url);
+  if (!reqExists(f)) return;
+  let r = null; try { r = JSON.parse(reqRead(f, "utf8")); } catch { return; }
+  if (!r?.id || !r.text || (st.reqDone ||= {})[r.id]) return;
+  if (await sendTG(r.text, { panel: "duyuru" })) { st.reqDone[r.id] = Date.now(); console.log(`[Duyuru] ${r.id} gönderildi`); }
 }
 import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
@@ -175,8 +185,9 @@ const earnTag = e => (e?.before ? ` · ⚠ bilanço ${e.d.slice(8, 10)}.${e.d.sl
 async function optTxt(sym, dir, r, lo, hi, tgt, today = nyDate(), delta = 0.5) {
   const ch = await loadChain(sym, r, { minDte: lo, maxDte: hi, targets: [tgt] }).catch(() => null), t = pickTenor(ch, lo, hi, dir, delta);
   const e = earnInfo(ch?.earningsTs, t?.expD, today);
-  return { txt: t ? `${t.expD.slice(8, 10)}.${t.expD.slice(5, 7)} ${t.c.K}${dir} ~$${t.prem.toFixed(2)}${earnTag(e)}` : null, soon: !!e?.soon,
-    K: t?.c.K ?? null, exp: t?.expD ?? null, prem: t?.prem ?? null, iv: t?.c.iv > 0 ? +t.c.iv.toFixed(4) : null, occ: t?.c.sym ?? null, ivr: t ? ivRank(histOf(IVS, sym), t.c.iv) : null };
+  const ivr = t ? ivRank(histOf(IVS, sym), t.c.iv) : null, ivT = ivr == null ? "" : ` · IV %${Math.round(ivr * 100)}${ivr > 0.7 ? " pahalı" : ivr < 0.3 ? " ucuz" : ""}`;
+  return { txt: t ? `${t.expD.slice(8, 10)}.${t.expD.slice(5, 7)} ${t.c.K}${dir} ~$${t.prem.toFixed(2)}${ivT}${earnTag(e)}` : null, soon: !!e?.soon,
+    K: t?.c.K ?? null, exp: t?.expD ?? null, prem: t?.prem ?? null, iv: t?.c.iv > 0 ? +t.c.iv.toFixed(4) : null, occ: t?.c.sym ?? null, ivr };
 }
 // Opsiyon fikrinin kontratı: ana (ATM, verilen vade) · karne daha iyisini gösterdiyse OTM (delta 0.3) ya da uzun vade (2×).
 // alt(k): diğer türler (gölge ölçüm için) · base: ana kontrat (tür değiştiyse)
@@ -397,7 +408,10 @@ export async function userCommand(st, cmd, args) {
   if (cmd === "/model10") { await sendTG(st.aim ? fmtAim(st.aim) : "🧠 Model portföy bir sonraki taramada kurulur (sonra her hafta, ilk işlem günü 10:00 NY sonrası yenilenir)."); return true; }
   if (cmd === "/trade") { await sendTG(fmtTrades(tradeSummary(st.tradeBook || [], s => dailyCache.get(s)?.at(-1)?.close ?? null))); return true; }
   if (cmd === "/opsiyonlar") { const ok = optStats(st.optKarne || []);
-    await sendTG(fmtOptBest(optBest({ fast: CUR_FAST, exits: CUR_EXITS, morning: st.morning?.book || [], ideas: st.optIdeas || [], learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off: !!st.reg?.off })) + "\n\n" + fmtOptKarne(ok)); return true; }
+    const mk = Object.fromEntries((st.optKarne || []).filter(o => !o.res && !o.shadow && o.mk).map(o => [o.sym + o.dir + o.hz, o.mk]));
+    await sendTG(fmtOptBest(withMarks(optBest({ fast: CUR_FAST, exits: CUR_EXITS, morning: st.morning?.book || [], ideas: st.optIdeas || [], learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off: !!st.reg?.off }), mk)) + "\n\n" + fmtOptKarne({ ...ok, tp: tpStudy(st.optKarne || []) })); return true; }
+  if (cmd === "/seviye") { const ix = readMarket().idxp, f = (k, v) => `${k} $${v.S}${v.em ? ` · beklenen ±$${v.em} (${(v.S - v.em).toFixed(2)}–${(v.S + v.em).toFixed(2)})` : ""}${v.pc != null ? ` · P/C ${v.pc}` : ""}\n   ${[v.putWall ? `put duvarı ${v.putWall}` : "", v.flip ? `gamma dönüş ${v.flip}` : "", v.callWall ? `call duvarı ${v.callWall}` : ""].filter(Boolean).join(" · ") || "gamma seviyesi yok"}`;
+    await sendTG(ix && (ix.SPY || ix.QQQ) ? ["📊 SPY / QQQ SEVİYELERİ", ...["SPY", "QQQ"].filter(k => ix[k]).map(k => f(k, ix[k]))].join("\n") : "📊 Seviyeler seans içinde 15 dk'da bir hesaplanır."); return true; }
   if (cmd === "/haftaozet") { const pOf = s => dailyCache.get(s)?.at(-1)?.close ?? null, tr = tradeSummary(st.tradeBook || [], pOf); tr.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end > shiftDays(nyDate(), -7)).map(t => ({ ret: t.ret }));
     await sendTG(fmtWeekly({ aim: st.aim, perf: null, trades: tr, optk: optStats(st.optKarne || []), paper: null, paperWk: null, today: nyDate() })); return true; }
   if (cmd === "/karnem") { await sendTG(myStats(st.myTrades) || "👤 Henüz fiyatlı kapanmış işlem yok. Satarken fiyat yaz: /sattim SPY 600C 3.10"); return true; }
@@ -604,6 +618,7 @@ const HELP = [
   "Piyasa panosu: temalar ve VIX/risk radarı sabah mesajında · olağandışı opsiyon hacmi 14:30 NY · içeriden toplu alımlar sabah · takvim Pazartesi",
   "/bildirim KOD — telefona doğrudan bildirim (sitede Karne → 🔔) · /bildirim test · /bildirim kapat",
   "/model10 — yapay zekâ model portföyü (10 hisse, haftalık) · /trade — trade portföyü (vadeye göre) · /opsiyonlar — vadeye göre en iyi opsiyon fikirleri + opsiyon karnesi",
+  "/zincir SEMBOL — opsiyon zinciri özeti (en yakın 2 vade, ATM ± 2 strike) · /seviye — SPY/QQQ gamma seviyeleri, beklenen hareket, P/C",
   "/degerle SEMBOL SEMBOL … — dışarıdan bir hisse listesini motordan geçir (ucuz mu, trend, momentum, büyüme, AL/SAT)",
   "/neden SEMBOL — botun o hisse hakkındaki görüşü (sinyal, trend, portföy, opsiyon fikri) · /haftaozet — haftalık özet (Cuma kapanışta kendiliğinden gelir)",
   "/karnem — senin işlemlerinin sonucu (bot fikriyle / kendi kararınla) · haftalık karar raporu her Cuma otomatik gelir",
@@ -809,6 +824,12 @@ async function handleCommands(st, ivStore, ctx) {
       const ai = a ? await aiComments([aiItem(a, { news: nw.map(n => n.headline).slice(0, 5) })]) : {};
       await sendTG(fmtDetail(a, nw) + (ai[sym] ? `\n\n🧠 Yorum (yapay zekâ): ${ai[sym]}` : ""), { buttons: a ? [[{ text: "📊 Opsiyon analizi", data: `/opsiyon ${sym}` }, { text: "👁 Takip et", data: `/takip ${sym}` }]] : null });
       if (a && chartsEnabled() && dailyCache.get(sym)?.length > 30) await sendPhoto(chartUrl(sym, dailyCache.get(sym), { stop: a.stopLoss, target: a.target1 }), `${sym} · son ~6 ay · 50g/200g ortalama${a.pick ? " · stop/hedef" : ""}`);
+    } else if (cmd === "/zincir") {
+      if (!sym) { await sendTG("Kullanım: /zincir SEMBOL (örn. /zincir NVDA)"); continue; }
+      const c0 = await optionChain(sym).catch(() => null), nx = (c0?.expirations || []).find(e => e > c0?.exp), c1 = nx ? await optionChain(sym, nx).catch(() => null) : null;
+      const near = c0?.exp && (c0.exp - Date.now() / 1e3) / 864e2 < 2 ? [c1] : [c0, c1], z = c0 ? chainSnap(near.filter(Boolean).length ? near : [c0], c0.quote?.price || 0) : null;
+      await sendTG(z ? [`⛓ ${sym} OPSİYON ZİNCİRİ · hisse $${z.S}`, ...z.ex.flatMap(e => [`— vade ${e.exp.slice(8, 10)}.${e.exp.slice(5, 7)} · CALL al/sat (IV · hacim) | K | PUT al/sat (IV · hacim)`,
+        ...e.rows.map(r => `${r.c ? `${r.c.b}/${r.c.a} (${r.c.iv ? Math.round(r.c.iv * 100) : "—"} · ${r.c.v})` : "—"} | ${r.K} | ${r.p ? `${r.p.b}/${r.p.a} (${r.p.iv ? Math.round(r.p.iv * 100) : "—"} · ${r.p.v})` : "—"}`)])].join("\n") : `⛓ ${sym}: opsiyon zinciri alınamadı.`);
     } else if (cmd === "/degerle") {
       const syms = text.split(/\s+/).slice(1).join(" ").split(/[\s,;]+/).filter(Boolean);
       if (!syms.length) { await sendTG("Kullanım: /degerle SEMBOL SEMBOL … (örn. /degerle JPM COP VZ) — en çok 60 hisse"); continue; }

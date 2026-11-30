@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 
 export const PANEL_FEED = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_panel_feed.jsonl");
 export const PANEL_FILE = "panel.json";
-export const PANEL = { KEEP_H: 36, MAX: 400, PUB_MS: 2 * 60e3, PUB_IDLE_MS: 15 * 60e3 };
+export const PANEL = { KEEP_H: 36, MAX: 400, PUB_MS: 60e3, PUB_IDLE_MS: 15 * 60e3 };
 const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
 export const panelEnabled = () => !!(TOKEN && PID);
 // Formasyon/200 WMA karnesi tarama sürecinin durumunda → yerel dosya; yayıncı (fast.mjs) okuyup panele ekler
