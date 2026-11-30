@@ -51,7 +51,7 @@ export const readPushLocal = () => { try { return JSON.parse(readFileSync(PUSH_F
 export async function sendPush(title, body, { tag = "eagle", urgent = false } = {}) {
   const P = readPushLocal();
   if (!P?.vapid?.jwk || !P.subs?.length) return [];
-  const payload = JSON.stringify({ title: title.slice(0, 120), body: String(body || "").slice(0, 900), tag });
+  const payload = JSON.stringify({ title: title.slice(0, 120), body: String(body || "").slice(0, 900), tag, ts: Date.now() });
   const out = [];
   for (const s of P.subs) {
     try {

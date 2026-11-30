@@ -94,11 +94,16 @@
   .ov button.on { background: var(--pist2); color: var(--tx); font-weight: 700; }
   .lg { display: flex; gap: 12px; font-size: 12px; color: var(--mut); margin-top: 2px; } .lg i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
   .mini { width: 100%; height: 120px; display: block; }
+  .tbtn { position: relative; }
+  .nb { position: absolute; top: -6px; right: -7px; background: var(--dn); color: #fff; font-size: 10px; font-weight: 700; border-radius: 99px; padding: 1px 5px; min-width: 16px; text-align: center; line-height: 14px; }
+  .nrow { display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px; padding: 10px 2px; border-top: 1px solid var(--line); color: var(--tx); text-decoration: none; }
+  .nrow:first-child { border-top: 0; } .nrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--dn); margin-top: 7px; } .nrow i.r { background: transparent; }
+  .nrow b { font-size: 14px; font-weight: 600; } .nrow.u b { font-weight: 800; } .nrow span { grid-column: 2; font-size: 12px; color: var(--mut); }
   .setup code { background: var(--card2); padding: 2px 6px; border-radius: 6px; }
 </style>
 </head>
 <body>
-<header><img class="logo" src="logo.png" alt=""><h1>EAGLE-EYE <b>US</b></h1><span id="st" class="pill">yükleniyor…</span></header>
+<header><img class="logo" src="logo.png" alt=""><h1>EAGLE-EYE <b>US</b></h1><span id="st" class="pill">yükleniyor…</span><button id="nBtn" class="tbtn" aria-label="Bildirimler">🔔<span id="nBadge" class="nb" style="display:none"></span></button></header>
 <div id="sess" class="sess"></div>
 <div class="gs"><input id="gq" type="search" placeholder="🔍 Hisse ara — AAPL, NVDA, SPY…" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><div id="gdrop" class="gdrop"></div></div>
 <main>
@@ -113,6 +118,7 @@
   <section id="market"></section>
   <section id="backtest"></section>
   <section id="stock"></section>
+  <section id="inbox"></section>
 </main>
 <nav>
   <button data-s="hisse" class="on"><span>🔍</span>Hisse</button>
@@ -230,8 +236,9 @@ function render(p) {
     `<h2>🔔 Telefon bildirimleri</h2><div class="card"><div class="txt">Önemli fikirler, çıkışlar ve formasyonlar telefonuna doğrudan bildirim olarak gelsin.</div>
       <button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut"></div></div>` +
     (MK.optk?.all?.n ? `<h2>Opsiyon karnesi</h2><div class="card"><div class="stats">${stat("Kapanan", MK.optk.all.n)}${stat("Kazanan", "%" + Math.round(MK.optk.all.win * 100))}${stat("Ort.", pct(MK.optk.all.avg), sg(MK.optk.all.avg))}</div></div>` : "") +
-    `<p class="note">${MK.ver ? `Bot sürümü ${esc(MK.ver.sha)} · son yazım ${ago(MK.ver.ts)}` : "Bot eski sürümle çalışıyor — yeni kod en geç 30 dk içinde yüklenir"} · site ${SITE_V}</p>` +
+    `<p class="note">${MK.ver ? `Bot sürümü ${esc(MK.ver.sha)} · son yazım ${ago(MK.ver.ts)}` : "Bot eski sürümle çalışıyor — yeni kod birkaç dakika içinde yüklenir"} · site ${SITE_V}</p>` +
     `<p class="note">Telegram'daki bot mesajlarının aynısı · yalnız piyasa fikirleri (hesap ve pozisyon bilgisi yok)</p>`;
+  nSync(feed);
 }
 
 // ---------- PORTFÖY: 🧠 Model 10 · 📊 Trade (vadeye göre) · 🧾 Alpaca paper ----------
@@ -403,7 +410,7 @@ function drawChart(box, head, pts, days, ov = {}) {
 async function openStock(sym) {
   sym = String(sym || "").toUpperCase().replace(/[^A-Z.\-]/g, "");
   const el = $("#stock"), x = SCAN?.rows?.find(r => r.s === sym);
-  const cur = document.querySelector("section.on"); if (cur && cur.id !== "stock") prevTab = cur.id;
+  const cur = document.querySelector("section.on"); if (cur && cur.id !== "stock" && cur.id !== "inbox") prevTab = cur.id;
   document.querySelectorAll("section").forEach(s => s.classList.remove("on")); el.classList.add("on"); scrollTo(0, 0);
   const rel = (last?.feed || []).filter(f => new RegExp(`\\b${sym.replace(".", "\\.")}\\b`).test(f.text)).slice(-6).reverse();
   const op = (last?.open || []).filter(o => o.sym === sym), MK = last?.market || {};
@@ -438,7 +445,9 @@ async function openStock(sym) {
 function route() {
   const m = location.hash.match(/^#\/h\/([A-Za-z.\-]{1,8})$/);
   if (m) return openStock(m[1]);
-  if ($("#stock").classList.contains("on")) { document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === prevTab)); }
+  const n = location.hash.match(/^#\/n(?:\/(.+))?$/);
+  if (n) { let id = null; try { id = n[1] ? decodeURIComponent(n[1]) : null; } catch {} return openInbox(id); }
+  if ($("#stock").classList.contains("on") || $("#inbox").classList.contains("on")) { document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === prevTab)); }
 }
 addEventListener("hashchange", route);
 // Üst arama: her sekmede; öneriler taramadan
@@ -474,6 +483,53 @@ async function enablePush() {
 }
 document.addEventListener("click", e => { if (e.target.closest("#pushBtn")) enablePush(); });
 
+// ---------- BİLDİRİM KUTUSU: telefona gelen bildirimler cihazda saklanır (IndexedDB, sw.js ile ortak) · 🔔 → liste → dokun → aç ----------
+// Uygulama kapalıyken kaçan ya da bildirimi açık olmayan cihazlar için bot mesaj akışındaki aynı türler de kutuya eklenir.
+const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus"]);              // bot/telegram.mjs PUSH_CATS ile aynı
+const nid = (cat, title, body) => cat + "|" + String(title || "").slice(0, 120) + "|" + String(body || "").slice(0, 80);
+let _ndb = null;
+const ndb = () => (_ndb ||= new Promise((res, rej) => { const r = indexedDB.open("eagle", 1); r.onupgradeneeded = () => r.result.createObjectStore("notifs", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const nAll = async () => { try { const db = await ndb(); return await new Promise(res => { const q = db.transaction("notifs").objectStore("notifs").getAll(); q.onsuccess = () => res((q.result || []).sort((a, b) => b.ts - a.ts)); q.onerror = () => res([]); }); } catch { return []; } };
+const nPut = async list => { try { const db = await ndb(); await new Promise(res => { const tx = db.transaction("notifs", "readwrite"), s = tx.objectStore("notifs");
+  for (const n of list) { const g = s.get(n.id); g.onsuccess = () => { const o = g.result; s.put(o ? { ...o, body: (n.body || "").length > (o.body || "").length ? n.body : o.body, read: !!(o.read || n.read) } : n); }; }
+  tx.oncomplete = tx.onerror = tx.onabort = res; }); } catch {} };
+const nBadge = list => { const k = list.filter(n => !n.read).length, b = $("#nBadge"); if (b) { b.textContent = k > 99 ? "99+" : String(k); b.style.display = k ? "" : "none"; } };
+async function nSync(feed) {
+  let first = false; try { first = !localStorage.getItem("nSync"); localStorage.setItem("nSync", "1"); } catch {}
+  const items = (feed || []).filter(x => NCATS.has(x.cat) && x.text).map(x => { const [t, ...r] = String(x.text).split("\n"), body = r.join("\n");
+    return { id: nid(x.cat, t, body), ts: x.ts, cat: x.cat, title: t, body, read: first }; });            // ilk açılışta eskiler okunmuş sayılır
+  if (items.length) await nPut(items);
+  let all = await nAll();
+  if (all.length > 300) { try { const db = await ndb(), tx = db.transaction("notifs", "readwrite"); for (const n of all.slice(300)) tx.objectStore("notifs").delete(n.id); } catch {} all = all.slice(0, 300); }
+  nBadge(all);
+  if (location.hash === "#/n") openInbox(null);
+}
+async function openInbox(id) {
+  const el = $("#inbox"), cur = document.querySelector("section.on"); if (cur && cur.id !== "stock" && cur.id !== "inbox") prevTab = cur.id;
+  document.querySelectorAll("section").forEach(s => s.classList.remove("on")); el.classList.add("on");
+  let all = await nAll();
+  if (id) {
+    const n = all.find(x => x.id === id);
+    if (n && !n.read) { await nPut([{ ...n, read: true }]); all = await nAll(); }
+    nBadge(all); scrollTo(0, 0);
+    el.innerHTML = `<div class="sp-top"><button id="nBack">← Bildirimler</button></div>` +
+      (n ? `<div style="margin-top:12px">${card({ ts: n.ts, cat: n.cat, text: n.title + (n.body ? "\n" + n.body : "") })}</div>` : `<div class="empty">Bu bildirim artık kutuda yok.</div>`);
+    $("#nBack").onclick = () => (location.hash = "#/n");
+    return;
+  }
+  nBadge(all);
+  el.innerHTML = `<div class="sp-top"><button id="nBack">← Geri</button><b style="font-size:18px;flex:1">🔔 Bildirimler</b>${all.some(n => !n.read) ? `<button id="nRead">Tümü okundu</button>` : ""}</div>` +
+    (all.length ? `<div class="card" style="margin-top:10px">${all.map(n => `<a class="nrow${n.read ? "" : " u"}" href="#/n/${encodeURIComponent(n.id)}"><i class="${n.read ? "r" : ""}"></i><b>${esc(n.title)}</b><span>${esc(LAB[n.cat] || n.cat)} · ${trTime(n.ts)} TR · ${ago(n.ts)}</span></a>`).join("")}</div>`
+      : `<div class="empty" style="margin-top:12px">Henüz bildirim yok. Telefon bildirimlerini açmak için Backtest → 🔔 Bildirimleri aç. Fikirler, çıkışlar ve formasyonlar burada saklanır.</div>`);
+  $("#nBack").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
+  const r = $("#nRead"); if (r) r.onclick = async () => { await nPut(all.map(n => ({ ...n, read: true }))); openInbox(null); };
+}
+$("#nBtn").onclick = () => { location.hash = location.hash === "#/n" ? "" : "#/n"; };
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
+  if (e.data?.open) location.hash = "#/n/" + encodeURIComponent(e.data.open);
+  else if (e.data?.notif) nAll().then(a => { nBadge(a); if (location.hash === "#/n") openInbox(null); });
+});
+
 let last = null;
 async function load() {
   if (!G && !new URLSearchParams(location.search).get("f")) {
@@ -503,10 +559,10 @@ async function load() {
 document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); $("#" + b.dataset.s).classList.add("on"); scrollTo(0, 0); prevTab = b.dataset.s;
-  if (e.isTrusted && location.hash.startsWith("#/h/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
+  if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v22";
+const SITE_V = "v23";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -516,7 +572,7 @@ document.querySelectorAll(".seg").forEach(box => { box.onclick = e => { const b 
   try { const v = localStorage.getItem("seg_" + box.dataset.g); if (v) segTo(box.dataset.g, v); } catch {} });
 const OLD_TAB = { today: "opsiyon", stocks: "hisse", scan: "hisse", karne: "backtest" };                 // eski kayıtlı sekme adları
 try { let t = localStorage.getItem("tab"); if (t === "stocks") segTo("hisse", "stocks"); t = OLD_TAB[t] || t; if (t) document.querySelector(`nav button[data-s="${t}"]`)?.click(); } catch {}
-load().then(() => { if (location.hash.startsWith("#/h/")) route(); }); setInterval(load, REFRESH);
+load().then(() => { if (location.hash.startsWith("#/")) route(); }); setInterval(load, REFRESH);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(() => last && status(last), 30e3);
 // ABD SEANSI (23/5 işlem: 6 Ara 2026 21:00 ET'den itibaren gece seansı). Opsiyonlar yalnız 09:30–16:00 ET.
