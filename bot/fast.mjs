@@ -342,10 +342,11 @@ function upCount(mem, ts) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // WEB PANELİ yayını (bot/panel.mjs): seans içinde 2 dk, dışında 15 dk'da bir. Yeni makinede yerel kayıt boşsa yayındaki panelden doldurulur.
-let pubAt = 0, seeded = false;
+let pubAt = 0, seeded = false, pubFeedTs = 0;
 async function panelStep(st, book, open) {
-  if (!panelEnabled() || Date.now() - pubAt < (open ? PANEL.PUB_MS : PANEL.PUB_IDLE_MS)) return;
-  pubAt = Date.now();
+  const newest = readFeed().at(-1)?.ts || 0;                                // yeni bot mesajı varsa beklemeden yayınla (makine kapanırken kaybolmasın)
+  if (!panelEnabled() || (Date.now() - pubAt < (open ? PANEL.PUB_MS : PANEL.PUB_IDLE_MS) && !(seeded && newest > pubFeedTs))) return;
+  pubAt = Date.now(); pubFeedTs = newest;
   if (!seeded) {
     seeded = true;
     const prev = await loadPanel(), local = readFeed(), seen = new Set(local.map(x => x.ts + "|" + x.cat));

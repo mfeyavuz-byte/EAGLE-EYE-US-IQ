@@ -194,3 +194,11 @@ test("Model 10: yapay zekâ eksik seçerse (≥6) nicel sıradan tamamlanır; ni
   assert.equal(m.n, 7); assert.equal(m.picks.length, 10); assert.equal(new Set(m.picks.map(p => p.sym)).size, 10);
   assert.match(fmtAim({ by: "quant", aiErr: "ANTHROPIC_API_KEY tanımlı değil", picks: [{ sym: "A", px0: 1, fpe: 10, gr: 0.1 }] }), /yapay zekâ kullanılamadı: ANTHROPIC_API_KEY/);
 });
+
+test("yeni opsiyon karnesi eski opsiyon karnesine (st.optBook) karışmaz; karışmış kayıt taşınır", () => {
+  const s = readFileSync(new URL("../bot/portfolio.mjs", import.meta.url), "utf8");
+  assert.ok(!/st\.optBook \|\|=|addOpt\(\(st\.optBook/.test(s));
+  const st = { optBook: [{ id: "X|c", date: "2026-11-20", legs: [] }, { hz: "swing", sym: "A", d: "2026-11-29", K: 1, prem: 1, iv: 0.3, exp: "2026-12-30", res: null }] };
+  const mig = new Function("st", s.match(/if \(st\.optBook\?\.some[^\n]*/)[0]);
+  mig(st); assert.equal(st.optBook.length, 1); assert.equal(st.optKarne.length, 1); assert.equal(st.optKarne[0].sym, "A");
+});

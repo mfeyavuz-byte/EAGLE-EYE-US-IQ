@@ -369,10 +369,10 @@ export async function userCommand(st, cmd, args) {
   }
   if (cmd === "/model10") { await sendTG(st.aim ? fmtAim(st.aim) : "🧠 Model portföy bir sonraki taramada kurulur (sonra her hafta, ilk işlem günü 10:00 NY sonrası yenilenir)."); return true; }
   if (cmd === "/trade") { await sendTG(fmtTrades(tradeSummary(st.tradeBook || [], s => dailyCache.get(s)?.at(-1)?.close ?? null))); return true; }
-  if (cmd === "/opsiyonlar") { const ok = optStats(st.optBook || []);
+  if (cmd === "/opsiyonlar") { const ok = optStats(st.optKarne || []);
     await sendTG(fmtOptBest(optBest({ fast: CUR_FAST, exits: CUR_EXITS, morning: st.morning?.book || [], ideas: st.optIdeas || [], learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off: !!st.reg?.off })) + "\n\n" + fmtOptKarne(ok)); return true; }
   if (cmd === "/haftaozet") { const pOf = s => dailyCache.get(s)?.at(-1)?.close ?? null, tr = tradeSummary(st.tradeBook || [], pOf); tr.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end > shiftDays(nyDate(), -7)).map(t => ({ ret: t.ret }));
-    await sendTG(fmtWeekly({ aim: st.aim, perf: null, trades: tr, optk: optStats(st.optBook || []), paper: null, paperWk: null, today: nyDate() })); return true; }
+    await sendTG(fmtWeekly({ aim: st.aim, perf: null, trades: tr, optk: optStats(st.optKarne || []), paper: null, paperWk: null, today: nyDate() })); return true; }
   if (cmd === "/karnem") { await sendTG(myStats(st.myTrades) || "👤 Henüz fiyatlı kapanmış işlem yok. Satarken fiyat yaz: /sattim SPY 600C 3.10"); return true; }
   if (cmd === "/tutus") { await sendTG(st.holdLast?.txt ? `${st.holdLast.txt}\n(liste tarihi ${st.holdLast.d})` : "📈 Tutuş listesi henüz yok (haftanın ilk işlem günü ~15:30 NY gelir; yalnız ölçüm geçtiyse)."); return true; }
   if (cmd === "/pozisyonlarim") { await sendTG(fmtPositions(st.mypos, await myPosValues(st.mypos))); return true; }

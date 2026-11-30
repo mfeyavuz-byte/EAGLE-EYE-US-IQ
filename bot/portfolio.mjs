@@ -27,7 +27,7 @@ export function oi(st, o, opt = null) {
   const f = opt?.K ? { K: opt.K, exp: opt.exp, prem: opt.prem, iv: opt.iv } : {};
   (st.optIdeas ||= []).push({ ts: Date.now(), ...o, ...f });
   if (st.optIdeas.length > 120) st.optIdeas.splice(0, st.optIdeas.length - 120);
-  if (f.K) addOpt((st.optBook ||= []), { ...o, ...f });
+  if (f.K) addOpt((st.optKarne ||= []), { ...o, ...f });
   return true;
 }
 
@@ -39,6 +39,8 @@ async function regime(st) {                                                 // r
 }
 
 export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
+  // st.optBook botun ESKİ opsiyon karnesidir (options/book.mjs) — yeni opsiyon karnesi st.optKarne'de; yanlışlıkla oraya girmiş kayıt varsa taşınır
+  if (st.optBook?.some(b => b.hz && !b.id)) { (st.optKarne ||= []).push(...st.optBook.filter(b => b.hz && !b.id)); st.optBook = st.optBook.filter(b => !(b.hz && !b.id)); }
   const px = new Map(all.map(a => [a.sym, a.price])), priceOf = s => px.get(s) ?? dailyCache.get(s)?.at(-1)?.close ?? null;
   const need = [...new Set(["SPY", ...(st.aim?.picks || []).map(p => p.sym), ...(st.tradeBook || []).filter(t => !t.res).map(t => t.sym)])].filter(s => priceOf(s) == null).slice(0, 80);
   for (let i = 0; i < need.length; i += 10) await Promise.all(need.slice(i, i + 10).map(s => fetchDaily(s).then(r => { if (r?.length) px.set(s, r.at(-1).close); }).catch(() => null)));
@@ -70,7 +72,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
   if (st.tbDay !== today) {                                                   // trade portföyü + opsiyon karnesi: günde 1 sonuçlandır
     const rowsOf = async s => dailyCache.get(s) || await fetchDaily(s).catch(() => null);
     for (const t of (st.tradeBook || []).filter(x => !x.res)) { const r = await rowsOf(t.sym); if (r) settleTrade(t, r, today); }
-    for (const o of (st.optBook || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
+    for (const o of (st.optKarne || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
     st.tbDay = today;
   }
   await aimAlerts(st, priceOf, today).catch(e => console.error("[Model uyarı]", e?.message || e));
@@ -85,7 +87,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI) {
       if (st.paperWk?.wk !== weekKey(today)) st.paperWk = { wk: weekKey(today), eq: paper.equity };
     }
   }
-  const ok = optStats(st.optBook || []), off = await regime(st).catch(() => false), perf = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
+  const ok = optStats(st.optKarne || []), off = await regime(st).catch(() => false), perf = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
   if (perf) aimEqPoint(st, today, perf);
   writeMarket({ ver: VER(), aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), optk: ok, reg: st.reg ? { off: st.reg.off, vix: st.reg.vix } : null,
@@ -137,7 +139,7 @@ async function weeklySummary(st, today, mins, wd, priceOf, spyNow, paper) {
   st.wsumDay = today;
   const trades = tradeSummary(st.tradeBook || [], priceOf);
   trades.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end && t.end > shiftDays(today, -7)).map(t => ({ ret: t.ret }));
-  await sendTG(fmtWeekly({ aim: st.aim, perf: st.aim ? aimPerf(st.aim, priceOf, spyNow) : null, trades, optk: optStats(st.optBook || []), paper, paperWk: st.paperWk, today }), { panel: "haftaozet" });
+  await sendTG(fmtWeekly({ aim: st.aim, perf: st.aim ? aimPerf(st.aim, priceOf, spyNow) : null, trades, optk: optStats(st.optKarne || []), paper, paperWk: st.paperWk, today }), { panel: "haftaozet" });
 }
 
 // 🔎 /neden SEMBOL — botun bu hisse hakkındaki görüşü tek mesajda
