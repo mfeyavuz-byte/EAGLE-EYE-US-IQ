@@ -25,7 +25,7 @@
   .top { position: sticky; top: 0; z-index: 6; background: var(--bg); }
   header { position: relative; background: var(--hdr); backdrop-filter: blur(8px);
     padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
-  header h1 { white-space: nowrap; font-size: 17px; margin: 0; letter-spacing: -.2px; font-weight: 800; text-transform: uppercase; }
+  header h1 { white-space: nowrap; font-size: clamp(24px, 7.6vw, 32px); letter-spacing: -.5px; margin: 0; letter-spacing: -.2px; font-weight: 800; text-transform: uppercase; }
   header h1 b { color: #fff; background: #0a3161; padding: 0 5px; border-radius: 4px; }
   .pill { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; padding: 4px 9px; border-radius: 99px; background: var(--card2); color: var(--mut); white-space: nowrap; }
   .sess { background: var(--soft); border-bottom: 1px solid var(--line); font-size: 12.5px; padding: 6px 16px; color: var(--mut); text-align: center; }
@@ -84,7 +84,8 @@
   .seg button { flex: 1; border: 0; background: none; font: inherit; font-size: 13.5px; padding: 7px 0; border-radius: 8px; color: var(--mut); cursor: pointer; }
   .seg button.on { background: var(--card); color: var(--tx); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
   .sv { display: none; } .sv.on { display: block; }
-  header .logo { width: 26px; height: 26px; border-radius: 6px; display: block; }
+  header .logo { width: clamp(38px, 11vw, 48px); height: clamp(38px, 11vw, 48px); border-radius: 8px; display: block; }
+  header { flex-wrap: wrap; row-gap: 6px; }
   .hz { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
   .hz b { font-size: 15px; } .hz span { font-size: 12px; color: var(--mut); }
   .kv { font-size: 12.5px; color: var(--mut); }
@@ -201,6 +202,9 @@ function render(p) {
       <span class="sub">fiyatlanan ±%${(x.implied * 100).toFixed(1)}${x.real != null ? ` · geçmiş ort ±%${(x.real * 100).toFixed(1)} (${x.n} bilanço)` : ""} · ${x.sig === "SAT" ? "PUT" : "CALL"} yönü · straddle ${x.K} ~$${x.cost}</span></div>`).join("")}
       <div class="t" style="margin:6px 0 0"><span>Bilanço sonrası oynaklık çöker: pahalıysa vadeyi uzat ya da bilançoyu bekle · ${esc(EW.d)}</span></div></div>` : `<div class="empty">7 gün içinde bilançosu olan AL/SAT hissesi yok ya da liste seansta (~10:30 NY) güncellenir.</div>`);
   $("#opsiyon").innerHTML = (O.off ? `<div class="banner">⚠ Temkin: piyasa risk kapalı (SPY 200 günlük ortalamanın altında + VIX yüksek${MK.reg?.vix ? ` · VIX ${MK.reg.vix}` : ""}) — CALL ve PUT fikirleri birlikte gösteriliyor; kısa vadede stoplara sadık kal.</div>` : "") +
+    `<h2>📈 SPY / QQQ canlı grafik</h2><div class="card"><div class="seg" id="ixSeg" style="margin-top:0">${["SPY", "QQQ"].map(x => `<button data-x="${x}" class="${x === IX_SYM ? "on" : ""}">${x}</button>`).join("")}</div>
+      <div id="ixHead"></div><div id="ixCh" class="empty">Grafik yükleniyor…</div>
+      <div class="ranges" id="ixR">${RANGES.map(([k, d]) => `<button data-d="${d}" class="${d === IX_D ? "on" : ""}">${k}</button>`).join("")}</div><div id="ixLg"></div></div>` +
     idxHtml + `<h2>🎯 Vadeye göre en iyi fikirler</h2>` + Object.entries(OH).map(([k, [h, v]]) => `<div class="card"><div class="hz"><b>${h}</b><span>${v}</span></div>` +
       ((O[k] || []).length ? O[k].map(oRow).join("") : `<div class="empty">Şu an fikir yok — ${k === "intra" || k === "idx" ? "seans içinde gelir" : "kapanışa yakın taramada gelir"}.</div>`) + `</div>`).join("") +
     (() => { const F = MK.oflow, fK = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : n);
@@ -290,6 +294,7 @@ function render(p) {
     `<p class="note">Telegram'daki bot mesajlarının aynısı · yalnız piyasa fikirleri (hesap ve pozisyon bilgisi yok)</p>`;
   nSync(feed);
   renderTape(p);
+  drawIx();
 }
 
 // ---------- PORTFÖY: 🧠 Model 10 · 📊 Trade (vadeye göre) · 🧾 Alpaca paper ----------
@@ -472,6 +477,31 @@ async function intraOf(sym) {
   const row = SCAN?.rows?.find(x => x.s === sym), pc = h.pc ?? (row?.p > 0 && row.c != null ? row.p / (1 + row.c) : null);
   return { d: j.d, pc, pts: h.c.map((c, i) => ({ t: j.t0 + i * j.step, c })).filter(x => x.c > 0) };
 }
+// SPY/QQQ gamma seviyeleri + beklenen hareket (yalnız bugünkü 1G grafiğinde)
+const idxLevels = (sym, dl) => { const ix = last?.market?.idxp?.[sym]; return ix && dl === "bugün" ? [[ix.putWall, "put duvarı", "#d54d4d"], [ix.flip, "gamma dönüş", "#b7791f"], [ix.callWall, "call duvarı", "#387744"],
+  ...(ix.em ? [[ix.S - ix.em, "−beklenen", "#7b4fa0"], [ix.S + ix.em, "+beklenen", "#7b4fa0"]] : [])].filter(z => z[0] > 0) : []; };
+// 📈 Opsiyon sekmesi: SPY / QQQ canlı grafik (hisse grafiğiyle aynı: 1G 5 dk mumlar + 1H…Tümü, parmakla gezdirme) — her yenilemede güncellenir
+let IX_SYM = "SPY", IX_D = 1; try { IX_SYM = localStorage.getItem("ixSym") || "SPY"; IX_D = +(localStorage.getItem("ixD") || 1); } catch {}
+async function drawIx() {
+  const box = $("#ixCh"); if (!box) return;
+  const sym = IX_SYM, d = IX_D, mine = () => $("#ixCh") === box && IX_SYM === sym && IX_D === d;
+  if (d === 1) {
+    const it = await intraOf(sym); if (!mine()) return;
+    if (!it || it.pts.length < 2) { box.innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar).</div>`; $("#ixHead").innerHTML = ""; $("#ixLg").innerHTML = ""; return; }
+    const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
+    return drawChart(box, $("#ixHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl), lg: "ixLg" });
+  }
+  const pts = await histOf(sym); if (!mine()) return;
+  if (pts.length < 2) { box.innerHTML = `<div class="empty">Grafik verisi yok.</div>`; return; }
+  $("#ixLg").innerHTML = ""; drawChart(box, $("#ixHead"), pts, d, { lg: "ixLg" });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#ixSeg button, #ixR button"); if (!b) return;
+  if (b.dataset.x) IX_SYM = b.dataset.x; if (b.dataset.d) IX_D = +b.dataset.d;
+  try { localStorage.setItem("ixSym", IX_SYM); localStorage.setItem("ixD", IX_D); } catch {}
+  document.querySelectorAll("#ixSeg button").forEach(z => z.classList.toggle("on", z.dataset.x === IX_SYM));
+  document.querySelectorAll("#ixR button").forEach(z => z.classList.toggle("on", +z.dataset.d === IX_D)); drawIx();
+});
 const RANGES = [["1G", 1], ["1H", 7], ["1A", 31], ["3A", 92], ["6A", 183], ["1Y", 366], ["5Y", 1827], ["Tümü", 1e6]];
 let OV = { spy: false, ma: false }; try { OV = { ...OV, ...JSON.parse(localStorage.getItem("ov") || "{}") }; } catch {}
 const maOf = (pts, t, w) => { let s = 0, n = 0; for (let i = pts.length - 1; i >= 0 && pts[i].t > t - w * 864e5; i--) if (pts[i].t <= t) { s += pts[i].c; n++; } return n ? s / n : null; };
@@ -543,9 +573,7 @@ async function openStock(sym) {
       const it = await intraOf(sym); if (location.hash !== "#/h/" + sym || days !== 1) return;
       if (!it || it.pts.length < 2) { $("#spChart").innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar, ~10 dk'da bir).</div>`; return; }
       const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
-      const ix = last?.market?.idxp?.[sym], lv = ix && dl === "bugün" ? [[ix.putWall, "put duvarı", "#d54d4d"], [ix.flip, "gamma dönüş", "#b7791f"], [ix.callWall, "call duvarı", "#387744"],
-        ...(ix.em ? [[ix.S - ix.em, "−beklenen", "#7b4fa0"], [ix.S + ix.em, "+beklenen", "#7b4fa0"]] : [])].filter(z => z[0] > 0) : [];
-      return drawChart($("#spChart"), $("#spHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: lv });
+      return drawChart($("#spChart"), $("#spHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl) });
     }
     if (OV.spy && !spyPts && sym !== "SPY") { spyPts = await histOf("SPY"); if (location.hash !== "#/h/" + sym) return; }
     drawChart($("#spChart"), $("#spHead"), pts, days, { spy: OV.spy && sym !== "SPY" ? spyPts : null, ma: OV.ma }); };
@@ -712,7 +740,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v30";
+const SITE_V = "v31";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

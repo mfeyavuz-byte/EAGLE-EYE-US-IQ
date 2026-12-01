@@ -1,3 +1,4 @@
+import { loadUniverse } from "../spot/scan.mjs";
 // Araştırma sonuçları güncel mi? Kurulum listesi (abd_setups.json) ya da tutuş testi (abd_hold.json) yoksa / 8 günden eskiyse
 // "STALE:setups" / "STALE:hold" yazar (ikisi de olabilir) → iş akışı ilgili araştırmayı tetikler. Güncelse "OK".
 import { loadFiles, READ_FAILED, gistEnabled } from "./state.mjs";
@@ -18,6 +19,6 @@ if (old(f[TA_FILE]?.d) || old(f[VIX_FILE]?.d) || old(f[RADAR_FILE]?.d) || old(f[
 // Grafik geçmişi (panel Gist'i, histref.json): yoksa ya da 8 günden eskiyse yeniden oluştur
 if (process.env.PANEL_GIST_ID) {
   const r = await fetch(`https://api.github.com/gists/${process.env.PANEL_GIST_ID}`, { headers: { Authorization: "Bearer " + (process.env.GH_GIST_TOKEN || ""), "User-Agent": "eagle-eye" } }).catch(() => null);
-  if (r?.ok) { let h = null; try { h = JSON.parse((await r.json()).files?.["histref.json"]?.content || "null"); } catch {} if (old(h?.d)) out.push("STALE:hist"); }
+  if (r?.ok) { let h = null; try { h = JSON.parse((await r.json()).files?.["histref.json"]?.content || "null"); } catch {} if (old(h?.d) || (h?.n && h.n < loadUniverse().symbols.length * 0.9)) out.push("STALE:hist"); }
 }
 console.log(out.length ? out.join(" ") : "OK");

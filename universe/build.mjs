@@ -12,6 +12,10 @@ import { writeFile } from "node:fs/promises";
 const MIN_DV_M = +(process.env.MIN_DV_M || 10);
 const MIN_MCAP_B = +(process.env.MIN_MCAP_B || 2);
 const MIN_PRICE = +(process.env.MIN_PRICE || 5);
+const TARGET = +(process.env.UNI_TARGET || 3000);                          // toplam hedef (S&P 500 dahil)
+const MIN_DV_EXTRA = +(process.env.MIN_DV_EXTRA || 0.5);                   // eklenenlerde günlük en az 0,5 milyon $ işlem (sonra hacim + piyasa değeri sırası)
+// Hisse olmayanlar: fon/ETF/tröst, imtiyazlı (depositary shares each representing …), değiştirilebilir/tahvil, SPAC birimleri
+const NOT_STOCK = /\b(ETF|ETN|fund)\b|(bitcoin|ether|ethereum|gold|silver|crypto) trust|exchangeable|depositary shares?.{0,40}interest|\bperpetual\b|acquisition corp/i;
 const OUT = new URL("../spot/universe.json", import.meta.url);
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
@@ -66,7 +70,7 @@ async function main() {
   const rows = scr?.data?.rows || [];
   if (rows.length < 3000) throw new Error(`Nasdaq ekran listesi eksik (${rows.length})`);
   const quote = {};
-  for (const r of rows) quote[r.symbol.replace("/", ".")] = { px: num(r.lastsale), dv: num(r.lastsale) * num(r.volume), mcap: num(r.marketCap), sec: r.sector || "" };
+  for (const r of rows) quote[r.symbol.replace("/", ".")] = { px: num(r.lastsale), dv: num(r.lastsale) * num(r.volume), mcap: num(r.marketCap), sec: r.sector || "", name: r.name || "" };
 
   const keep = [];
   let spMissing = 0;
@@ -75,25 +79,27 @@ async function main() {
     if (!q) spMissing++;
     keep.push({ s, dv: q?.dv || 0, mcap: q?.mcap || 0 });                 // S&P 500: her zaman
   }
-  for (const s of nasdaq) {
-    if (meta[s]) { meta[s].nasdaq = true; continue; }
-    const q = quote[s];
-    if (!q || q.px < MIN_PRICE) continue;
-    if (q.dv < MIN_DV_M * 1e6 && q.mcap < MIN_MCAP_B * 1e9) continue;
-    meta[s] = { idx: "NASDAQ", sec: q.sec, cik: null, nasdaq: true };
+  for (const s of nasdaq) if (meta[s]) meta[s].nasdaq = true;
+  // Diğer adaylar: tüm ABD borsaları (ekran listesi) — adi hisse, fiyat ≥ MIN_PRICE; hacim sırası + piyasa değeri sırası ortalaması
+  const cand = Object.entries(quote).filter(([s, q]) => !meta[s] && !meta[s.replace("-", ".")] && /^[A-Z]{1,5}(\.[A-Z])?$/.test(s) && q.px >= MIN_PRICE && q.dv >= MIN_DV_EXTRA * 1e6 && q.mcap > 0 && !BAD_NAME.test(q.name) && !NOT_STOCK.test(q.name));
+  const rk = (arr, f) => { const m = new Map(); [...arr].sort((a, b) => f(b[1]) - f(a[1])).forEach(([s], i) => m.set(s, i)); return m; };
+  const rDv = rk(cand, q => q.dv), rMc = rk(cand, q => q.mcap);
+  const room = Math.max(0, TARGET - keep.length);
+  for (const [s, q] of cand.sort((a, b) => (rDv.get(a[0]) + rMc.get(a[0])) - (rDv.get(b[0]) + rMc.get(b[0]))).slice(0, room)) {
+    meta[s] = { idx: nasdaq.has(s) ? "NASDAQ" : "US", sec: q.sec, cik: null, nasdaq: nasdaq.has(s) };
     keep.push({ s, dv: q.dv, mcap: q.mcap });
   }
   keep.sort((a, b) => b.dv - a.dv);                                       // likiditeye göre sırala (çekirdek = baştakiler)
   const out = {
     updated: new Date().toISOString(),
-    rules: { MIN_DV_M, MIN_MCAP_B, MIN_PRICE },
+    rules: { TARGET, MIN_PRICE, rank: "hacim + piyasa değeri" },
     count: keep.length,
     symbols: keep.map(k => k.s),
     meta: Object.fromEntries(keep.map(k => [k.s, { ...meta[k.s], dv: Math.round(k.dv / 1e6), mcapB: +(k.mcap / 1e9).toFixed(1) }])),
   };
   await writeFile(OUT, JSON.stringify(out));
-  const nNq = keep.filter(k => meta[k.s].idx === "NASDAQ").length;
-  console.log(`✓ ${keep.length} sembol: S&P 500 ${spCount} (+ fiyatı bulunamayan ${spMissing}) + Nasdaq'tan ${nNq} (Nasdaq dizini ${nasdaq.size})`);
+  const nNq = keep.filter(k => meta[k.s].idx === "NASDAQ").length, nUs = keep.filter(k => meta[k.s].idx === "US").length;
+  console.log(`✓ ${keep.length} sembol: S&P 500 ${spCount} (+ fiyatı bulunamayan ${spMissing}) + Nasdaq ${nNq} + NYSE/AMEX ${nUs}`);
 }
 
 main().catch(e => { console.error("HATA:", e.message); process.exit(1); });
