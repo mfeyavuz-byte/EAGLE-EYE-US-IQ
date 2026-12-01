@@ -42,10 +42,10 @@ export async function liveQuotes(symbols) {
 // bitişi "şimdi − 16 dk" alırız → bugünün mumu 16 dk öncesine kadar tam hacimle gelir.
 // 200 sembollük gruplar + sayfalama → ~1.200 hisse × 2 yıl ≈ 60–70 istek (Yahoo'da 1.200 istek olurdu).
 // Dönüş: { SYM: [{ts, open, high, low, close, volume}] } — başarısız gruplar boş kalır (Yahoo'ya düşülür).
-export async function dailyBars(symbols, years = 2) {
+export async function dailyBars(symbols, years = 2, startIso = null) {
   const out = {};
   if (!alpacaEnabled()) return out;
-  const start = new Date(Date.now() - years * 365.25 * 864e5).toISOString().slice(0, 10);
+  const start = startIso || new Date(Date.now() - years * 365.25 * 864e5).toISOString().slice(0, 10);
   const end = new Date(Date.now() - 16 * 60e3).toISOString();
   for (let i = 0; i < symbols.length; i += 200) {
     const chunk = symbols.slice(i, i + 200);

@@ -1,8 +1,10 @@
 // Spot tarama — bist-bot'un scanOne mantığının ABD uyarlaması.
 // Günlük mum = sinyal, haftalık mum = üst trend. Varsa Alpaca canlı fiyatı son mumu günceller.
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { getSignals, enrichData, getHigherTrend } from "../core/engine.mjs";
 import { fetchDaily, weeklyFromDaily } from "../data/yahoo.mjs";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { nyDate, sessionFraction } from "../data/market.mjs";
 import { alpacaEnabled, dailyBars } from "../data/alpaca.mjs";
 
@@ -175,11 +177,36 @@ export function rankAndClassify(list) {
   return { top: at(CFG.MOM_TOP), low: at(CFG.MOM_SAT_MAX), n: liq.length };
 }
 
+// Hızlı tarama (3000 hisse): 2 yıllık geçmiş (bugünden ÖNCEKİ günler) NY gününde bir kez çekilip yerel dosyada saklanır;
+// her taramada yalnız bugünün mumu çekilip eklenir (~15 istek, önce ~150). Sonuç birebir aynı: bugün her taramada taze.
+const BARS_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_bars.json");
+export function mergeBars(hist, today, d) {
+  const out = {};
+  for (const s of new Set([...Object.keys(hist || {}), ...Object.keys(today || {})])) {
+    const h = (hist?.[s] || []).filter(b => nyDate(new Date(b.ts)) < d), t = (today?.[s] || []).filter(b => nyDate(new Date(b.ts)) >= d);
+    out[s] = [...h, ...t];
+  }
+  return out;
+}
+async function cachedDailyBars(symbols) {
+  const d = nyDate(new Date());
+  let c = null; try { c = JSON.parse(readFileSync(BARS_FILE, "utf8")); } catch {}
+  const have = c?.d === d ? symbols.filter(s => c.b[s]?.length).length : 0;
+  if (have < symbols.length * 0.95) {                                      // gün değişti / dosya yok / evren büyüdü → tam çekim (günde 1)
+    const full = await dailyBars(symbols);
+    const hist = Object.fromEntries(Object.entries(full).map(([s, bars]) => [s, bars.filter(b => nyDate(new Date(b.ts)) < d)]));
+    try { writeFileSync(BARS_FILE, JSON.stringify({ d, b: Object.fromEntries(Object.entries(hist).map(([s, bars]) => [s, bars.map(b => [b.ts, b.open, b.high, b.low, b.close, b.volume])])) })); } catch {}
+    return full;
+  }
+  const hist = Object.fromEntries(Object.entries(c.b).map(([s, a]) => [s, a.map(([ts, open, high, low, close, volume]) => ({ ts, date: "", open, high, low, close, volume }))]));
+  const today = await dailyBars(symbols, 0, d);                           // yalnız bugün (seans dışında boş döner → geçmiş aynen)
+  return mergeBars(hist, today, d);
+}
 export async function scanAll(symbols, { liveMap = {}, spyRet60 = 0 } = {}) {
   const out = [], all = [];
   let ok = 0;
   // Alpaca varsa tüm mumlar toplu çekilir (~60 istek); yoksa/eksikse sembol başına Yahoo.
-  const bulk = alpacaEnabled() ? await dailyBars(symbols) : {};
+  const bulk = alpacaEnabled() ? await cachedDailyBars(symbols) : {};
   const nBulk = Object.keys(bulk).length;
   if (alpacaEnabled()) console.log(`Alpaca toplu mum: ${nBulk}/${symbols.length} sembol`);
   const conc = nBulk ? 32 : CFG.CONC;                       // toplu veride iş CPU'da → yüksek eşzamanlılık

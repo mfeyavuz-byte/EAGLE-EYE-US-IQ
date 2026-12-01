@@ -18,7 +18,7 @@ on:
   # çalışan döngü 2 dk içinde yeni kodu görüp kendini yeniler). Yalnız site (panel/) değişirse zincire dokunulmaz.
   push:
     branches: [main]
-    paths: ["bot/**", "data/**", "spot/**", "options/**", "research/**", "requests/**", "package.json", ".github/workflows/scan.yml"]
+    paths: ["bot/**", "data/**", "spot/**", "options/**", "research/**", "requests/**", "universe/**", "package.json", ".github/workflows/scan.yml"]
   workflow_dispatch:
     inputs:
       force:
@@ -59,6 +59,7 @@ jobs:
           out="$(node bot/checksetups.mjs)"; echo "$out"
           case "$out" in *STALE:setups*) gh workflow run intraday-research.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "Kurulum araştırması başlatıldı.";; esac
           case "$out" in *STALE:hold*) gh workflow run hold-research.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "Tutuş testi başlatıldı.";; esac
+          case "$out" in *STALE:ped*) gh workflow run ped-research.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "Bilanço kayması testi başlatıldı.";; esac
           case "$out" in *STALE:ta*) gh workflow run ta-research.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "Formasyon testi başlatıldı.";; esac
           case "$out" in *STALE:hist*) gh workflow run hist.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "Grafik geçmişi başlatıldı.";; esac
       - name: Kesintisiz döngü (tarama 10 dk · SPY/QQQ fikri 15 dk · ~5,5 saat)

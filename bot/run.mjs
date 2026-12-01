@@ -17,7 +17,10 @@ import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuatio
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
-import { sendTG, sendPhoto, fetchCommands } from "./telegram.mjs";
+import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername } from "./telegram.mjs";
+import { league, fmtLeague } from "./league.mjs";
+import { PED_FILE } from "../research/ped.mjs";
+import { SETUPS_FILE } from "./setuplive.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState } from "./ai.mjs";
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
@@ -62,6 +65,7 @@ import { tmpdir } from "node:os";
 import { evalList, fmtDegerle } from "./degerle.mjs";
 import { intraPublish } from "./intraday.mjs";
 import { writeSignals } from "./optflow.mjs";
+import { beat } from "./health.mjs";
 // Site "1G": bugünün 5 dk mumları (seans içinde ~10 dk'da bir, kapanıştan sonra son kez) — pc: dünkü kapanış
 const intraStep = (st, today, force = false) => intraPublish(st, [...new Set([...SYMS, "SPY", "QQQ", "IWM"])], nyTs(today, 9, 30), today,
   s => dailyCache.get(s)?.filter(r => nyParts(new Date(r.ts)).date < today).at(-1)?.close ?? null, { force }).catch(e => (console.error("[1G]", e?.message || e), false));
@@ -283,7 +287,13 @@ const nextTradingDayIso = d => { const t = new Date(d + "T12:00:00Z"); t.setUTCD
 async function marketStep(st, today, mins, all, wd) {
   const now = Date.now(), weekday = wd !== "Sat" && wd !== "Sun";
   if (all?.length) writeMarket({ movers: movers(all, s => dailyCache.get(s)), moversTs: now });       // yalnız tarama yapıldıysa
-  if (!st.thTs || now - st.thTs > 30 * 60e3 || !readMarket().themes?.length) {                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
+  if (!st.thTs || now - st.thTs > 30 * 60e3 || !readMarket().themes?.length || !readMarket().sectors?.length) {
+    const SEC = [["XLK", "Teknoloji", "Information Technology"], ["XLC", "İletişim", "Communication Services"], ["XLY", "Tüketici (isteğe bağlı)", "Consumer Discretionary"],
+      ["XLP", "Temel tüketim", "Consumer Staples"], ["XLV", "Sağlık", "Health Care"], ["XLF", "Finans", "Financials"], ["XLI", "Sanayi", "Industrials"],
+      ["XLE", "Enerji", "Energy"], ["XLB", "Malzeme", "Materials"], ["XLU", "Kamu hizmetleri", "Utilities"], ["XLRE", "Gayrimenkul", "Real Estate"]];
+    const ret = (r, k) => (r.length > k ? +(r.at(-1).close / r.at(-1 - k).close - 1).toFixed(4) : null);
+    const sectors = (await Promise.all(SEC.map(async ([e, lab, sec]) => { const r = dailyCache.get(e) || await fetchDaily(e).catch(() => []); return r.length > 70 ? { etf: e, lab, sec, d1: ret(r, 1), w1: ret(r, 5), m1: ret(r, 21), m3: ret(r, 63) } : null; }))).filter(Boolean);
+    if (sectors.length) writeMarket({ sectors, sectorsTs: now });                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
     const rows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, await fetchDaily(e).catch(() => [])])));
     const tbl = themeTable(rows); if (tbl.length) { writeMarket({ themes: tbl, themesTs: now }); st.thTs = now; }
   }
@@ -352,6 +362,52 @@ async function scanPublishStep(st, all, today) {
   console.log(`[Tara] ${rows.length} hisse siteye yazıldı`);
 }
 
+// 📈 BİLANÇO SONRASI KAYMA (kapanıştan sonra, günde 1): dün/bugün bilanço açıklayan likit S&P 500 hissesi bugün ≥ %5 hareket ettiyse
+// ve o yön testte GEÇTİYSE (abd_ped.json) aynı yönde 20 günlük fikir (yalnız ALIM: yukarı → CALL, aşağı → PUT).
+async function pedStep(st, today, mins, wd) {
+  if (!FS("kayma") && (st.pedDay === today || mins < 965 || mins > 1140 || wd === "Sat" || wd === "Sun")) return;
+  st.pedDay = today;
+  if (!isOn(st.prefs, "kayma")) return;
+  const f = await loadFiles([PED_FILE]).catch(() => READ_FAILED), cfg = f === READ_FAILED ? null : f[PED_FILE];
+  if (!cfg?.up?.pass && !cfg?.dn?.pass) { console.log("[Kayma] testte geçen yön yok → fikir yok"); return; }
+  const top = new Set(holdUniverse(UNI, 300)), prev = nyAddDays(today, wd === "Mon" ? -3 : -1);   // önceki işlem günü (Cuma kapanış sonrası → Pazartesi tepki)
+  const rep = [...(await earningsOn(today).catch(() => [])), ...(await earningsOn(prev).catch(() => []))].map(x => x.sym).filter(s => top.has(s));
+  const r = await riskFreeRate().catch(() => 0.04), out = [];
+  for (const sym of [...new Set(rep)].slice(0, 40)) {
+    const d = dailyCache.get(sym) || await fetchDaily(sym).catch(() => []);
+    if (d.length < 30 || nyParts(new Date(d.at(-1).ts)).date !== today) continue;
+    const m = d.at(-1).close / d.at(-2).close - 1, up = m >= 0.05, dn = m <= -0.05;
+    if (!((up && cfg.up?.pass) || (dn && cfg.dn?.pass))) continue;
+    const dir = up ? "C" : "P", S = d.at(-1).close, stop = +(S * (up ? 0.92 : 1.08)).toFixed(2), opt = await pickOpt(st, "Bilanço kayması", sym, dir, r, 25, 50, 35, today);
+    out.push({ sym, dir, S, m, stop, opt });
+  }
+  if (!out.length) return;
+  const txt = ["📈 BİLANÇO SONRASI KAYMA (testte geçti · 20 işlem günü)", ...out.map(x => `${x.dir === "C" ? "🟢" : "🔴"} ${x.sym} ${x.dir === "C" ? "CALL" : "PUT"} AL — bilanço tepkisi ${x.m >= 0 ? "+" : "−"}%${Math.abs(x.m * 100).toFixed(1)}\n   Giriş ~${x.S.toFixed(2)} · stop ${x.stop}${x.opt?.txt ? ` · ${x.opt.txt}` : ""}`)].join("\n");
+  if (await sendTG(txt, { panel: "kayma" })) for (const x of out) {
+    tb(st, { hz: "m", src: "Bilanço kayması", sym: x.sym, dir: x.dir, d: today, entry: x.S, stop: x.stop });
+    await oi(st, { src: "Bilanço kayması", hz: "swing", sym: x.sym, dir: x.dir, contract: x.opt?.txt, S: x.S, target: null, stop: x.stop, why: "bilanço sonrası kayma (testte geçti)", score: 1.1, d: today }, x.opt);
+  }
+}
+// 🧪 HAFTA SONU ARAŞTIRMA ÖZETİ (Pazar 18:00 NY sonrası, haftada 1): hangi kural geçti, hangisi durdu — tek mesaj
+async function researchSummary(st, today, mins, wd) {
+  if (!FS("arastirma") && (wd !== "Sun" || mins < 1080 || st.wrWk === weekKey(today))) return;
+  st.wrWk = weekKey(today);
+  if (!isOn(st.prefs, "arastirma")) return;
+  const f = await loadFiles([SETUPS_FILE, HOLD_FILE, TA_FILE, PED_FILE]).catch(() => READ_FAILED);
+  if (f === READ_FAILED) return;
+  const su = f[SETUPS_FILE], ho = f[HOLD_FILE], ta = f[TA_FILE], pe = f[PED_FILE], ok = optStats(st.optKarne || []);
+  const names = a => [...new Set((a || []).map(x => `${x.name}${x.dir ? (x.dir === "C" ? "↑" : "↓") : ""}`))];
+  const paused = Object.entries(ok.src || {}).filter(([k, v]) => v.n >= 12 && v.avg <= -0.15 && v.win <= 0.35).map(([k]) => k);
+  const L = ["🧪 HAFTALIK ARAŞTIRMA ÖZETİ",
+    `⚡ Gün içi kurulumlar: ${su?.allow?.length ? `${names(su.allow).length} kural geçerli (${names(su.allow).slice(0, 6).join(", ")})` : "geçen kural yok"}${su?.d ? ` · ${su.d}` : ""}`,
+    `📐 Formasyonlar: ${ta?.allow?.length ? `${names(ta.allow).length} geçerli (${names(ta.allow).slice(0, 6).join(", ")})` : "geçen yok"}${ta?.regime?.filter ? " · risk kapalıda CALL'a temkin notu" : ""}`,
+    `📈 1–2 ay tutuş: ${ho?.use ? `açık (${ho.variant})` : "kapalı (test geçmedi)"}`,
+    `💼 Bilanço sonrası kayma: yukarı ${pe?.up?.pass ? "GEÇTİ" : "geçmedi"} · aşağı ${pe?.dn?.pass ? "GEÇTİ" : "geçmedi"}${pe?.n ? ` (${pe.n} olay)` : ""}`,
+    `🛡 Ucuz koruma: ${st.hedge?.pass ? "GEÇTİ (sakin piyasada uyarı açık)" : "geçmedi (uyarı kapalı)"}`,
+    `🎯 Opsiyon karnesi: ${ok.all.n ? `${ok.all.n} kapanan · ort ${ok.all.avg >= 0 ? "+" : "−"}%${Math.abs(Math.round(ok.all.avg * 100))}` : "henüz kapanan yok"}${paused.length ? ` · ⏸ durdurulan: ${paused.join(", ")}` : ""}`,
+    `🏆 Strateji ligi ve ayrıntı: /lig · /opsiyonlar`];
+  await sendTG(L.join("\n"), { panel: "arastirma" });
+}
 // ---------- Kullanıcı komutları: ayarlar, hesap, pozisyonlar ----------
 export async function userCommand(st, cmd, args) {
   if (cmd === "/ayarlar") {
@@ -623,6 +679,7 @@ const HELP = [
   "Piyasa panosu: temalar ve VIX/risk radarı sabah mesajında · olağandışı opsiyon hacmi 14:30 NY · içeriden toplu alımlar sabah · takvim Pazartesi",
   "/bildirim KOD — telefona doğrudan bildirim (sitede Karne → 🔔) · /bildirim test · /bildirim kapat",
   "/model10 — yapay zekâ model portföyü (10 hisse, haftalık) · /trade — trade portföyü (vadeye göre) · /opsiyonlar — vadeye göre en iyi opsiyon fikirleri + opsiyon karnesi",
+  "/lig — strateji ligi (bütün motorların son 90 gün gerçek sonucu) · /izle [SEMBOL…] — izleme listen (bildirim) · /izlebirak SEMBOL",
   "/zincir SEMBOL — opsiyon zinciri özeti (en yakın 2 vade, ATM ± 2 strike) · /seviye — SPY/QQQ gamma seviyeleri, beklenen hareket, P/C",
   "/degerle SEMBOL SEMBOL … — dışarıdan bir hisse listesini motordan geçir (ucuz mu, trend, momentum, büyüme, AL/SAT)",
   "/neden SEMBOL — botun o hisse hakkındaki görüşü (sinyal, trend, portföy, opsiyon fikri) · /haftaozet — haftalık özet (Cuma kapanışta kendiliğinden gelir)",
@@ -820,7 +877,21 @@ async function handleCommands(st, ivStore, ctx) {
     const cmd = cmdRaw.toLowerCase().split("@")[0];
     if (await userCommand(st, cmd, text.split(/\s+/).slice(1)).catch(e => (console.error("[Komut]", e?.message || e), false))) continue;
     const sym = (arg || "").toUpperCase().replace(/[^A-Z.\-]/g, "");
-    if (cmd === "/start" || cmd === "/yardim" || cmd === "/help") await sendTG(HELP);
+    if (cmd === "/start" && /^izle_/i.test(arg || "")) {                       // sitedeki ⭐ listesi bağlantısı (t.me/<bot>?start=izle_AAPL_NVDA)
+      st.fav = [...new Set(arg.slice(5).split("_").map(x => x.toUpperCase().replace(/-/g, ".")).filter(x => /^[A-Z.]{1,7}$/.test(x)))].slice(0, 40); writeFav(st.fav);
+      await sendTG(`⭐ İzleme listen bağlandı (${st.fav.length}): ${st.fav.join(", ")}\nBu hisselerde fikir, formasyon, hacim ya da sinyal mesajı gelince telefonuna ayrıca bildirim gelir. Liste: /izle · çıkar: /izlebirak SEMBOL`);
+    }
+    else if (cmd === "/start" || cmd === "/yardim" || cmd === "/help") await sendTG(HELP);
+    else if (cmd === "/izle") {
+      const add = text.split(/\s+/).slice(1).map(x => x.toUpperCase().replace(/[^A-Z.]/g, "")).filter(Boolean);
+      if (add.length) { st.fav = [...new Set([...(st.fav || []), ...add])].slice(0, 40); writeFav(st.fav); }
+      await sendTG(st.fav?.length ? `⭐ İzleme listen (${st.fav.length}): ${st.fav.join(", ")}` : "⭐ İzleme listen boş. Ekle: /izle AAPL NVDA · ya da sitede ☆ İzle → Telegram'a bağla");
+    } else if (cmd === "/izlebirak") {
+      st.fav = (st.fav || []).filter(x => x !== sym); writeFav(st.fav);
+      await sendTG(`⭐ ${sym} izleme listesinden çıkarıldı (${st.fav.length} kaldı).`);
+    } else if (cmd === "/lig") {
+      await sendTG(fmtLeague(league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ctx.ideas?.fast?.ideas || [], morning: st.morning?.book || [] })));
+    }
     else if (cmd === "/hisse") {
       if (!sym) { await sendTG("Kullanım: /hisse SEMBOL (örn. /hisse AAPL)"); continue; }
       const live = (await liveQuotes([sym]))[sym] || null;
@@ -970,7 +1041,7 @@ export async function commandsOnly() {
   const files = await loadFiles([STATE_FILE, IVHIST_FILE, IDEA_FILES.fast]);
   if (files === READ_FAILED) return 0;
   const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore;
-  setMomCuts(st.momCuts);
+  setMomCuts(st.momCuts); writeFav(st.fav || []);
   const ideaBooks = { fast: files[IDEA_FILES.fast] }; CUR_FAST = ideaBooks.fast?.ideas || []; CUR_EXITS = ideaBooks.fast?.exits || {};
   let _r = null, _spy = null;
   const ctx = { r: async () => (_r ??= await riskFreeRate()), spy: async () => (_spy ??= await spyReturn60()), ideas: ideaBooks };
@@ -990,6 +1061,9 @@ export async function main() {
     return 0;
   }
   const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore;
+  writeFav(st.fav || []);
+  if (!st.botUser) st.botUser = await botUsername().catch(() => null);
+  if (st.botUser) writeMarket({ botUser: st.botUser });
   if (!gistEnabled()) console.log("ℹ Gist yapılandırılmamış — durum kalıcı değil (yerel test).");
   setMomCuts(st.momCuts);   // son tam taramanın momentum eşikleri (tek sembol analizi + çekirdek tarama için)
   let ivDirty = false;
@@ -1036,7 +1110,9 @@ export async function main() {
         if (panelEnabled()) { st.scanPubTs = 0; await scanPublishStep(st, allC, nyDate()); }
       } catch (e) { console.error("[Tara]", e?.message || e); }
     }
-    { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e)); }   // model · trade · opsiyon · paper → site (kapalıyken de)
+    { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e));
+      await researchSummary(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Araştırma özeti]", e?.message || e));
+      await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e)); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
       if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d; }
     await saveFiles({ [STATE_FILE]: st });
@@ -1076,6 +1152,7 @@ export async function main() {
   // --- PİYASA PANOSU (temalar, hareketliler, takvim, opsiyon akışı, içeriden alımlar) ---
   await marketStep(st, today, mins, all, nyParts().wd).catch(e => console.error("[Pano]", e?.message || e));
   await portfolioStep(st, today, mins, all, nyParts().wd, ideaBooks, UNI, true).catch(e => console.error("[Portföy]", e?.message || e));
+  await pedStep(st, today, mins, nyParts().wd).catch(e => console.error("[Kayma]", e?.message || e));
 
   // --- AŞIRI SATIM → HIZLI DÖNÜŞ (15:30–15:50 NY, günde 1): kaliteli + 200g üstü + RSI(2) < 5 + 20g ort. − 2 ATR ---
   // Ölçüm (research/rebound.mjs, 2015 sonrası 100 likit hisse): ort. +%1.04 / 3.8 gün, kazanan %71 (rastgele gün +%0.27 / 2.5 gün)
@@ -1324,7 +1401,8 @@ export async function main() {
 
 const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : "";
 if (import.meta.url === entry) {
-  main().then(code => process.exit(code)).catch(async e => {
+  main().then(code => { beat("run"); process.exit(code); }).catch(async e => {
+    beat("run", e);
     console.error("FATAL:", e);
     try { await sendTG("⚠ EAGLE-EYE US IQ HATASI: " + (e?.message || e)); } catch {}
     process.exit(1);

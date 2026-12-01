@@ -17,7 +17,8 @@ test("site/Telegram eşitliği: her mesaj türünün sitede etiketi ve yeri var"
   }
   // telefona giden türler bildirim kutusunda da
   const push = bot.match(/PUSH_CATS = new Set\(\[([^\]]+)\]\)/)[1], nc = html.match(/const NCATS = new Set\(\[([^\]]+)\]\)/)[1];
-  assert.deepEqual([...nc.matchAll(/"(\w+)"/g)].map(m => m[1]).sort(), [...push.matchAll(/"(\w+)"/g)].map(m => m[1]).sort());
+  assert.deepEqual([...nc.matchAll(/"(\w+)"/g)].map(m => m[1]).filter(x => x !== "izle").sort(), [...push.matchAll(/"(\w+)"/g)].map(m => m[1]).sort());
+  assert.ok(/"izle"/.test(nc) && /tag: "izle"/.test(bot), "⭐ izleme bildirimi kutuda saklanmalı");
 });
 
 test("site dakikada bir yenilenir, bot dakikada bir yayınlar; ara yüklemeler API sınırına takılmaz", () => {

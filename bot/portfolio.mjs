@@ -7,6 +7,8 @@ import { reportDates } from "../data/nasdaq.mjs";
 import { optPaperEnabled, paperBuy, paperClose } from "./optpaper.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
+import { league } from "./league.mjs";
+import { aimRebalance, aimPaperPerf } from "./aimpaper.mjs";
 import { fetchHistory } from "../data/yahoo.mjs";
 import { holdUniverse, weekKey } from "./hold.mjs";
 import { shiftDays } from "./model.mjs";
@@ -89,6 +91,8 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
         picks: pick.map(p => ({ sym: p.sym, px0: C[p.sym].price, fpe: C[p.sym].fpe, gr: +C[p.sym].gr.toFixed(4), why: p.why })) };
       for (const p of st.aim.picks) tb(st, { hz: "q", src: "Model 10", sym: p.sym, d: today, entry: p.px0 });
       await sendTG(fmtAim(st.aim, null, prev), { panel: "model" });
+      const pl = await aimRebalance(st, st.aim.picks, priceOf, today, new Set(Object.keys(st.paper?.pos || {}))).catch(e => (console.error("[Model 10 paper]", e?.message || e), []));
+      if (pl.length) await sendTG(["🧾 MODEL 10 · PAPER HESAP (gerçek emir, sanal para)", ...pl].join("\n"), { panel: "model" });
       console.log(`[Model 10] ${by} · ${st.aim.picks.map(p => p.sym).join(" ")}`);
     }
   }
@@ -121,7 +125,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   const ok = { ...optStats(st.optKarne || []), tp: tpStudy(st.optKarne || []), var: st.optVar || {} }, off = await regime(st).catch(() => false), perf = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
   const mk = Object.fromEntries((st.optKarne || []).filter(o => !o.res && !o.shadow && o.mk).map(o => [o.sym + o.dir + o.hz, o.mk]));
   if (perf) aimEqPoint(st, today, perf);
-  writeMarket({ ver: VER(), aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800) } : null,
+  const aimPaper = await aimPaperPerf(st, priceOf).catch(() => null);
+  writeMarket({ ver: VER(), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),
+    aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800), ...(aimPaper ? { paper: aimPaper } : {}) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), optk: ok, reg: st.reg ? { off: st.reg.off, vix: st.reg.vix } : null,
     opts: withMarks(optBest({ fast: ideaBooks.fast?.ideas || [], exits: ideaBooks.fast?.exits || {}, morning: st.morning?.book || [], ideas: st.optIdeas || [],
       learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off }, Date.now(), today), mk),

@@ -19,6 +19,7 @@ import { PREFS_FILE, isOn, sizeLine } from "./prefs.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { readSignals, buildFlowSig, fmtFlowSig } from "./optflow.mjs";
 import { writeMarket } from "./pazar.mjs";
+import { beat } from "./health.mjs";
 import { atmStraddle } from "./earnings.mjs";
 import { isLottery } from "./optbook.mjs";
 // SPY/QQQ paneli (site): gamma seviyeleri + bugünkü beklenen hareket (en yakın vade ATM straddle) + put/call hacim oranı
@@ -183,5 +184,5 @@ async function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
-  main().then(c => process.exit(c)).catch(e => { console.error("[15dk] hata:", e?.message || e); process.exit(1); });
+  main().then(c => { if (c !== 3) beat("idx"); process.exit(c); }).catch(e => { beat("idx", e); console.error("[15dk] hata:", e?.message || e); process.exit(1); });
 }

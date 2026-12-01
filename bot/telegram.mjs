@@ -1,6 +1,9 @@
 // Telegram — gönderim + komut okuma (getUpdates).
 // DRY_RUN=1 → mesajlar gönderilmez, konsola yazılır (yerel test).
 // ÖNEMLİ: Bu bot için AYRI bir token kullan (bist-bot ile aynı token'ı iki workflow okursa komutlar kaybolur).
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 import { panelRecord, sanitize } from "./panel.mjs";
 import { sendPush } from "./webpush.mjs";
@@ -64,8 +67,31 @@ export async function sendTG(text, { buttons = null, panel = null } = {}) {
     if (!sent) ok = false;
     if (i < parts.length - 1) await sleep(1100);
   }
-  if (ok && panel) { panelRecord(panel, text); await pushPhone(panel, text); }
+  if (ok && panel) { panelRecord(panel, text); await pushPhone(panel, text); await pushFav(panel, text); }
   return ok;
+}
+// ⭐ İZLEME LİSTESİ: sitedeki ⭐ hisseler Telegram'a bağlanınca (st.fav → yerel dosya) o hisseyi anan fikir/sinyal mesajı telefona ayrıca gelir
+export const FAV_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_fav.json");
+export const writeFav = list => { try { writeFileSync(FAV_FILE, JSON.stringify(list || [])); } catch {} };
+const FAV_CATS = new Set(["hisse", "premarket", "oakis", "bilhafta", "kayma", "akis", "iceriden", "opsiyon", "etf", "saatlik", "plan", "analiz", "fikir", "cikis", "ta", "wma", "tutus", "donus", "ouyari"]);
+export function favHits(text, fav) {
+  const out = [];
+  for (const s of fav || []) if (new RegExp(`(^|[^A-Z.])${s.replace(".", "\\.")}(?![A-Z])`).test(text)) out.push(s);
+  return out;
+}
+async function pushFav(cat, text) {
+  if (!FAV_CATS.has(cat)) return;
+  let fav = []; try { fav = JSON.parse(readFileSync(FAV_FILE, "utf8")); } catch { return; }
+  const hits = favHits(sanitize(text), fav); if (!hits.length) return;
+  const t = sanitize(text).split("\n"), body = t.filter(l => hits.some(h => l.includes(h))).slice(0, 4).join("\n") || t.slice(1, 3).join("\n");
+  await sendPush(`⭐ ${hits.slice(0, 3).join(", ")} · ${t[0].slice(0, 80)}`, body, { tag: "izle" }).catch(e => console.error("[⭐ push]", e?.message || e));
+}
+let _me;
+export async function botUsername() {
+  if (_me !== undefined) return _me;
+  if (DRY || !tgEnabled()) return (_me = null);
+  try { const j = await (await fetch(`https://api.telegram.org/bot${TOKEN}/getMe`)).json(); _me = j?.result?.username || null; } catch { _me = null; }
+  return _me;
 }
 // TELEFON BİLDİRİMİ (isteğe bağlı): NTFY_TOPIC secret'ı varsa önemli fikirler ntfy uygulamasına da gider (kişisel satırlar silinir).
 const NTFY = process.env.NTFY_TOPIC || "", PUSH_CATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari", "duyuru"]);

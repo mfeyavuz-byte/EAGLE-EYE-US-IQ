@@ -22,6 +22,8 @@ import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./idea
 import { riskOff } from "./ta.mjs";
 import { readMarket, seedMarket } from "./pazar.mjs";
 import { tapeSyms, buildTape } from "./tape.mjs";
+import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
+import { writeFileSync as wfs } from "node:fs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
@@ -344,7 +346,19 @@ function upCount(mem, ts) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // WEB PANELİ yayını (bot/panel.mjs): seans içinde 2 dk, dışında 15 dk'da bir. Yeni makinede yerel kayıt boşsa yayındaki panelden doldurulur.
-let pubAt = 0, seeded = false, pubFeedTs = 0, TAPE = null;
+let pubAt = 0, seeded = false, pubFeedTs = 0, TAPE = null, hcAt = 0;
+// 🩺 Susan iş denetimi (5 dk'da bir): tarama 30 dk / 15 dk plan (seansta) 25 dk susarsa ya da hata verirse Telegram'a (her biri 2 saatte en çok 1)
+async function healthStep(open) {
+  if (Date.now() - hcAt < 5 * 60e3) return; hcAt = Date.now();
+  const h = readHealth(); h.boot ||= { ts: Date.now() };
+  const { mins, wd } = nyParts(), inSession = open && wd !== "Sat" && wd !== "Sun" && mins >= 585 && mins <= 950;
+  const al = (h.al ||= {});
+  for (const m of silence(h, Date.now(), { inSession, upMin: (Date.now() - h.boot.ts) / 60e3 })) {
+    if (al[m.key] && Date.now() - al[m.key] < 2 * 3600e3) continue;
+    if (await sendTG(m.text)) al[m.key] = Date.now();
+  }
+  try { const cur = readHealth(); cur.boot ||= h.boot; cur.al = al; wfs(HEALTH_FILE, JSON.stringify(cur)); } catch {}
+}
 async function panelStep(st, book, open) {
   const newest = readFeed().at(-1)?.ts || 0;                                // yeni bot mesajı varsa beklemeden yayınla (makine kapanırken kaybolmasın)
   if (!panelEnabled() || (Date.now() - pubAt < (open ? PANEL.PUB_MS : PANEL.PUB_IDLE_MS) && !(seeded && newest > pubFeedTs))) return;
@@ -360,7 +374,8 @@ async function panelStep(st, book, open) {
   const openIdeas = readOpenLocal().filter(o => o.id && !done[o.id] && o.ts <= now && now - o.ts < 6 * 3600e3);
   TAPE ||= tapeSyms(loadUniverse());                                         // kayan şerit: SPY QQQ GLD SLV + en hacimli 100 (canlı fiyat)
   const tape = alpacaEnabled() ? buildTape(TAPE, await liveQuotes(TAPE).catch(() => ({}))) : null;
-  await publishPanel(buildSnapshot({ tape, feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
+  const health = readHealth();
+  await publishPanel(buildSnapshot({ health, tape, feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
     karne: [book ? fmtIdeaReport({ fast: book }, now) : null, readTaKarne()].filter(Boolean).join("\n\n") || null, paused: book ? pausedList(book.ideas, now) : [], open: openIdeas, recent: recentIdeas(book?.ideas, readTaRecent(), now), market: readMarket(), now }));
 }
 // Uzun yaşayan döngü: ~55 dk çalışır, sonra çıkar (iş akışı yeniden başlatır). FAST_ONCE=1 → tek tarama (test).
@@ -398,6 +413,7 @@ async function main() {
       }
       else if (once) console.log("[⚡] seans dışı.");
       await panelStep(st, book, open).catch(e => console.error("[panel]", e?.message || e));
+      beat("fast"); await healthStep(open).catch(() => {});
       if ((open || process.env.FORCE === "1") && isOn(prefs, "cikis")) {
         if (await monitorExits(st, book, Date.now(), toClose).catch(e => { console.error("[çıkış]", e?.message || e); return 0; }) && book) await saveFiles({ [IDEA_FILES.fast]: book });
         saveSt(st);

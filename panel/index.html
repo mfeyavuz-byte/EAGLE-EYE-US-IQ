@@ -159,7 +159,7 @@ const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1
 const pct = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`);
 const LAB = { plan: "15 dk plan", saatlik: "Saatlik liste", fikir: "Fikir", cikis: "Çıkış", tutus: "1–2 ay tutuş", donus: "Aşırı satım dönüşü",
   hisse: "Hisse sinyalleri", premarket: "Açılış öncesi", bilanco: "Bilanço", etf: "SPY/QQQ kısa vade", sabah: "Sabah", veri: "Veri denetimi",
-  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", ouyari: "Opsiyon fikir uyarısı", bilhafta: "Bilanço haftası", duyuru: "Duyuru", koruma: "Ucuz koruma", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
+  gunsonu: "Gün sonu", karne: "Backtest", model: "Model portföy", analiz: "Değer listesi analizi", oakis: "Opsiyon hacmi (motor AL/SAT)", ouyari: "Opsiyon fikir uyarısı", bilhafta: "Bilanço haftası", duyuru: "Duyuru", koruma: "Ucuz koruma", kayma: "Bilanço sonrası kayma", arastirma: "Haftalık araştırma özeti", izle: "⭐ İzleme listesi", haftaozet: "Haftalık özet", ta: "Teknik formasyonlar", karar: "Haftalık karar", akis: "Olağandışı opsiyon hacmi", iceriden: "İçeriden toplu alımlar", wma: "200 haftalık ortalama", opsiyon: "Opsiyon fikirleri", deger: "Değer portföyü" };
 
 // NY saatinin bugünkü TR karşılığı (yaz/kış saati farkı otomatik)
 const trOf = (h, m = 0) => { const now = new Date(), z = tz => new Date(now.toLocaleString("en-US", { timeZone: tz }));
@@ -227,7 +227,8 @@ function render(p) {
     block(feed, "bilhafta", "🗓 Bilanço haftası mesajı", "Seans içinde (~10:30 NY) günde bir gelir.") +
     block(feed, "oakis", "🔥 Son opsiyon hacmi mesajı", "Seans içinde 15 dk'da bir gelir.") +
     block(feed, "duyuru", "📣 Duyuru", "Yeni özellik duyuruları burada görünür.") +
-    block(feed, "koruma", "🛡 Ucuz koruma uyarısı", "Yalnız geçmiş testi her dönemde geçerse ve piyasa sakinken gelir.");
+    block(feed, "koruma", "🛡 Ucuz koruma uyarısı", "Yalnız geçmiş testi her dönemde geçerse ve piyasa sakinken gelir.") +
+    block(feed, "kayma", "📈 Bilanço sonrası kayma", "Yalnız haftalık test geçtiyse, kapanıştan sonra gelir.");
   // HİSSE → SİNYALLER
   $("#stocks").innerHTML = block(feed, "ta", "Teknik formasyonlar (Elliott · trend kırılımı · dipten dönüş)", `Uygun formasyon çıkınca her gün ~${trOf(15, 30)} TR gelir.`) +
     block(feed, "wma", "200 haftalık ortalama", "Ortalamaya gelen ya da kıran hisse çıkınca gelir (kırılım: haftalık kapanışta).") +
@@ -258,6 +259,10 @@ function render(p) {
   // Piyasa panosu: temalar · hareketliler · takvim (bot her taramada yazar)
   const th = MK.themes || [];
   const G = "grid-template-columns:minmax(0,1fr) repeat(4,46px);font-size:13px", p1t = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}`);
+  const SC = MK.sectors || [], hc = v => (v == null ? "transparent" : `rgba(${v >= 0 ? "56,119,68" : "213,77,77"},${Math.min(0.55, 0.08 + Math.abs(v) * (Math.abs(v) < 0.03 ? 12 : 4))})`);
+  mk += `<h2>🗺 Sektör ısı haritası</h2>` + (SC.length ? `<div class="card"><div class="row" style="grid-template-columns:minmax(0,1fr) repeat(4,52px);font-size:12px;color:var(--mut)"><span>sektör (dokun → hisseler)</span><span style="text-align:center">1G</span><span style="text-align:center">1H</span><span style="text-align:center">1A</span><span style="text-align:center">3A</span></div>` +
+    SC.map(x => `<div class="row secrow" data-sec="${esc(x.sec)}" style="grid-template-columns:minmax(0,1fr) repeat(4,52px);cursor:pointer"><span><b>${esc(x.lab)}</b> <span class="sub" style="display:inline">${esc(x.etf)}</span></span>` +
+      ["d1", "w1", "m1", "m3"].map(k => `<span style="text-align:center;border-radius:6px;padding:3px 0;background:${hc(x[k])}">${x[k] == null ? "—" : (x[k] >= 0 ? "+" : "−") + Math.abs(x[k] * 100).toFixed(1)}</span>`).join("") + `</div>`).join("") + `</div>` : `<div class="empty">Seans içinde güncellenir.</div>`);
   mk += `<h2>Temalar</h2>` + (th.length ? `<div class="card"><div class="row" style="${G};font-size:12px;color:var(--mut)"><span>tema (% getiri)</span><span style="text-align:right">1G</span><span style="text-align:right">1H</span><span style="text-align:right">1A</span><span style="text-align:right">3A</span></div>` +
     th.map(t => `<div class="row" style="${G}"><span><b>${esc(t.lab)}</b> <span class="sub" style="display:inline">${esc(t.etf)}</span></span>` +
       ["d1", "w1", "m1", "m3"].map(k => `<span style="text-align:right" class="${(t[k] ?? 0) >= 0 ? "C" : "P"}">${p1t(t[k])}</span>`).join("") + `</div>`).join("") + `</div>` : `<div class="empty">Seans içinde güncellenir.</div>`);
@@ -281,9 +286,27 @@ function render(p) {
   const TR = MK.trades || {}, trK = ["intra", "d3", "w", "m", "q"].filter(k => TR[k]?.n);
   const pfHtml = trK.length || MK.aim?.hist?.length ? `<h2>Portföy karnesi</h2><div class="card">` + trK.map(k => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">📊 ${esc(TR[k].lab)}</span><span class="kv">${TR[k].n} işlem · kazanan %${Math.round(TR[k].win * 100)}</span><span class="${sg(TR[k].avg)}">ort ${pct(TR[k].avg)}</span></div>`).join("") +
     (MK.aim?.hist?.length ? (h => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">🧠 Model 10</span><span class="kv">${h.length} hafta · SPY'ı geçen ${h.filter(x => x.spy != null && x.ret > x.spy).length}</span><span class="${sg(h.reduce((s, x) => s + x.ret, 0))}">top ${pct(h.reduce((s, x) => s + x.ret, 0))}</span></div>`)(MK.aim.hist) : "") + `</div>` : "";
-  $("#backtest").innerHTML = recentHtml + pfHtml + `<h2>Gün içi fikir karnesi</h2>` + (p.karne ? `<div class="card"><div class="txt">${esc(p.karne)}</div></div>` : `<div class="empty">Henüz yok.</div>`) +
+  const HL = p.health || {}, hAge = t => (t ? Math.round((Date.now() - t) / 60e3) : null), sess = /Normal seans/.test(usSession());
+  const hRow = (lab, k, lim, note) => { const a = hAge(HL[k]?.ts), bad = HL[k]?.ok === false || a == null || a > lim; return `<div class="row" style="grid-template-columns:1fr auto auto"><span>${lab}</span><span class="kv">${a == null ? "—" : a < 1 ? "az önce" : a + " dk önce"}${HL[k]?.err ? ` · ${esc(HL[k].err)}` : ""}</span><span class="${bad ? "P" : "C"}">${bad ? "⚠" : "✅"}</span>${bad && note ? `<span class="sub">${note}</span>` : ""}</div>`; };
+  const healthHtml = `<h2>🩺 Sistem sağlığı</h2><div class="card">` +
+    hRow("Tarama (10 dk)", "run", 30, "30 dk'dan uzun sustuysa Telegram'a uyarı gider.") + (sess ? hRow("15 dk plan", "idx", 25) : "") + hRow("Hızlı döngü (30 sn)", "fast", 10) + hRow("Telegram komutları (~20 sn)", "cmd", 30) +
+    `<div class="row" style="grid-template-columns:1fr auto auto"><span>Site verisi</span><span class="kv">${ago(p.ts)}</span><span class="${Date.now() - p.ts < (sess ? 10 : 30) * 60e3 ? "C" : "P"}">${Date.now() - p.ts < (sess ? 10 : 30) * 60e3 ? "✅" : "⚠"}</span></div>` +
+    `<div class="row" style="grid-template-columns:1fr auto"><span>Tarama verisi</span><span class="kv">${SCAN?.ts ? ago(SCAN.ts) + ` · ${SCAN.n} hisse` : "—"}</span></div>` +
+    `<div class="row" style="grid-template-columns:1fr auto"><span>Grafik geçmişi</span><span class="kv">${HREF?.d ? esc(HREF.d) + (HREF.n ? ` · ${HREF.n} hisse` : "") : "—"}</span></div>` +
+    `<div class="t" style="margin:6px 0 0"><span>Bot sürümü ${esc(MK.ver?.sha || "—")} · site ${SITE_V}</span></div></div>`;
+  const LG = MK.league, lgRow = (x, f) => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">${esc(x.src)}</span><span class="kv">${x.n} · kazanan %${Math.round(x.win * 100)}</span><span class="${sg(x.avg)}">${f(x.avg)}</span></div>`;
+  const fR = x => `${x >= 0 ? "+" : ""}${(+x).toFixed(2)}R`, LC = ["#387744", "#0a3161", "#b7791f", "#7b4fa0", "#d54d4d"];
+  const lgCurves = (LG?.stock || []).filter(x => x.curve?.length > 1).slice(0, 5);
+  const leagueHtml = `<h2>🏆 Strateji ligi · son 90 gün</h2>` + (LG && (LG.stock.length || LG.opt.length || LG.r.length) ? `<div class="card">` +
+      (LG.stock.length ? `<div class="t" style="margin:0 0 4px"><span>📊 Hisse (eşit tutar)</span></div>${LG.stock.map(x => lgRow(x, pct)).join("")}` : "") +
+      (lgCurves.length ? `<div style="margin-top:8px">${miniLine(lgCurves.map((x, i) => ({ v: [0, ...x.curve.map(z => z[1])], col: LC[i], lab: x.src })), "kümülatif getiri")}</div>` : "") +
+      (LG.opt.length ? `<div class="t" style="margin:10px 0 4px"><span>🎯 Opsiyon</span></div>${LG.opt.map(x => lgRow(x, pct)).join("")}` : "") +
+      (LG.r.length ? `<div class="t" style="margin:10px 0 4px"><span>⚡ Gün içi (R)</span></div>${LG.r.map(x => lgRow(x, fR)).join("")}` : "") +
+      `<div class="t" style="margin:8px 0 0"><span>Gerçek sonuç · en az 3 işlemi olanlar önce · Telegram: /lig</span></div></div>` : `<div class="empty">Kapanan işlem biriktikçe dolar (Telegram: /lig).</div>`);
+  $("#backtest").innerHTML = healthHtml + leagueHtml + recentHtml + pfHtml + `<h2>Gün içi fikir karnesi</h2>` + (p.karne ? `<div class="card"><div class="txt">${esc(p.karne)}</div></div>` : `<div class="empty">Henüz yok.</div>`) +
     (pz.length ? `<h2>Durdurulan türler</h2><div class="card">${pz.map(x => `<div class="row"><span class="sym">${esc(x.key.split("|").slice(1).join(" "))}</span><span>son 10: ${x.s10}R</span><span class="sub" style="grid-column:auto">${x.daysLeft} gün</span></div>`).join("")}</div>` : "") +
     block(feed, "karar", "Haftalık karar (kal / kapat)", "Her Cuma haftalık raporla gelir.") +
+    block(feed, "arastirma", "🧪 Haftalık araştırma özeti", "Pazar akşamı gelir: hangi kural geçti, hangisi durdu.") +
     block(feed, "haftaozet", "🗓 Haftalık özet", "Cuma kapanıştan sonra gelir (Model 10 · trade · opsiyon karnesi · paper).") +
     block(feed, "gunsonu", "Gün sonu", "Kapanıştan sonra gelir.") +
     (feed.some(x => x.cat === "karne") ? `<h2>Durdurma bildirimleri</h2>` + feed.filter(x => x.cat === "karne").slice(-5).reverse().map(x => card(x)).join("") : "") +
@@ -306,6 +329,8 @@ const p1 = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100
 let FAV = new Set(); try { FAV = new Set(JSON.parse(localStorage.getItem("fav") || "[]")); } catch {}
 const saveFav = () => { try { localStorage.setItem("fav", JSON.stringify([...FAV])); } catch {} };
 const star = s => (FAV.has(s) ? "⭐ " : "");
+// Telegram derin bağlantı: t.me/<bot>?start=izle_AAPL_NVDA (en çok 64 karakter → sığdığı kadar hisse; nokta → tire)
+const favLink = () => { const u = last?.market?.botUser; if (!u || !FAV.size) return null; let p = "izle"; for (const x of FAV) { const t = "_" + x.replace(/\./g, "-"); if ((p + t).length > 64) break; p += t; } return `https://t.me/${encodeURIComponent(u)}?start=${p}`; };
 // mini çizgi grafik: seriler [{ v: [sayı], col, dash }] (ortak ölçek, 0 çizgisi)
 function miniLine(series, labels) {
   const all = series.flatMap(x => x.v).filter(v => v != null); if (all.length < 2) return "";
@@ -366,6 +391,7 @@ function renderPort(MK) {
   const a = MK.aim;
   $("#pAim").innerHTML = !a?.picks?.length ? `<h2>🧠 Model portföy</h2><div class="empty">Botun bir sonraki taramasında kurulur; sonra her hafta ilk işlem günü ~${trOf(10, 0)} TR sonrası yenilenir (ileri F/K + momentum + büyüme beklentisi; yapay zekâ seçer).</div>` :
     `<h2>🧠 Model portföy · 10 hisse</h2><div class="card"><div class="stats">${stat("Portföy", pct(a.perf?.ret), sg(a.perf?.ret))}${stat("SPY", pct(a.perf?.spy), sg(a.perf?.spy))}${stat("Fark", a.perf?.spy != null ? pct(a.perf.ret - a.perf.spy) : "—", a.perf?.spy != null ? sg(a.perf.ret - a.perf.spy) : "")}</div>
+      ${a.paper ? `<div class="t" style="margin:6px 0 0"><span>🧾 Paper hesapta gerçek emirle: ${a.paper.filled}/${a.paper.open} dolu${a.paper.ret != null ? ` · getiri <b class="${sg(a.paper.ret)}">${pct(a.paper.ret)}</b>` : ""}${a.paper.closedN ? ` · kapanan ${a.paper.closedN} (${a.paper.realized >= 0 ? "+" : "−"}$${Math.abs(a.paper.realized)})` : ""}</span></div>` : ""}
       <div class="t" style="margin:6px 0 0"><span>${a.by === "ai" ? "🤖 yapay zekâ seçimi" : `📐 nicel seçim${a.aiErr ? ` (yapay zekâ yok: ${esc(a.aiErr)})` : ""}`} · kuruluş ${esc(a.d)}</span><span>eşit ağırlık</span></div></div><div class="card">` +
     a.picks.map(x => { const n = pxNow(x.sym), r = n > 0 && x.px0 > 0 ? n / x.px0 - 1 : null;
       return `<div class="row"><span class="sym">${symA(x.sym)}</span><span class="kv">ileri F/K ${x.fpe?.toFixed?.(1) ?? "—"} · büyüme ${x.gr > 0.6 ? "+%60+" : p1(x.gr)}</span><span class="${sg(r)}">${pct(r)}</span>${x.why ? `<span class="sub">${esc(x.why)}</span>` : ""}</div>`; }).join("") + `</div>` +
@@ -416,7 +442,8 @@ const spark = a => { const v = (a || []).filter(x => x > 0); if (v.length < 2) r
   const pts = v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - (hi > lo ? (x - lo) / (hi - lo) : 0.5) * h).toFixed(1)}`).join(" ");
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${v.at(-1) >= v[0] ? "#387744" : "#d54d4d"}" stroke-width="2"/></svg>`; };
 function scanMatch(x) {
-  if (scanF === "all") return true; if (scanF === "fav") return FAV.has(x.s); if (scanF === "idx") return isIdx(x); if (scanF === "sigAL") return x.sig === "AL"; if (scanF === "sigSAT") return x.sig === "SAT";
+  if (scanF === "all") return true; if (scanF === "fav") return FAV.has(x.s);
+  if (scanF.startsWith("sec:")) { const g = scanF.slice(4); return x.sec === g || (SEC_ALIAS[g] || []).includes(x.sec); } if (scanF === "idx") return isIdx(x); if (scanF === "sigAL") return x.sig === "AL"; if (scanF === "sigSAT") return x.sig === "SAT";
   if (scanF === "ta") return x.ta && x.ta.length; if (scanF === "up") return x.c > 0; if (scanF === "dn") return x.c < 0; return (x.f || "").includes(scanF);
 }
 function scanDetail(x) {
@@ -435,16 +462,22 @@ function renderScan() {
   const q = ($("#q").value || "").trim().toUpperCase(), k = $("#sort").value;
   let rows = SCAN.rows.filter(x => (q ? x.s.startsWith(q) : scanMatch(x)));          // arama varken filtre uygulanmaz
   rows.sort((a, b) => (k === "r" ? (a.r ?? 99) - (b.r ?? 99) : (b[k] ?? -9) - (a[k] ?? -9)));
-  $("#scanInfo").innerHTML = `<span>${rows.length} / ${SCAN.rows.length} hisse · ${ago(SCAN.ts)} güncellendi</span><span>${k === "r" ? "RSI düşükten" : "büyükten"} sıralı</span>`;
+  $("#scanInfo").innerHTML = `<span>${scanF.startsWith("sec:") ? `🗺 ${esc(scanF.slice(4))} · <a href="#" id="secX">✕ filtreyi kaldır</a> · ` : ""}${rows.length} / ${SCAN.rows.length} hisse · ${ago(SCAN.ts)} güncellendi</span><span>${k === "r" ? "RSI düşükten" : "büyükten"} sıralı</span>`;
   el.innerHTML = rows.slice(0, 120).map(x => `<div class="srow" data-s="${esc(x.s)}"><span><b>${star(x.s)}${esc(x.s)}</b>${x.sig ? `<span class="tg">${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</span>` : ""}${x.ta?.length ? `<span class="tg">📐</span>` : ""}${(x.f || "").includes("M") ? `<span class="tg">M</span>` : ""}${(x.f || "").includes("O") ? `<span class="tg">O</span>` : ""}</span>
     <span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}" style="min-width:58px;text-align:right">${pct(x.c)}</span></div>`).join("") +
+    (scanF === "fav" && rows.length && favLink() ? `<div class="t" style="margin:8px 2px"><a class="sym-l" href="${favLink()}" target="_blank" rel="noopener">📲 İzleme listeni Telegram'a bağla</a> — bu hisselerde mesaj gelince telefonuna ayrıca bildirim</div>` : "") +
     (!rows.length ? `<div class="empty">${q ? `"${esc(q)}" bulunamadı — botun evreni S&P 500 + Nasdaq'ın likit hisseleri.` : scanF === "fav" ? "Henüz izlediğin hisse yok — hisse sayfasında ☆'a dokun." : "Bu filtrede hisse yok."}</div>` : "") +
     (rows.length > 120 ? `<div class="empty">İlk 120 gösteriliyor — aramayı ya da filtreyi daralt.</div>` : "");
 }
 $("#chips").innerHTML = CHIPS.map(([k, l]) => `<button data-f="${k}" class="${k === scanF ? "on" : ""}">${l}</button>`).join("");
 $("#chips").onclick = e => { const b = e.target.closest("button"); if (!b) return; scanF = b.dataset.f; document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("on", x === b)); renderScan(); };
 $("#q").oninput = renderScan;
+document.addEventListener("click", e => { if (e.target.id === "secX") { e.preventDefault(); scanF = "all"; document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("on", x.dataset.f === "all")); renderScan(); } });
 $("#sort").onchange = renderScan;
+// sektör filtresi (ısı haritasından): S&P 500 GICS adları + diğer borsaların sektör adları
+const SEC_ALIAS = { "Information Technology": ["Technology"], "Financials": ["Finance"], "Materials": ["Basic Materials"], "Communication Services": ["Telecommunications"] };
+document.addEventListener("click", e => { const r = e.target.closest(".secrow"); if (!r) return;
+  scanF = "sec:" + r.dataset.sec; document.querySelectorAll("#chips button").forEach(x => x.classList.remove("on")); document.querySelector('nav button[data-s="hisse"]').click(); segTo("hisse", "scan"); renderScan(); scrollTo(0, 0); });
 $("#scanList").onclick = e => { const r = e.target.closest(".srow"); if (r) location.hash = "#/h/" + r.dataset.s; };
 
 
@@ -559,7 +592,7 @@ async function openStock(sym) {
       <div class="t" style="margin:6px 0 0"><span>Motor AL/SAT verdiği hisselerde 15 dk'da bir · ATM ± 2 strike</span></div></div>` : ""))(MK.chains?.s?.[sym])}
     ${rel.length ? `<h2>Bu hisseyle ilgili mesajlar</h2>${rel.map(f => card(f)).join("")}` : ""}`;
   $("#spBack").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
-  const favNote = () => { $("#spFavNote").innerHTML = FAV.has(sym) ? `<div class="t" style="margin:6px 2px 0">⭐ İzleme listende (Tara → ⭐). Telegram'da uyarı için botuna <b>/takip ${esc(sym)}</b> yaz.</div>` : ""; };
+  const favNote = () => { $("#spFavNote").innerHTML = FAV.has(sym) ? `<div class="t" style="margin:6px 2px 0;display:block">⭐ İzleme listende (Tara → ⭐).${favLink() ? ` <a class="sym-l" href="${favLink()}" target="_blank" rel="noopener">📲 Listeyi Telegram'a bağla</a> — bu hisselerde fikir/sinyal gelince telefonuna ayrıca bildirim gelir.` : ""}</div>` : ""; };
   favNote();
   $("#spFav").onclick = () => { FAV.has(sym) ? FAV.delete(sym) : FAV.add(sym); saveFav(); $("#spFav").textContent = FAV.has(sym) ? "⭐ İzleniyor" : "☆ İzle"; favNote(); renderScan(); };
   const pts = await histOf(sym);
@@ -626,7 +659,7 @@ document.addEventListener("click", e => { if (e.target.closest("#pushBtn")) enab
 
 // ---------- BİLDİRİM KUTUSU: telefona gelen bildirimler cihazda saklanır (IndexedDB, sw.js ile ortak) · 🔔 → liste → dokun → aç ----------
 // Uygulama kapalıyken kaçan ya da bildirimi açık olmayan cihazlar için bot mesaj akışındaki aynı türler de kutuya eklenir.
-const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari", "duyuru"]);              // bot/telegram.mjs PUSH_CATS ile aynı
+const NCATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari", "duyuru", "izle"]);   // izle: ⭐ listen için ayrıca gelen bildirim              // bot/telegram.mjs PUSH_CATS ile aynı
 const nid = (cat, title, body) => cat + "|" + String(title || "").slice(0, 120) + "|" + String(body || "").slice(0, 80);
 let _ndb = null;
 const ndb = () => (_ndb ||= new Promise((res, rej) => { const r = indexedDB.open("eagle", 1); r.onupgradeneeded = () => r.result.createObjectStore("notifs", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
@@ -740,7 +773,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v31";
+const SITE_V = "v32";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

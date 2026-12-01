@@ -10,7 +10,7 @@ test("bildirim kutusu: sayfa ve service worker aynı anahtarı üretir; türler 
   const nid = new Function(pick(html) + " return nid;")();
   assert.equal(nid("ta", "📐 FORMASYON", "AAPL ..."), "ta|📐 FORMASYON|AAPL ...");
   const cats = s => [...s.match(/new Set\(\[([^\]]+)\]\)/)[1].matchAll(/"(\w+)"/g)].map(m => m[1]).sort();
-  assert.deepEqual(cats(html.slice(html.indexOf("const NCATS"))), cats(tg.slice(tg.indexOf("PUSH_CATS ="))));
+  assert.deepEqual(cats(html.slice(html.indexOf("const NCATS"))).filter(x => x !== "izle"), cats(tg.slice(tg.indexOf("PUSH_CATS ="))));   // izle: ⭐ listesi bildirimi (ayrı yol)
   assert.match(sw, /data: \{ id: n\.id \}/); assert.match(sw, /#\/n\//);
   assert.match(rd("bot/webpush.mjs"), /ts: Date\.now\(\)/);
 });

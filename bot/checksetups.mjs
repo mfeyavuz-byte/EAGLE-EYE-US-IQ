@@ -8,13 +8,15 @@ import { TA_FILE } from "./ta.mjs";
 import { VIX_FILE } from "./vix.mjs";
 import { RADAR_FILE } from "./radar.mjs";
 import { THEME_FILE } from "./pazar.mjs";
+import { PED_FILE } from "../research/ped.mjs";
 if (!gistEnabled()) { console.log("OK"); process.exit(0); }
-const f = await loadFiles([SETUPS_FILE, HOLD_FILE, TA_FILE, VIX_FILE, RADAR_FILE, THEME_FILE]);
+const f = await loadFiles([SETUPS_FILE, HOLD_FILE, TA_FILE, VIX_FILE, RADAR_FILE, THEME_FILE, PED_FILE]);
 if (f === READ_FAILED) { console.log("OK"); process.exit(0); }                    // okunamadı → bu sefer tetikleme
 const old = d => !d || Date.now() - Date.parse(d + "T00:00:00Z") > 8 * 864e5;
 const out = [];
 if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE]?.v >= 2)) out.push("STALE:setups");   // v2: RSI uyumsuzluğu (DIV) da ölçülür → eski liste yenilenir
 if (old(f[HOLD_FILE]?.d)) out.push("STALE:hold");
+if (old(f[PED_FILE]?.d)) out.push("STALE:ped");
 if (old(f[TA_FILE]?.d) || old(f[VIX_FILE]?.d) || old(f[RADAR_FILE]?.d) || old(f[THEME_FILE]?.d)) out.push("STALE:ta");          // VIX testi formasyon iş akışında
 // Grafik geçmişi (panel Gist'i, histref.json): yoksa ya da 8 günden eskiyse yeniden oluştur
 if (process.env.PANEL_GIST_ID) {
