@@ -798,9 +798,10 @@ async function load() {
     if (RAW) {
       const t = Date.now(), p = await fetch(`${RAW}/panel.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
       if (p?.ts) {
-        if (!HREF) HREF = await fetch(`${RAW}/histref.json?t=${Math.floor(t / 3600e3)}`, { cache: "no-cache" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
-        if (t - scanAt > 10 * 60e3) { scanAt = t; const sc = await fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
-          if (sc?.rows?.length) { SCAN = sc; try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} renderScan(); } }
+        // HIZ: panel hemen çizilir; grafik geçmişi ve 1 MB'lık tarama dosyası ARKA PLANDA iner (çizimi bekletmez)
+        if (!HREF) fetch(`${RAW}/histref.json?t=${Math.floor(t / 3600e3)}`, { cache: "no-cache" }).then(x => (x.ok ? x.json() : null)).then(h => { if (h) HREF = h; }).catch(() => {});
+        if (t - scanAt > 10 * 60e3) { scanAt = t; fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null)
+          .then(sc => { if (sc?.rows?.length) { SCAN = sc; renderScan(); setTimeout(() => { try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} }, 0); } }); }
         if (last?.ts === p.ts) { status(p); return; }                          // veri değişmediyse yeniden çizme (açık liste/arama bozulmasın)
         last = p; try { localStorage.setItem("panel", JSON.stringify(p)); } catch {} render(p); status(p); return;
       }
@@ -828,7 +829,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v34";
+const SITE_V = "v35";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -838,6 +839,9 @@ document.querySelectorAll(".seg").forEach(box => { box.onclick = e => { const b 
   try { const v = localStorage.getItem("seg_" + box.dataset.g); if (v) segTo(box.dataset.g, v); } catch {} });
 const OLD_TAB = { today: "opsiyon", stocks: "hisse", scan: "hisse", karne: "backtest" };                 // eski kayıtlı sekme adları
 try { let t = localStorage.getItem("tab"); if (t === "stocks") segTo("hisse", "stocks"); t = OLD_TAB[t] || t; if (t) document.querySelector(`nav button[data-s="${t}"]`)?.click(); } catch {}
+// ANINDA AÇILIŞ: son kayıtlı veri hemen çizilir, taze veri gelince güncellenir (ağ beklenmez)
+try { const c = JSON.parse(localStorage.getItem("panel") || "null"), s = JSON.parse(localStorage.getItem("scan") || "null");
+  if (s?.rows?.length) { SCAN = s; renderScan(); } if (c?.ts) { last = c; render(c); status(c); if (location.hash.startsWith("#/")) route(); } } catch {}
 load().then(() => { if (location.hash.startsWith("#/")) route(); }); setInterval(load, REFRESH);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(() => last && status(last), 30e3);
