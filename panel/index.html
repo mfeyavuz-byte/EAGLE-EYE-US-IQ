@@ -311,13 +311,14 @@ function render(p) {
     block(feed, "gunsonu", "Gün sonu", "Kapanıştan sonra gelir.") +
     (feed.some(x => x.cat === "karne") ? `<h2>Durdurma bildirimleri</h2>` + feed.filter(x => x.cat === "karne").slice(-5).reverse().map(x => card(x)).join("") : "") +
     `<h2>🔔 Telefon bildirimleri</h2><div class="card"><div class="txt">Önemli fikirler, çıkışlar ve formasyonlar telefonuna doğrudan bildirim olarak gelsin.</div>
-      <button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut"></div></div>` +
+      <div id="pushSt" class="t" style="margin:6px 0"></div><button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut"></div></div>` +
     (MK.optk?.all?.n ? `<h2>Opsiyon karnesi</h2><div class="card"><div class="stats">${stat("Kapanan", MK.optk.all.n)}${stat("Kazanan", "%" + Math.round(MK.optk.all.win * 100))}${stat("Ort.", pct(MK.optk.all.avg), sg(MK.optk.all.avg))}</div></div>` : "") +
     `<p class="note">${MK.ver ? `Bot sürümü ${esc(MK.ver.sha)} · son yazım ${ago(MK.ver.ts)}` : "Bot eski sürümle çalışıyor — yeni kod birkaç dakika içinde yüklenir"} · site ${SITE_V}</p>` +
     `<p class="note">Telegram'daki bot mesajlarının aynısı · yalnız piyasa fikirleri (hesap ve pozisyon bilgisi yok)</p>`;
   nSync(feed);
   renderTape(p);
   drawIx();
+  pushSt();
 }
 
 // ---------- PORTFÖY: 🧠 Model 10 · 📊 Trade (vadeye göre) · 🧾 Alpaca paper ----------
@@ -638,6 +639,33 @@ document.addEventListener("click", e => { if (!e.target.closest(".gs")) gd.style
 // ---------- TELEFON BİLDİRİMİ: abone ol → kod → Telegram'a /bildirim KOD ----------
 const u8 = b => { const s = atob(b.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
 const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// BU CİHAZ: abonelik var mı, botun listesinde mi (uç noktanın kısa özeti ile), son gönderim nasıl gitti
+let myPush = null;                                                            // { h, stale } | { none: true } | null (bilinmiyor)
+async function pushCheck() {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (!sub) { myPush = { none: true }; return pushSt(); }
+    const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint)));
+    const h = btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 10);
+    const k = sub.options?.applicationServerKey, key = last?.market?.vapid;
+    myPush = { h, stale: !!(k && key && b64bytes(new Uint8Array(k)) !== b64bytes(u8(key))) }; pushSt();
+  } catch {}
+}
+const b64bytes = a => btoa(String.fromCharCode(...a));
+function pushSt() {
+  const el = $("#pushSt"); if (!el) return;
+  const P = last?.push, perm = "Notification" in window ? Notification.permission : "yok", mine = myPush?.h && P?.h?.includes(myPush.h);
+  const L = P?.last, lr = L ? L.res.find(x => x.h === myPush?.h) || L.res[0] : null, okS = x => x?.st >= 200 && x?.st < 300;
+  el.innerHTML = [
+    perm === "denied" ? "⛔ Bildirim izni kapalı — telefon Ayarlar → Bildirimler → EAGLE EYE'dan aç." :
+    myPush?.stale ? "⚠ Bu cihazın aboneliği eski anahtarla — 🔔 Bildirimleri aç'a bas, yeni kodu bota gönder." :
+    mine ? "✅ Bu cihaz botta kayıtlı." :
+    myPush?.none || perm === "default" ? "Bu cihaz kayıtlı değil — 🔔 Bildirimleri aç → kodu Telegram'da bota gönder." :
+    myPush?.h && P ? "⚠ Bu cihaz botun listesinde yok — 🔔 Bildirimleri aç → çıkan kodu Telegram'da bota gönder." : "",
+    P ? `Botta ${P.n} cihaz kayıtlı` + (lr ? ` · son gönderim ${ago(L.ts)} ${okS(lr) ? "✅" : `⚠ ${esc(String(lr.st || "ağ"))}${lr.why ? " " + esc(lr.why) : ""}`}` : " · henüz gönderim yok") + " · Telegram: /bildirim test" : "",
+  ].filter(Boolean).join("<br>");
+}
 async function enablePush() {
   const out = $("#pushOut"), say = h => { out.innerHTML = h; };
   const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -648,7 +676,11 @@ async function enablePush() {
   if ((await Notification.requestPermission()) !== "granted") return say("Bildirim izni verilmedi. Ayarlar → Bildirimler'den açabilirsin.");
   try {
     const reg = await navigator.serviceWorker.ready;
-    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) }));
+    let sub = await reg.pushManager.getSubscription();
+    const k = sub?.options?.applicationServerKey;
+    if (sub && k && b64bytes(new Uint8Array(k)) !== b64bytes(u8(key))) { await sub.unsubscribe().catch(() => {}); sub = null; }   // bot anahtarı değişmiş → yeni abonelik
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    pushCheck();
     const code = "/bildirim " + b64u(JSON.stringify(sub.toJSON()));
     say(`<div class="t" style="margin:6px 0">Son adım: bu satırı kopyala ve Telegram'da bota gönder.</div><textarea readonly style="width:100%;height:84px;font:12px monospace;border:1px solid var(--line);border-radius:8px;padding:6px">${esc(code)}</textarea>
       <button id="pushCopy" class="pbtn">📋 Kopyala</button>`);
@@ -773,7 +805,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v32";
+const SITE_V = "v33";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -801,7 +833,7 @@ function usSession(now = new Date()) {
 }
 const sessTick = () => { const el = document.getElementById("sess"); if (el) el.innerHTML = `🇺🇸 ${usSession()} · TR ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}`; };
 sessTick(); setInterval(sessTick, 30e3);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").then(() => pushCheck()).catch(() => {}); document.addEventListener("visibilitychange", () => { if (!document.hidden) pushCheck(); }); }
 </script>
 </body>
 </html>

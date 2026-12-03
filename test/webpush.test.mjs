@@ -37,3 +37,12 @@ test("site kodu: geçerli abonelik ayrıştırılır, bozuk/https olmayan redded
   assert.equal(parseSubCode(b64u(JSON.stringify({ ...sub, endpoint: "http://x" }))), null);
   assert.equal(parseSubCode("çöp"), null);
 });
+
+test("yük ≤ 3000 bayt (emoji/Türkçe dahil), teşhis korunur, durum uç nokta sızdırmaz", async () => {
+  const { pushPayload, pushStatus, subHash, pushResTxt } = await import("../bot/webpush.mjs");
+  const p = pushPayload("🎯 ".repeat(80), "🚀ğüş".repeat(400), "fikir");
+  assert.ok(Buffer.byteLength(p) <= 3000); assert.equal(JSON.parse(p).tag, "fikir");
+  const st = pushStatus({ subs: [{ endpoint: "https://web.push.apple.com/XYZ", keys: {} }], last: { ts: 1, res: [{ h: "a", st: 403, why: "BadJwtToken" }] } });
+  assert.equal(st.n, 1); assert.deepEqual(st.h, [subHash("https://web.push.apple.com/XYZ")]); assert.ok(!JSON.stringify(st).includes("XYZ"));
+  assert.equal(pushResTxt([{ status: 201 }, { status: 403, why: "BadJwtToken" }]), "✅ ⚠ 403 BadJwtToken");
+});

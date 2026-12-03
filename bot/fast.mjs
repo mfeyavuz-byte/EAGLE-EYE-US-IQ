@@ -25,6 +25,7 @@ import { tapeSyms, buildTape } from "./tape.mjs";
 import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
 import { writeFileSync as wfs } from "node:fs";
 import { loadUniverse } from "../spot/scan.mjs";
+import { pushStatus } from "./webpush.mjs";
 import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
@@ -375,7 +376,7 @@ async function panelStep(st, book, open) {
   TAPE ||= tapeSyms(loadUniverse());                                         // kayan şerit: SPY QQQ GLD SLV + en hacimli 100 (canlı fiyat)
   const tape = alpacaEnabled() ? buildTape(TAPE, await liveQuotes(TAPE).catch(() => ({}))) : null;
   const health = readHealth();
-  await publishPanel(buildSnapshot({ health, tape, feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
+  await publishPanel(buildSnapshot({ health, tape, push: pushStatus(), feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
     karne: [book ? fmtIdeaReport({ fast: book }, now) : null, readTaKarne()].filter(Boolean).join("\n\n") || null, paused: book ? pausedList(book.ideas, now) : [], open: openIdeas, recent: recentIdeas(book?.ideas, readTaRecent(), now), market: readMarket(), now }));
 }
 // Uzun yaşayan döngü: ~55 dk çalışır, sonra çıkar (iş akışı yeniden başlatır). FAST_ONCE=1 → tek tarama (test).

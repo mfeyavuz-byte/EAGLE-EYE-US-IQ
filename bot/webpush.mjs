@@ -44,23 +44,45 @@ export function parseSubCode(code) {
     return { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } };
   } catch { return null; }
 }
-export const writePushLocal = (vapid, subs, dead = []) => { try { writeFileSync(PUSH_FILE, JSON.stringify({ vapid, subs, dead })); } catch {} };
 export const readPushLocal = () => { try { return JSON.parse(readFileSync(PUSH_FILE, "utf8")); } catch { return null; } };
+// son gönderim sonucu (last) korunur: süreçler dosyayı yeniden yazınca teşhis kaybolmasın
+export const writePushLocal = (vapid, subs, dead = [], last = undefined) => {
+  try { const prev = last === undefined ? readPushLocal()?.last : last; writeFileSync(PUSH_FILE, JSON.stringify({ vapid, subs, dead: dead.slice(-20), ...(prev ? { last: prev } : {}) })); } catch {}
+};
+// cihaz kimliği: uç noktanın kısa özeti (uç noktanın kendisi yayınlanmaz) — site kendi aboneliğini bununla tanır
+export const subHash = endpoint => crypto.createHash("sha256").update(String(endpoint)).digest("base64url").slice(0, 10);
+// siteye/duruma: kaç cihaz, hangileri, son gönderim nasıl gitti (anahtar/uç nokta YOK)
+export function pushStatus(P = readPushLocal()) {
+  if (!P) return null;
+  return { n: P.subs?.length || 0, h: (P.subs || []).map(s => subHash(s.endpoint)), ...(P.last ? { last: P.last } : {}) };
+}
+const okSt = s => s >= 200 && s < 300;
+export const pushResTxt = r => r.map(x => (okSt(x.status) ? "✅" : `⚠ ${x.status || "ağ"}${x.why ? " " + x.why : ""}`)).join(" ");
+// yük sınırı: push servisleri ~4 KB üstünü reddeder (413) → gövde bayt olarak kırpılır
+export function pushPayload(title, body, tag, ts = Date.now()) {
+  let b = String(body || "").slice(0, 900), p;
+  while ((p = JSON.stringify({ title: String(title || "").slice(0, 120), body: b, tag, ts })) && Buffer.byteLength(p) > 3000) b = b.slice(0, Math.floor(b.length * 0.8));
+  return p;
+}
 
 // Gönder: tüm aboneliklere; dönüş: [{ endpoint, status }] (404/410 = abonelik bitmiş)
 export async function sendPush(title, body, { tag = "eagle", urgent = false } = {}) {
   const P = readPushLocal();
   if (!P?.vapid?.jwk || !P.subs?.length) return [];
-  const payload = JSON.stringify({ title: title.slice(0, 120), body: String(body || "").slice(0, 900), tag, ts: Date.now() });
+  const payload = pushPayload(title, body, tag);
   const out = [];
   for (const s of P.subs) {
     try {
-      const r = await fetch(s.endpoint, { method: "POST", body: encrypt(payload, s.keys.p256dh, s.keys.auth),
+      const r = await fetch(s.endpoint, { method: "POST", body: encrypt(payload, s.keys.p256dh, s.keys.auth), signal: AbortSignal.timeout(15e3),
         headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400", Urgency: urgent ? "high" : "normal", Authorization: vapidAuth(s.endpoint, P.vapid) } });
-      out.push({ endpoint: s.endpoint, status: r.status });
-    } catch (e) { out.push({ endpoint: s.endpoint, status: 0, err: e?.message }); }
+      let why = "";
+      if (!okSt(r.status)) { try { const t = await r.text(); why = (t.match(/"reason"\s*:\s*"([^"]+)"/)?.[1] || t).replace(/\s+/g, " ").slice(0, 60); } catch {} }
+      out.push({ endpoint: s.endpoint, status: r.status, ...(why ? { why } : {}) });
+    } catch (e) { out.push({ endpoint: s.endpoint, status: 0, why: String(e?.message || e).slice(0, 60) }); }
   }
   const dead = out.filter(x => x.status === 404 || x.status === 410).map(x => x.endpoint);
-  if (dead.length) writePushLocal(P.vapid, P.subs.filter(s => !dead.includes(s.endpoint)), [...(P.dead || []), ...dead]);
+  const last = { ts: Date.now(), tag, res: out.map(x => ({ h: subHash(x.endpoint), st: x.status, ...(x.why ? { why: x.why } : {}) })) };
+  if (!out.some(x => okSt(x.status))) console.error("[push] gönderilemedi:", pushResTxt(out));
+  writePushLocal(P.vapid, P.subs.filter(s => !dead.includes(s.endpoint)), [...(P.dead || []), ...dead], last);
   return out;
 }

@@ -91,7 +91,7 @@ async function duyuruRequest(st) {
   if (!r?.id || !r.text || (st.reqDone ||= {})[r.id]) return;
   if (await sendTG(r.text, { panel: "duyuru" })) { st.reqDone[r.id] = Date.now(); console.log(`[Duyuru] ${r.id} gönderildi`); }
 }
-import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush } from "./webpush.mjs";
+import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
@@ -455,15 +455,15 @@ export async function userCommand(st, cmd, args) {
     if (a0 === "kapat") { st.pushSubs = []; writePushLocal(st.vapid, []); await sendTG("🔕 Telefon bildirimleri kapatıldı."); return true; }
     if (a0 === "test" || !a0) {
       const r = st.pushSubs?.length ? await sendPush("🔔 EAGLE-EYE test", "Telefon bildirimleri çalışıyor.") : [];
-      await sendTG(st.pushSubs?.length ? `🔔 ${st.pushSubs.length} cihaza test gönderildi: ${r.map(x => x.status === 201 || x.status === 200 ? "✅" : `⚠ ${x.status}`).join(" ")}`
-        : "🔔 Henüz kayıtlı cihaz yok. Sitede Karne → 🔔 Bildirimleri aç → çıkan kodu /bildirim KOD olarak gönder."); return true;
+      await sendTG(st.pushSubs?.length ? `🔔 ${st.pushSubs.length} cihaza test gönderildi: ${pushResTxt(r)}` + (r.some(x => x.status === 403 || x.status === 401) ? "\n⚠ 403/401 = cihazdaki abonelik eski anahtarla yapılmış → sitede 🔔 Bildirimleri aç'a tekrar bas, yeni kodu gönder." : "")
+        : "🔔 Henüz kayıtlı cihaz yok. Sitede Backtest → 🔔 Bildirimleri aç → çıkan kodu /bildirim KOD olarak gönder."); return true;
     }
     const sub = parseSubCode(args.join(""));
     if (!sub) { await sendTG("⚠ Kod okunamadı. Sitedeki kodu eksiksiz kopyalayıp /bildirim KOD olarak gönder."); return true; }
     st.pushSubs = [...(st.pushSubs || []).filter(s => s.endpoint !== sub.endpoint), sub].slice(-5);
     writePushLocal(st.vapid, st.pushSubs);
     const r = await sendPush("🔔 EAGLE-EYE bildirimleri açık", "Önemli fikirler, çıkışlar ve formasyonlar artık telefonuna gelecek.");
-    await sendTG(`🔔 Cihaz eklendi (${st.pushSubs.length}/5). Test bildirimi: ${r.some(x => x.status === 201 || x.status === 200) ? "✅ gönderildi" : "⚠ gönderilemedi (" + r.map(x => x.status).join(",") + ")"}. Kapatmak için: /bildirim kapat`);
+    await sendTG(`🔔 Cihaz eklendi (${st.pushSubs.length}/5). Test bildirimi: ${r.some(x => x.status === 201 || x.status === 200) ? "✅ gönderildi" : "⚠ gönderilemedi: " + pushResTxt(r)}. Kapatmak için: /bildirim kapat`);
     return true;
   }
   if (cmd === "/model10") { await sendTG(st.aim ? fmtAim(st.aim) : "🧠 Model portföy bir sonraki taramada kurulur (sonra her hafta, ilk işlem günü 10:00 NY sonrası yenilenir)."); return true; }
@@ -677,7 +677,7 @@ const HELP = [
   "/ayarlar — hangi mesajlar gelsin (aç/kapat) · /hesap 25000 1 — hesap ve işlem başı risk % → mesajlarda kontrat sayısı",
   "Teknik formasyonlar (Elliott, düşen trend kırılımı, dipten dönüş) ve 200 haftalık ortalama uyarıları her gün 15:30 NY'de (kapanışa 30 dk kala; TR kışın 23:30, yazın 22:30) otomatik gelir",
   "Piyasa panosu: temalar ve VIX/risk radarı sabah mesajında · olağandışı opsiyon hacmi 14:30 NY · içeriden toplu alımlar sabah · takvim Pazartesi",
-  "/bildirim KOD — telefona doğrudan bildirim (sitede Karne → 🔔) · /bildirim test · /bildirim kapat",
+  "/bildirim KOD — telefona doğrudan bildirim (sitede Backtest → 🔔) · /bildirim test · /bildirim kapat",
   "/model10 — yapay zekâ model portföyü (10 hisse, haftalık) · /trade — trade portföyü (vadeye göre) · /opsiyonlar — vadeye göre en iyi opsiyon fikirleri + opsiyon karnesi",
   "/lig — strateji ligi (bütün motorların son 90 gün gerçek sonucu) · /izle [SEMBOL…] — izleme listen (bildirim) · /izlebirak SEMBOL",
   "/zincir SEMBOL — opsiyon zinciri özeti (en yakın 2 vade, ATM ± 2 strike) · /seviye — SPY/QQQ gamma seviyeleri, beklenen hareket, P/C",
@@ -970,6 +970,7 @@ async function handleCommands(st, ivStore, ctx) {
           return `🔑 Alpaca anahtarı: ✅ tanımlı · paper hesap: ${acc ? `✅ okundu (sanal bakiye $${Math.round(+acc.equity).toLocaleString("en-US")})` : `⚠ okunamadı (${String(paperState.lastErr || "?").slice(0, 60)})`} · otomatik paper işlem: ${paperEnabled() ? "açık" : "kapalı (PAPER_TRADE=1 değil)"}`; })(),
         `🧠 Yapay zekâ: ${!aiEnabled() ? "❌ ANTHROPIC_API_KEY tanımlı değil (yorum ve Model 10 seçimi nicel)" : `✅ anahtar var${aiState.lastOk ? ` · son başarı ${fmtTR(new Date(aiState.lastOk))}` : ""}${aiState.lastErr ? ` · ⚠ son hata: ${aiState.lastErr}` : ""}`}${st.aim ? ` · Model 10: ${st.aim.by === "ai" ? "yapay zekâ seçimi" : `nicel${st.aim.aiErr ? ` (${st.aim.aiErr})` : ""}`}` : ""}`,
         "Kaynaklar: hisse canlı fiyat = Alpaca IEX · günlük mumlar = Alpaca SIP (15 dk gecikmeli; yoksa Yahoo) · opsiyon zinciri = Yahoo (~15 dk gecikmeli) · haber = Alpaca/Benzinga · Investing.com kullanılmaz.",
+        (ps => `🔔 Telefon bildirimi: ${ps?.n ? `${ps.n} cihaz${ps.last ? ` · son gönderim ${fmtTR(new Date(ps.last.ts))} TR ${ps.last.res.map(x => (x.st >= 200 && x.st < 300 ? "✅" : `⚠ ${x.st || "ağ"}${x.why ? " " + x.why : ""}`)).join(" ")}` : " · henüz gönderim yok"}` : "kayıtlı cihaz yok (sitede Backtest → 🔔 Bildirimleri aç → kodu /bildirim KOD)"}${process.env.NTFY_TOPIC ? " · ntfy açık" : ""}`)(pushStatus()),
         `IV geçmişi: ${Object.keys(ivStore).length} sembol · son kayıt ${st.lastIvDay || "yok"}`,
         `AL kuralı: momentum en iyi %${Math.round((1 - CFG.MOM_TOP) * 100)} · zirvenin %${Math.round((1 - CFG.HI52_MAX) * 100)}–${Math.round((1 - CFG.HI52_MIN) * 100)} altı · hacim ≥ ${usd(CFG.MIN_DVOL / 1e6)}M`,
         `Opsiyon: yalnız alım · put ${OCFG.PUTS ? "açık" : "kapalı"} · çıkış ${OCFG.LONG_TP != null ? "+%" + Math.round(OCFG.LONG_TP * 100) : "hedefsiz"} / ${OCFG.LONG_SL != null ? "−%" + Math.round(OCFG.LONG_SL * 100) : "stopsuz"} / ${OCFG.LONG_DTE}g`,
