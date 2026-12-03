@@ -1,0 +1,14 @@
+// CANLI DURUM (yalnız raw gist — API sınırı yok): node tools/live.mjs
+import { execSync } from "node:child_process";
+const RAW = "https://gist.githubusercontent.com/mfeyavuz-byte/96ad8dc821abd7e50c12ececfba5f8f9/raw", now = Date.now(), dk = t => (t ? Math.round((now - t) / 60e3) + " dk" : "—");
+const j = async f => { try { return await (await fetch(`${RAW}/${f}?t=${now}`)).json(); } catch { return null; } };
+const sh = c => { try { return execSync(c, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "?"; } };
+const [p, sc] = await Promise.all([j("panel.json"), j("scan.json")]);
+if (!p) { console.log("❌ panel.json okunamadı"); process.exit(1); }
+sh("git fetch -q origin");
+const head = sh("git rev-parse --short HEAD"), org = sh("git rev-parse --short origin/main"), ahead = sh("git rev-list --count origin/main..HEAD"), live = p.market?.ver?.sha;
+console.log(`Site verisi: ${dk(p.ts)} önce · tarama verisi: ${dk(sc?.ts)} önce (${sc?.n ?? "?"} hisse)`);
+for (const [k, l] of [["run", "tarama 10dk"], ["idx", "15dk plan"], ["fast", "hızlı 30sn"], ["cmd", "komut 20sn"]]) { const h = p.health?.[k]; console.log(`  ${h?.ok === false ? "⚠" : "✓"} ${l}: ${dk(h?.ts)} önce${h?.err ? " · " + h.err : ""}`); }
+console.log(`Bot sürümü ${live || "?"} · origin ${org} · yerel ${head}${+ahead ? ` · ⚠ ${ahead} commit push bekliyor (GitHub Desktop → Push origin)` : ""}${live && org.startsWith(live) ? " ✓ canlı = son kod" : live ? " ⚠ canlı eski kodda (yeni kod ≤2 dk'da yüklenir)" : ""}`);
+const P = p.push; console.log(P ? `Bildirim: ${P.n} cihaz${P.last ? ` · son gönderim ${dk(P.last.ts)} önce ${P.last.res.map(x => (x.st >= 200 && x.st < 300 ? "✅" : `⚠${x.st}${x.why ? " " + x.why : ""}`)).join(" ")}` : ""}` : "Bildirim: durum yok (eski bot)");
+console.log(`Feed: ${p.feed?.length ?? 0} mesaj · son: ${dk(p.feed?.at(-1)?.ts)} önce [${p.feed?.at(-1)?.cat ?? "-"}]`);
