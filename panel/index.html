@@ -125,6 +125,7 @@
 <header><img class="logo" src="logo.png" alt=""><h1>EAGLE EYE: <b>US IQ</b></h1><span id="st" class="pill">yükleniyor…</span><button id="nBtn" class="tbtn" aria-label="Bildirimler">🔔<span id="nBadge" class="nb" style="display:none"></span></button></header>
 <div id="tape" class="tape"><div id="tapeIn" class="tape-in"></div></div>
 <div id="sess" class="sess"></div>
+<div id="pushBan"></div>
 <div class="gs"><input id="gq" type="search" placeholder="🔍 Hisse ara — AAPL, NVDA, SPY…" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><div id="gdrop" class="gdrop"></div></div>
 </div>
 <main>
@@ -311,7 +312,7 @@ function render(p) {
     block(feed, "gunsonu", "Gün sonu", "Kapanıştan sonra gelir.") +
     (feed.some(x => x.cat === "karne") ? `<h2>Durdurma bildirimleri</h2>` + feed.filter(x => x.cat === "karne").slice(-5).reverse().map(x => card(x)).join("") : "") +
     `<h2>🔔 Telefon bildirimleri</h2><div class="card"><div class="txt">Önemli fikirler, çıkışlar ve formasyonlar telefonuna doğrudan bildirim olarak gelsin.</div>
-      <div id="pushSt" class="t" style="margin:6px 0"></div><button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut"></div></div>` +
+      <div id="pushSt" class="t" style="margin:6px 0"></div><button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut">${PUSH_OUT}</div></div>` +
     (MK.optk?.all?.n ? `<h2>Opsiyon karnesi</h2><div class="card"><div class="stats">${stat("Kapanan", MK.optk.all.n)}${stat("Kazanan", "%" + Math.round(MK.optk.all.win * 100))}${stat("Ort.", pct(MK.optk.all.avg), sg(MK.optk.all.avg))}</div></div>` : "") +
     `<p class="note">${MK.ver ? `Bot sürümü ${esc(MK.ver.sha)} · son yazım ${ago(MK.ver.ts)}` : "Bot eski sürümle çalışıyor — yeni kod birkaç dakika içinde yüklenir"} · site ${SITE_V}</p>` +
     `<p class="note">Telegram'daki bot mesajlarının aynısı · yalnız piyasa fikirleri (hesap ve pozisyon bilgisi yok)</p>`;
@@ -640,7 +641,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".gs")) gd.style
 const u8 = b => { const s = atob(b.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
 const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 // BU CİHAZ: abonelik var mı, botun listesinde mi (uç noktanın kısa özeti ile), son gönderim nasıl gitti
-let myPush = null;                                                            // { h, stale } | { none: true } | null (bilinmiyor)
+let myPush = null, PUSH_OUT = "", PUSH_CODE = "";                    // kod kutusu dakikalık yeniden çizimde kaybolmasın                                                            // { h, stale } | { none: true } | null (bilinmiyor)
 async function pushCheck() {
   try {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
@@ -652,10 +653,26 @@ async function pushCheck() {
     myPush = { h, stale: !!(k && key && b64bytes(new Uint8Array(k)) !== b64bytes(u8(key))) }; pushSt();
   } catch {}
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-pb]"); if (!b) return;
+  if (b.dataset.pb === "later") { try { localStorage.setItem("pushBan", String(Date.now() + 7 * 864e5)); } catch {} pushSt(); return; }
+  document.querySelector('nav button[data-s="backtest"]')?.click(); setTimeout(() => { $("#pushBtn")?.scrollIntoView({ block: "center" }); enablePush(); }, 50);
+});
+// bildirime dokunulduysa (servis çalışanının bıraktığı kalıcı istek) o bildirimi aç — 10 dk içinde, bir kez
+async function openPending() {
+  try { if (!("caches" in window)) return; const c = await caches.open("eagle-us-open"), r = await c.match("open.json"); if (!r) return;
+    const o = await r.json(); await c.delete("open.json"); if (o?.id && Date.now() - (o.t || 0) < 10 * 60e3) location.hash = "#/n/" + encodeURIComponent(o.id); } catch {}
+}
 const b64bytes = a => btoa(String.fromCharCode(...a));
 function pushSt() {
-  const el = $("#pushSt"); if (!el) return;
   const P = last?.push, perm = "Notification" in window ? Notification.permission : "yok", mine = myPush?.h && P?.h?.includes(myPush.h);
+  if (mine && PUSH_OUT) { PUSH_OUT = ""; const o = $("#pushOut"); if (o) o.innerHTML = ""; }
+  // ÜST UYARI (BIST'teki gibi): ana ekran uygulamasında bu cihaz bildirime kayıtlı değilse her sekmede küçük kart · "Sonra" = 7 gün gizle
+  const ban = $("#pushBan"), app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  let snooze = 0; try { snooze = +localStorage.getItem("pushBan") || 0; } catch {}
+  if (ban) ban.innerHTML = app && P && last?.market?.vapid && !mine && perm !== "denied" && Date.now() > snooze && (myPush?.none || (myPush?.h && !mine))
+    ? `<div class="card" style="margin:6px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between"><span>🔔 Telefon bildirimleri bu cihazda kapalı</span><span><button class="pbtn" data-pb="on">Aç</button> <button class="pbtn" data-pb="later">Sonra</button></span></div>` : "";
+  const el = $("#pushSt"); if (!el) return;
   const L = P?.last, lr = L ? L.res.find(x => x.h === myPush?.h) || L.res[0] : null, okS = x => x?.st >= 200 && x?.st < 300;
   el.innerHTML = [
     perm === "denied" ? "⛔ Bildirim izni kapalı — telefon Ayarlar → Bildirimler → EAGLE EYE'dan aç." :
@@ -667,7 +684,7 @@ function pushSt() {
   ].filter(Boolean).join("<br>");
 }
 async function enablePush() {
-  const out = $("#pushOut"), say = h => { out.innerHTML = h; };
+  const say = h => { PUSH_OUT = h; const o = $("#pushOut"); if (o) o.innerHTML = h; };
   const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
     return say(ios && !standalone ? "📲 iPhone'da önce Safari → Paylaş → <b>Ana Ekrana Ekle</b>, sonra ana ekrandaki simgeden açıp tekrar dene (iOS 16.4+)." : "Bu tarayıcı bildirim desteklemiyor.");
@@ -681,13 +698,18 @@ async function enablePush() {
     if (sub && k && b64bytes(new Uint8Array(k)) !== b64bytes(u8(key))) { await sub.unsubscribe().catch(() => {}); sub = null; }   // bot anahtarı değişmiş → yeni abonelik
     sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
     pushCheck();
-    const code = "/bildirim " + b64u(JSON.stringify(sub.toJSON()));
+    const code = PUSH_CODE = "/bildirim " + b64u(JSON.stringify(sub.toJSON())), bot = last?.market?.botUser;
     say(`<div class="t" style="margin:6px 0">Son adım: bu satırı kopyala ve Telegram'da bota gönder.</div><textarea readonly style="width:100%;height:84px;font:12px monospace;border:1px solid var(--line);border-radius:8px;padding:6px">${esc(code)}</textarea>
-      <button id="pushCopy" class="pbtn">📋 Kopyala</button>`);
-    $("#pushCopy").onclick = async () => { try { await navigator.clipboard.writeText(code); $("#pushCopy").textContent = "✅ Kopyalandı"; } catch { out.querySelector("textarea").select(); } };
+      <button id="pushCopy" class="pbtn">📋 Kopyala${bot ? " + ✈️ Telegram'ı aç" : ""}</button><div class="t" style="margin:6px 0">Telegram'da sohbete yapıştırıp gönder; bot "Cihaz eklendi ✅" der ve test bildirimi gelir.</div>`);
   } catch (e) { say("Abonelik oluşturulamadı: " + esc(e.message || e)); }
 }
-document.addEventListener("click", e => { if (e.target.closest("#pushBtn")) enablePush(); });
+document.addEventListener("click", async e => {
+  if (e.target.closest("#pushBtn")) return enablePush();
+  const cp = e.target.closest("#pushCopy"); if (!cp || !PUSH_CODE) return;
+  let ok = false; try { await navigator.clipboard.writeText(PUSH_CODE); ok = true; } catch { $("#pushOut textarea")?.select(); }
+  cp.textContent = ok ? "✅ Kopyalandı" : "Kodu seçip kopyala";
+  const bot = last?.market?.botUser; if (ok && bot) setTimeout(() => { location.href = `https://t.me/${encodeURIComponent(bot)}`; }, 400);   // ✈️ tek dokunuş: bot sohbeti açılır
+});
 
 // ---------- BİLDİRİM KUTUSU: telefona gelen bildirimler cihazda saklanır (IndexedDB, sw.js ile ortak) · 🔔 → liste → dokun → aç ----------
 // Uygulama kapalıyken kaçan ya da bildirimi açık olmayan cihazlar için bot mesaj akışındaki aynı türler de kutuya eklenir.
@@ -779,6 +801,7 @@ async function load() {
         if (!HREF) HREF = await fetch(`${RAW}/histref.json?t=${Math.floor(t / 3600e3)}`, { cache: "no-cache" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
         if (t - scanAt > 10 * 60e3) { scanAt = t; const sc = await fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
           if (sc?.rows?.length) { SCAN = sc; try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} renderScan(); } }
+        if (last?.ts === p.ts) { status(p); return; }                          // veri değişmediyse yeniden çizme (açık liste/arama bozulmasın)
         last = p; try { localStorage.setItem("panel", JSON.stringify(p)); } catch {} render(p); status(p); return;
       }
     }
@@ -805,7 +828,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v33";
+const SITE_V = "v34";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -833,7 +856,7 @@ function usSession(now = new Date()) {
 }
 const sessTick = () => { const el = document.getElementById("sess"); if (el) el.innerHTML = `🇺🇸 ${usSession()} · TR ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}`; };
 sessTick(); setInterval(sessTick, 30e3);
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").then(() => pushCheck()).catch(() => {}); document.addEventListener("visibilitychange", () => { if (!document.hidden) pushCheck(); }); }
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").then(() => pushCheck()).catch(() => {}); openPending(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { pushCheck(); openPending(); } }); }
 </script>
 </body>
 </html>

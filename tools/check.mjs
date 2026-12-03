@@ -1,0 +1,32 @@
+// TEK KOMUT KONTROL (elle ve her push'ta GitHub'da): node tools/check.mjs
+// Sözdizimi (tüm .mjs + site betikleri + sw.js) · JSON dosyaları · site/sw sürüm eşitliği · satır ortası // yorum tuzağı · sır sızıntısı.
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+const R = new URL("..", import.meta.url).pathname, T = mkdtempSync(join(tmpdir(), "chk-"));
+let fail = 0, n = 0;
+const ok = (c, m) => { n++; if (!c) { fail++; console.log("  ✗ " + m); console.log("::error::kontrol: " + String(m).replace(/\n/g, " | ").slice(0, 600)); } };
+const syn = (f, label) => { try { execFileSync(process.execPath, ["--check", f], { stdio: "pipe" }); ok(true, label); } catch (e) { ok(false, label + "\n" + String(e.stderr).slice(0, 600)); } };
+const DIRS = ["bot", "spot", "options", "research", "core", "data", "universe", "tools", "test"].filter(d => existsSync(R + d));
+const mjs = DIRS.flatMap(d => readdirSync(R + d).filter(f => f.endsWith(".mjs")).map(f => d + "/" + f));
+for (const f of mjs) syn(R + f, f);
+syn(R + "panel/sw.js", "panel/sw.js");
+const html = readFileSync(R + "panel/index.html", "utf8");
+[...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].forEach((m, i) => { const f = join(T, `site.${i}.mjs`); writeFileSync(f, m[1]); syn(f, `panel/index.html betik ${i + 1}`); });
+for (const d of DIRS.concat(["panel"])) for (const f of readdirSync(R + d).filter(f => f.endsWith(".json"))) {
+  try { JSON.parse(readFileSync(R + d + "/" + f, "utf8")); ok(true, f); } catch (e) { ok(false, `${d}/${f} JSON bozuk: ${e.message}`); }
+}
+const sw = readFileSync(R + "panel/sw.js", "utf8").match(/eagle-us-panel-(v\d+)/)?.[1], sv = html.match(/const SITE_V = "(v\d+)"/)?.[1];
+ok(sw && sw === sv, `site sürümü (${sv}) = sw önbellek sürümü (${sw}) — farklıysa telefon eski görünümü açar`);
+// satır ORTASINA konan // yorumu arkasındaki kodu yutar (BIST'te endeks SAT uyarısı her 15 dk gelmişti)
+for (const f of mjs.filter(f => !f.startsWith("test/"))) readFileSync(R + f, "utf8").split("\n").forEach((l, i) => {
+  const c = l.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""'), k = c.indexOf("//");
+  if (k > 0 && /\/\/ [^\n]*?(\bconst [A-Za-z_$]+ =|\bif \(|\breturn\b [^\s]|\bawait [A-Za-z_$]+\()/.test(c.slice(k)) && !/https?:$/.test(c.slice(0, k))) ok(false, `${f}:${i + 1} yorum kodu yutuyor olabilir: ${l.trim().slice(0, 120)}`);
+});
+// sır sızıntısı: depo herkese açık
+const SECRET = /(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-ant-[A-Za-z0-9-]{20,}|\b\d{9,10}:AA[A-Za-z0-9_-]{30,}|PK[A-Z0-9]{18}\b|"d"\s*:\s*"[A-Za-z0-9_-]{43}")/;
+for (const f of [...mjs, "panel/index.html", "panel/sw.js", ...readdirSync(R + ".github/workflows").map(x => ".github/workflows/" + x)])
+  { const m = readFileSync(R + f, "utf8").match(SECRET); if (m) ok(false, `${f}: sır olabilecek değer (${m[0].slice(0, 8)}…)`); }
+console.log(fail ? `\n❌ ${fail}/${n} BAŞARISIZ` : `\n✅ KONTROL GEÇTİ (${n} madde)`);
+process.exit(fail ? 1 : 0);

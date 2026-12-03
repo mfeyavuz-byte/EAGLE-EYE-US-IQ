@@ -1,0 +1,27 @@
+name: Kontrol (her push)
+# Her push'ta: sözdizimi + sürüm eşitliği + sır taraması (tools/check.mjs) · tüm testler · site duman testi (jsdom, gerçek veri).
+# Kırmızı ✗ = hatalı kod çıktı → düzeltilmeli. Botun döngüsünü (scan.yml) ETKİLEMEZ.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Sözdizimi · sürüm · sır
+        run: node tools/check.mjs
+      - name: Testler
+        run: npm test
+      - name: Site duman testi
+        run: npm i --prefix /tmp/jd jsdom@24 --no-audit --no-fund --silent && JSDOM_DIR=/tmp/jd node tools/smoke.mjs

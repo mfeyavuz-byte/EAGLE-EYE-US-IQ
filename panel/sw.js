@@ -1,7 +1,7 @@
 // Ağ önce: sayfa her açılışta güncel; çevrimdışıyken son kopya. Veri (api.github.com) ASLA önbelleğe alınmaz.
-const C = "eagle-us-panel-v33";
+const C = "eagle-us-panel-v34", OPEN = "eagle-us-open";              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "manifest.json", "icon-192.png", "logo.png"]))); });
-self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== OPEN).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
@@ -29,8 +29,9 @@ self.addEventListener("push", e => {
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const id = e.notification.data?.id, url = "./" + (id ? "#/n/" + encodeURIComponent(id) : "");
-  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
+  // KALICI İSTEK: iOS'ta anlık mesaj / açılış adresi kaybolabiliyor → açılacak bildirim önbelleğe yazılır, uygulama açılınca/öne gelince okur
+  e.waitUntil(caches.open(OPEN).then(c => c.put("open.json", new Response(JSON.stringify({ id, t: Date.now() }), { headers: { "Content-Type": "application/json" } }))).catch(() => {}).then(() => clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
     for (const w of ws) if ("focus" in w) { if (id) w.postMessage({ open: id }); return w.focus(); }
     return clients.openWindow(url);
-  }));
+  })));
 });
