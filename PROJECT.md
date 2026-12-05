@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — Hız: grafik geçmişi gzip+base64, SW önbelleği (eagle-us-hist), pointerdown ön yükleme; histOf eski taramayı beklemeden çizer.
 - **2026-12-06** — Gizlilik: PANEL_KEY secret'ı varsa açık gist'teki panel/tarama/temel veri şifreli; site anahtarı bir kez sorar; noindex. Secret eklenene kadar yayın düz (kırılma yok).
 - **2026-12-06** — Skill'ler, kancalar (prompt yönlendirici, oturum başı durum, önizleme) ve istek defteri depoya alındı; CLAUDE.local.md → CLAUDE.md; SKILLS.md.
 - **2026-12-06** — Sektör görünümü birleşti; Haberler (FT/WSJ/Bloomberg/BBC RSS, yalnız başlık); en iyi opsiyon listesinde Δ ve günlük Θ; Telegram menü düğmesi siteyi açar (Mini App); research/emtia.mjs + emtia-research.yml (ilk ölçüm: yalnız Gümüş geçti); sektör içi değerleme yüzdeliği; hist.yml her iş günü 22:20 UTC.

@@ -521,13 +521,20 @@ let HREF = null, SYMS = new Set(), prevTab = "hisse";
 const HB = {}, STOP = new Set(["ALL", "ON", "IT", "NOW", "KEY", "ARE", "ANY", "LOW", "BIG", "CAT", "AL", "SAT", "CALL", "PUT", "VWAP", "RSI", "ATR", "ETF", "NY", "TR", "USD", "VIX", "AI", "DIV", "ABC", "TLB", "DIP", "EW", "GEX"]);
 const bucketOf = sym => { let h = 0; for (const ch of String(sym)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 32; };
 const linkSyms = html => (SYMS.size ? html.replace(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/g, (m, x) => (SYMS.has(x) && !STOP.has(x) ? `<a class="sym-l" href="#/h/${x}">${x}</a>` : m)) : html);
+// Grafik geçmişi parçası: gzip+base64 ({z:1}) ya da eski düz biçim; servis çalışanı önbellekten anında verir (arka planda tazeler)
+const unz = async b64 => JSON.parse(await new Response(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+const histBucket = b => fetch(HREF.local ? `${HREF.local}h_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/h_${b}.json`).then(r => (r.ok ? r.json() : {})).then(j => (j?.z ? unz(j.b) : j)).catch(() => ({}));
+// Dokunuşta ön yükleme: hisse bağlantısına parmak değdiği an grafik parçası inmeye başlar (~100–300 ms kazanç)
+document.addEventListener("pointerdown", e => { const a = e.target.closest?.('a[href^="#/h/"]'); if (!a) return; const s = a.getAttribute("href").slice(4);
+  hrefReady().then(h => { if (h?.id || h?.local) { const b = String(bucketOf(s)).padStart(2, "0"); HB[b] ||= histBucket(b); } }); }, { passive: true });
 async function histOf(sym) {
   await hrefReady();
-  if (!SCAN?.ts || Date.now() - SCAN.ts > 6 * 3600e3) await Promise.race([scanFetch(), new Promise(r => setTimeout(r, 8000))]);
+  if (!SCAN?.rows?.length) await Promise.race([scanFetch(), new Promise(r => setTimeout(r, 8000))]);   // tarama hiç yoksa bekle; eskiyse beklemeden çiz (geçmiş artık günlük)
+  else if (Date.now() - (SCAN.ts || 0) > 6 * 3600e3) scanFetch();
   let pts = [];
   if ((HREF?.id && HREF.owner) || HREF?.local) {
     const b = String(bucketOf(sym)).padStart(2, "0");
-    HB[b] ||= fetch(HREF.local ? `${HREF.local}h_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/h_${b}.json`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+    HB[b] ||= histBucket(b);
     const h = (await HB[b])[sym];
     if (h?.c?.length) { let d = h.t0; pts.push({ t: d * 864e5, c: h.c[0] }); h.dt.forEach((x, i) => { d += x; pts.push({ t: d * 864e5, c: h.c[i + 1] }); }); }
   }
@@ -977,7 +984,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v40";
+const SITE_V = "v41";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

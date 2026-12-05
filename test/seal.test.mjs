@@ -31,3 +31,10 @@ test("yayın: anahtar varken panel/tarama/temel şifreli + düz status.json (fik
   } finally { if (old === undefined) delete process.env.PANEL_KEY; else process.env.PANEL_KEY = old; }
   assert.equal(JSON.parse(sealFiles("panel.json", obj)["panel.json"].content).enc, undefined);
 });
+test("grafik geçmişi parçası gzip+base64 ({z:1}) site DecompressionStream ile açılır", async () => {
+  const { gzipSync } = await import("node:zlib"), obj = { AAPL: { t0: 1, dt: [1, 2], c: [1.5, 2.5, 3] } };
+  const j = { z: 1, b: gzipSync(Buffer.from(JSON.stringify(obj)), { level: 9 }).toString("base64") };
+  const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8"); assert.ok(html.includes("j?.z ? unz(j.b) : j"));
+  const out = JSON.parse(await new Response(new Blob([Uint8Array.from(atob(j.b), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  assert.deepEqual(out, obj);
+});

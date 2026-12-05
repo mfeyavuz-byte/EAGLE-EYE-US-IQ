@@ -7,6 +7,7 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { bucketOf, HIST_BUCKETS, encodeHist } from "../bot/history.mjs";
 import { X10 } from "../bot/terminal.mjs";
+import { gzipSync } from "node:zlib";
 
 const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
 if (!TOKEN || !PID) { console.log("SONUÇ\nGist anahtarı/panel kimliği yok → atlandı."); process.exit(0); }
@@ -29,7 +30,7 @@ if (!gid) gid = (await api("/gists", { method: "POST", body: JSON.stringify({ de
 let bytes = 0;
 for (let k = 0; k < HIST_BUCKETS; k += 8) {                                // 8'er parça → istek başına ~2–3 MB
   const files = {};
-  for (let j = k; j < Math.min(HIST_BUCKETS, k + 8); j++) { const c = JSON.stringify(B[j]); bytes += c.length; files[`h_${String(j).padStart(2, "0")}.json`] = { content: c }; }
+  for (let j = k; j < Math.min(HIST_BUCKETS, k + 8); j++) { const c = JSON.stringify({ z: 1, b: gzipSync(Buffer.from(JSON.stringify(B[j])), { level: 9 }).toString("base64") }); bytes += c.length;   /* site: DecompressionStream */ files[`h_${String(j).padStart(2, "0")}.json`] = { content: c }; }
   await api(`/gists/${gid}`, { method: "PATCH", body: JSON.stringify({ files }) });
 }
 const owner = (await api(`/gists/${gid}`)).owner?.login;

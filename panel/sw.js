@@ -1,9 +1,15 @@
 // Ağ önce: sayfa her açılışta güncel; çevrimdışıyken son kopya. Veri (api.github.com) ASLA önbelleğe alınmaz.
-const C = "eagle-us-panel-v40", OPEN = "eagle-us-open";              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
+const HIST = "eagle-us-hist";                                         // grafik geçmişi parçaları (sürüm güncellemesinde silinmez)
+const C = "eagle-us-panel-v41", OPEN = "eagle-us-open";              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "manifest.json", "icon-192.png", "logo.png"]))); });
-self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== OPEN).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== OPEN && k !== HIST).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
+  if (e.request.method === "GET" && u.hostname === "gist.githubusercontent.com" && /\/h_\d\d\.json$/.test(u.pathname)) {   // önbellekten anında, ağdan tazele
+    const net = caches.open(HIST).then(c => fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }));
+    e.respondWith(caches.open(HIST).then(c => c.match(e.request)).then(hit => { if (hit) { e.waitUntil(net.catch(() => {})); return hit; } return net; }).catch(() => fetch(e.request)));
+    return;
+  }
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.endsWith("version.json")) return;   // sürüm denetimi her zaman ağdan
   // ağ önce, ama ağ 2,5 sn'de cevap vermezse önbellekteki kopya hemen açılır (ağ cevabı yine önbelleği tazeler)
   const net = fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); } return r; });
