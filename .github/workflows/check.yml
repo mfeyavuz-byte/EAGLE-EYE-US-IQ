@@ -24,4 +24,6 @@ jobs:
       - name: Testler
         run: npm test
       - name: Site duman testi
+        env:
+          PANEL_KEY: ${{ secrets.PANEL_KEY }}
         run: npm i --prefix /tmp/jd jsdom@24 --no-audit --no-fund --silent && JSDOM_DIR=/tmp/jd node tools/smoke.mjs

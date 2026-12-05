@@ -2,6 +2,8 @@
 // yakalanmamış hata var mı bakar. Kullanım: JSDOM_DIR=<jsdom@24 kurulu klasör> node tools/smoke.mjs   (GitHub'da check.yml kurar)
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pbkdf2Sync } from "node:crypto";
+import { SEAL } from "../bot/seal.mjs";
 const ann = m => console.log("::error::" + String(m).replace(/\n/g, " | ").slice(0, 900));
 process.on("uncaughtException", e => { ann("yakalanmamış: " + (e?.stack || e)); process.exit(1); });
 process.on("unhandledRejection", e => { ann("yakalanmamış söz: " + (e?.stack || e)); process.exit(1); });
@@ -21,12 +23,21 @@ const dom = new JSDOM(html, { runScripts: "dangerously", pretendToBeVisual: true
     Object.defineProperty(w.navigator, "serviceWorker", { value: { register: async () => ({}), ready: Promise.resolve({ pushManager: { getSubscription: async () => null } }), addEventListener() {} } });
     w.PushManager = class {}; w.Notification = class { static permission = "default"; static requestPermission = async () => "default"; };
     w.CSS = { escape: x => String(x).replace(/[^\w-]/g, c => "\\" + c), supports: () => true };
+    for (const k of ["Response", "Blob", "DecompressionStream", "TextEncoder"]) w[k] = globalThis[k];
+    Object.defineProperty(w, "crypto", { value: globalThis.crypto, configurable: true });
+    if (process.env.PANEL_KEY) w.localStorage.setItem("pk", pbkdf2Sync(process.env.PANEL_KEY, SEAL.SALT, SEAL.ITER, 32, "sha256").toString("base64"));   // CI: secrets.PANEL_KEY
     w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = () => {};
     w.caches = { open: async () => ({ match: async () => undefined, put: async () => {}, delete: async () => {} }) };
   } });
 const w = dom.window, d = w.document, sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 20000) => { for (let t = 0; t < ms && !f(); t += 250) await sleep(250); return f(); };
 const T = id => d.getElementById(id)?.textContent || "";
+// Şifreli yayın + anahtar yok (yerel): yalnız kilit ekranı ve betik hatası denetlenir
+await until(() => d.getElementById("lock")?.classList.contains("on") || (d.getElementById("st")?.textContent || "").length && !/yükleniyor/.test(T("st")), 20000);
+if (d.getElementById("lock")?.classList.contains("on")) {
+  const okL = !errs.length; console.log(`  ✓ 🔒 yayın şifreli, anahtar yok → kilit ekranı açıldı (veri kontrolleri için PANEL_KEY ortam değişkeni)\n  ${okL ? "✓" : "✗"} sayfa betik hatası yok${okL ? "" : ": " + errs.slice(0, 3).join(" || ")}`);
+  console.log(okL ? "\n✅ SİTE DUMAN TESTİ GEÇTİ (kilit)" : "\n❌ 1 BAŞARISIZ"); process.exit(okL ? 0 : 1);
+}
 const chk = [];
 chk.push([await until(() => (d.getElementById("st")?.textContent || "").length && !/yükleniyor/.test(T("st"))), "veri yüklendi: " + T("st").slice(0, 60)]);
 chk.push([!/bağlantı yok|hata/.test(T("st")), "durum etiketi bağlantı hatası göstermiyor"]);

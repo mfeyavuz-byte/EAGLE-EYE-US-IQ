@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -27,6 +28,9 @@
     padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
   header h1 { white-space: nowrap; font-size: clamp(24px, 7.6vw, 32px); letter-spacing: -.5px; margin: 0; letter-spacing: -.2px; font-weight: 800; text-transform: uppercase; }
   header h1 b { color: #fff; background: #0a3161; padding: 0 5px; border-radius: 4px; }
+  #lock { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 24px; }
+  #lock.on { display: flex; } #lock .lb { width: 100%; max-width: 340px; text-align: center; } #lock input { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; margin: 14px 0 10px; background: var(--field); color: var(--tx); }
+  #lock button { width: 100%; font: inherit; font-weight: 700; padding: 12px; border: 0; border-radius: 10px; background: #0a3161; color: #fff; cursor: pointer; } #lock .er { color: #a33a3a; font-size: 13px; min-height: 18px; margin-top: 8px; }
   .pill { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; padding: 4px 9px; border-radius: 99px; background: var(--card2); color: var(--mut); white-space: nowrap; }
   .sess { background: var(--soft); border-bottom: 1px solid var(--line); font-size: 12.5px; padding: 6px 16px; color: var(--mut); text-align: center; }
   .sess { display: flex; align-items: center; gap: 8px; text-align: left; white-space: nowrap; overflow: hidden; }
@@ -137,6 +141,8 @@
 </style>
 </head>
 <body>
+<div id="lock"><form class="lb" autocomplete="on"><div style="font-size:40px">🔒</div><b style="font-size:20px">EAGLE EYE: US IQ</b><p class="note" style="margin:6px 0 0">Bu panelin verisi şifreli. Anahtarı bir kez gir — yalnız bu cihazda saklanır.</p>
+<input type="text" name="username" value="eagle-eye-us-iq" autocomplete="username" hidden><input id="lockIn" type="password" autocomplete="current-password" placeholder="Anahtar"><button type="submit" id="lockBtn">Aç</button><div id="lockEr" class="er"></div></form></div>
 <div class="top">
 <header><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#0a3161"/><path d="M7 17.5 24 8l17 9.5z" fill="#fff"/><rect x="8.5" y="18.8" width="31" height="2.4" fill="#fff"/><g fill="#fff"><rect x="10.5" y="22.6" width="3.4" height="12.4"/><rect x="16.4" y="22.6" width="3.4" height="12.4"/><rect x="22.3" y="22.6" width="3.4" height="12.4"/><rect x="28.2" y="22.6" width="3.4" height="12.4"/><rect x="34.1" y="22.6" width="3.4" height="12.4"/></g><rect x="7" y="36.2" width="34" height="3.2" rx=".6" fill="#fff"/><path d="M9.5 32.5l8-6 6 3.6 14.5-11" fill="none" stroke="#9bcd9d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>EAGLE EYE: <b>US IQ</b></h1><span id="st" class="pill">yükleniyor…</span><button id="nBtn" class="tbtn" aria-label="Bildirimler">🔔<span id="nBadge" class="nb" style="display:none"></span></button></header>
 <div id="tape" class="tape"><div id="tapeIn" class="tape-in"></div></div>
@@ -336,7 +342,7 @@ function render(p) {
     block(feed, "veri", "Veri denetimi", "Seansın başında gelir.") +
     (feed.some(x => x.cat === "karne") ? `<h2>Durdurma bildirimleri</h2>` + feed.filter(x => x.cat === "karne").slice(-5).reverse().map(x => card(x)).join("") : "") +
     `<h2>🔔 Telefon bildirimleri</h2><div class="card"><div class="txt">Önemli fikirler, çıkışlar ve formasyonlar telefonuna doğrudan bildirim olarak gelsin.</div>
-      <div id="pushSt" class="t" style="margin:6px 0"></div><button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut">${PUSH_OUT}</div></div>` +
+      <div id="pushSt" class="t" style="margin:6px 0"></div><button id="pushBtn" class="pbtn">🔔 Bildirimleri aç</button><div id="pushOut">${PUSH_OUT}</div>${(() => { try { return localStorage.getItem("pk") ? `<button class="calc" onclick="if(confirm('Bu cihazdaki veri anahtarı silinsin mi? Sonra yeniden girmen gerekir.')){localStorage.removeItem('pk');localStorage.removeItem('panel');localStorage.removeItem('scan');location.reload()}">🔒 Bu cihazda anahtarı sil</button>` : ""; } catch { return ""; } })()}</div>` +
     (MK.optk?.all?.n ? `<h2>Opsiyon karnesi</h2><div class="card"><div class="stats">${stat("Kapanan", MK.optk.all.n)}${stat("Kazanan", "%" + Math.round(MK.optk.all.win * 100))}${stat("Ort.", pct(MK.optk.all.avg), sg(MK.optk.all.avg))}</div></div>` : "") +
     `<p class="note">${MK.ver ? `Bot sürümü ${esc(MK.ver.sha)} · son yazım ${ago(MK.ver.ts)}` : "Bot eski sürümle çalışıyor — yeni kod birkaç dakika içinde yüklenir"} · site ${SITE_V}</p>` +
     `<p class="note">Telegram'daki bot mesajlarının aynısı · yalnız piyasa fikirleri (hesap ve pozisyon bilgisi yok)</p>`;
@@ -713,7 +719,7 @@ function secVal(sym) {
   return h ? `<div class="t" style="margin:10px 0 2px"><span>Sektör içinde (${esc(sec)}, ${peers.length} hisse) — yüzdelik</span></div>${h}` : "";
 }
 async function fundOf(sym) {
-  if (!FUND && RAW) { FUND_P ||= fetch(`${RAW}/fund.json?t=${new Date().toISOString().slice(0, 13)}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null); FUND = await FUND_P; if (!FUND) FUND_P = null; }
+  if (!FUND && RAW) { FUND_P ||= fetch(`${RAW}/fund.json?t=${new Date().toISOString().slice(0, 13)}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).then(openData).catch(() => null); FUND = await FUND_P; if (!FUND) FUND_P = null; }
   return FUND?.s?.[sym] || null;
 }
 // KENDİLİĞİNDEN GÜNCELLEME: yayındaki sürüm (version.json) farklıysa servis çalışanı yenilenir ve sayfa BİR KEZ yeniden yüklenir
@@ -890,11 +896,40 @@ let last = null;
 // sahibi bilinmiyorsa ya da ham dosya okunamazsa (API'nin IP başına saatte 60 istek sınırı siteyi "bağlantı yok"a düşürüyordu).
 const OWNER = new URLSearchParams(location.search).get("o") || window.PANEL_OWNER || "";
 let RAW = OWNER && G ? `https://gist.githubusercontent.com/${OWNER}/${G}/raw` : null, apiAt = 0, scanAt = 0;
+// 🔒 ŞİFRELİ VERİ: bot PANEL_KEY ile şifrelediyse (enc:1) anahtar bir kez sorulur; türetilmiş anahtar yalnız bu cihazda (localStorage "pk").
+// Biçim bot/seal.mjs ile birebir: JSON → gzip → AES-256-GCM; anahtar PBKDF2-SHA256(anahtar, sabit tuz, 310.000 tur).
+let DKEY = null;
+const b64d = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+async function dkey() { if (DKEY) return DKEY; let r = null; try { r = localStorage.getItem("pk"); } catch {} if (!r) return null;
+  try { DKEY = await crypto.subtle.importKey("raw", b64d(r), "AES-GCM", false, ["decrypt"]); } catch { DKEY = null; } return DKEY; }
+async function unsealWith(k, o) { const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(o.iv) }, k, b64d(o.ct));
+  return JSON.parse(await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).text()); }
+function lockShow(bad) { const L = $("#lock"); if (!L) return; L.classList.add("on"); $("#lockEr").textContent = bad ? "Anahtar bu veriyi açmıyor (değişmiş olabilir) — yeniden gir." : ""; setTimeout(() => $("#lockIn")?.focus(), 50); }
+async function openData(o) {
+  if (!o?.enc) return o ?? null;
+  const k = await dkey(); if (!k) { lockShow(); return null; }
+  try { return await unsealWith(k, o); } catch { try { localStorage.removeItem("pk"); } catch {} DKEY = null; lockShow(true); return null; }
+}
+document.addEventListener("submit", async e => {
+  if (e.target.closest("#lock") == null) return; e.preventDefault();
+  const pass = $("#lockIn").value, er = $("#lockEr"), btn = $("#lockBtn"); if (pass.length < 8) { er.textContent = "En az 8 karakter."; return; }
+  btn.disabled = true; btn.textContent = "Açılıyor…"; er.textContent = "";
+  try {
+    const te = new TextEncoder(), base = await crypto.subtle.importKey("raw", te.encode(pass), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: te.encode("eagle-eye-us-iq/panel/v1"), iterations: 310000, hash: "SHA-256" }, base, 256);
+    const k = await crypto.subtle.importKey("raw", bits, "AES-GCM", false, ["decrypt"]);
+    const p = await fetch(`${RAW}/panel.json?t=${Date.now()}`, { cache: "no-store" }).then(r => r.json());
+    if (p?.enc) await unsealWith(k, p);
+    try { localStorage.setItem("pk", btoa(String.fromCharCode(...new Uint8Array(bits)))); } catch {}
+    DKEY = k; $("#lock").classList.remove("on"); $("#lockIn").value = ""; scanAt = 0; SCAN_W = null; FUND = null; FUND_P = null; last = null; load();
+  } catch { er.textContent = "Anahtar yanlış."; }
+  btn.disabled = false; btn.textContent = "Aç";
+});
 // Tarama dosyası (1 MB) tek istekte, 10 dk'da bir; grafik de aynı isteği bekler (son 22 gün buradan)
 let SCAN_W = null;
 function scanFetch() {
   const t = Date.now(); if (!RAW || (SCAN_W && t - scanAt < 10 * 60e3)) return SCAN_W || Promise.resolve();
-  scanAt = t; return (SCAN_W = fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null)
+  scanAt = t; return (SCAN_W = fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).then(openData).catch(() => null)
     .then(sc => { if (sc?.rows?.length) { SCAN = sc; renderScan(); setTimeout(() => { try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} }, 0); } }));
 }
 async function load() {
@@ -909,7 +944,8 @@ async function load() {
       HREF = await fetch(F.replace(/\.json$/, "_histref.json"), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null); renderScan(); return; }
     // Dakikalık yenileme: GitHub API saatte 60 istekle sınırlı → ilk yükleme (ve 30 dk'da bir) API, arada ham dosya (sınırsız)
     if (RAW) {
-      const t = Date.now(), p = await fetch(`${RAW}/panel.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
+      const t = Date.now(), p0 = await fetch(`${RAW}/panel.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null), p = await openData(p0);
+      if (p0?.enc && !p) { status(last, "🔒 kilitli"); return; }                // şifreli + anahtar yok: API yedeğine düşme
       if (p?.ts) {
         // HIZ: panel hemen çizilir; grafik geçmişi ve 1 MB'lık tarama dosyası ARKA PLANDA iner (çizimi bekletmez)
         hrefReady();
@@ -923,10 +959,10 @@ async function load() {
     apiAt = scanAt = Date.now();
     const files = (await r.json()).files || {}, f = files["panel.json"], sf = files["scan.json"];
     try { if (files["histref.json"]) HREF = JSON.parse(files["histref.json"].content); } catch {}
-    if (sf) { try { SCAN = JSON.parse(sf.truncated ? await (await fetch(sf.raw_url, { cache: "no-store" })).text() : sf.content); try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} } catch {} renderScan(); }
+    if (sf) { try { SCAN = await openData(JSON.parse(sf.truncated ? await (await fetch(sf.raw_url, { cache: "no-store" })).text() : sf.content)); if (!SCAN) throw 0; try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} } catch {} renderScan(); }
     if (!f) throw new Error("veri henüz yok");
     RAW = String(f.raw_url || "").replace(/\/raw\/[0-9a-f]+\/panel\.json$/, "/raw") || null; if (!/\/raw$/.test(RAW || "")) RAW = null;
-    const p = JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: "no-store" })).text() : f.content);
+    const p = await openData(JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: "no-store" })).text() : f.content)); if (!p) throw new Error("şifreli — anahtar gerekli");
     last = p; try { localStorage.setItem("panel", JSON.stringify(p)); } catch {}
     render(p); status(p);
   } catch (e) {
@@ -941,7 +977,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v39";
+const SITE_V = "v40";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

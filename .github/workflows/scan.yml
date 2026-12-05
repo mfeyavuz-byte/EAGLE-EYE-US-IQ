@@ -73,6 +73,7 @@ jobs:
           GIST_ID: ${{ secrets.GIST_ID }}
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          PANEL_KEY: ${{ secrets.PANEL_KEY }}            # yayın şifresi (yoksa düz yayın)
           PAPER_TRADE: ${{ vars.PAPER_TRADE }}
           PAPER_OPT: ${{ vars.PAPER_OPT }}               # sanal opsiyon işlemi: boş = AÇIK, 0 = kapalı (yalnız paper-api)
           OPT_PAPER_BUDGET: ${{ vars.OPT_PAPER_BUDGET }} # fikir başına sanal bütçe (boş = $1.000)

@@ -51,6 +51,7 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Terminal verisi** (`bot/terminal.mjs`): ixq (fast ~2 dk), home/x10/emtia (run), fund.json (günde bir). Emtia yalnız bilgi.
 - **Günlük grafik eski kaldı** (2026-12-06): geçmiş (h_XX) haftalık yazılıyordu, son günler scan.json'dan; hisse tarama dosyası inmeden açılınca grafik 30 Kasım'da bitti + seansta dünün noktası canlı fiyatla eziliyordu → `histOf` taramayı bekler (`scanFetch`), `liveDay` bugünü ekler, hist.yml her iş günü.
 - **Tekrar eden görünüm**: aynı veriyi iki yerde gösterme (Piyasa'da iki sektör tablosu vardı) — yeni bölümden önce `grep -n "<h2>"` ile benzerini ara, birleştir.
+- **Yayın şifresi** (2026-12-06): gist'e giden veri `publishPanel` (sealFiles) dışında yazılmaz; yeni yayın dosyası kişisel/fikir içeriyorsa `SEAL.FILES`'a ekle; site okurken `openData`. Bot↔site biçimi test/seal.test.mjs korur. Kilitliyken site API yedeğine düşmez.
 - **Kurallar dosyaları**: `AGENTS.md` (her yapay zekâ), `PROJECT.md` (harita + günlük) — her özellikte günlüğe satır ekle.
 - **Yarış**: run → idx15 → cmd sıralı, fast.mjs arka planda; paylaşım RUNNER_TEMP `eagle_*.json` ile. Yeni runner'da dosya yokken okuyan taraf sessiz geçmeli. Gist'e yazan süreç başkasının alanını ezmemeli; durum dizileri `slice(-N)` ile kırpılır (gist sınırı).
 - **Zaman**: NY saat dilimi, tatil/erken kapanış, hafta sonu (kapalı yol), 23/5 gece seansı (opsiyon yalnız 09:30–16:00 ET).

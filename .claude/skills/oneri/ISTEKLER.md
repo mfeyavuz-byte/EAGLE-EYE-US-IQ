@@ -12,7 +12,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - Çekirdek özellik sorulmadan kaldırılmaz; tekrarları kullanıcı seçer.
 - Site = Telegram eşitliği. Açık tema. 3000 evren, tape 104, açılış öncesi saatleri sabit.
 - Gizlilik: açık depo; /hesap, kontrat adedi, /aldim panelde yok (Alpaca paper hariç); e-posta dış isteğe girmez.
-- API: site/elle yalnız raw gist. Push sonrası döngü kendini yeniler.
+- API: site/elle yalnız raw gist. Yayın verisi şifreli (PANEL_KEY), site anahtarla açılır. Push sonrası döngü kendini yeniler.
 - BIST projesiyle (~/Desktop/bist-bot) özellik eşitliği istenir ("BIST'teki gibi").
 
 ## Kararlar
@@ -35,6 +35,8 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ Sektör tekrarı birleşti; P1–P3; skill A–E; oneri + is-plani (12-06)
 - ✅ Prompttan otomatik skill yönlendirme (UserPromptSubmit kancası) + kısa kodlar fb/cd/on/yay/tel/bist/karne/pd/bt + oturum başı tek satır canlı durum (12-06)
 - ✅ Skill/kanca dosyaları depoda (.claude + CLAUDE.md, CLAUDE.local.md birleşti) + SKILLS.md kopyalanabilir liste (12-06)
+- ✅ Gizlilik: yayın şifreli (PANEL_KEY, AES-256-GCM + gzip), sitede anahtar ekranı, noindex; depo açık kalır (gizli depo = Pro + Actions kotası botu durdurur) (12-06)
+- ⏳ PANEL_KEY secret kullanıcı ekleyecek (eklenene kadar yayın düz)
 - ⏳ İndikatör farkı TradingView: kullanıcıdan örnek bekleniyor (sembol+tarih+TV değeri)
 - ⏳ Ani hareket yeni stopu: canlı karnede izleniyor (guard/tune otomatik)
 - 💤 Sonraya: New Money özellikleri (tema, hareketliler, takvim, akış, içeriden alım) — çoğu Piyasa'da var; içeriden alım (insider) yok

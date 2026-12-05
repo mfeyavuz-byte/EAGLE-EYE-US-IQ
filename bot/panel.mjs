@@ -8,6 +8,7 @@ import "./net.mjs";                                        // varsayılan ağ za
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { seal, unseal, sealOn, statusOf, SEAL } from "./seal.mjs";
 
 export const PANEL_FEED = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_panel_feed.jsonl");
 export const PANEL_FILE = "panel.json";
@@ -69,6 +70,11 @@ export function buildSnapshot({ feed, internals = null, lead = null, karne = nul
 }
 
 const H = () => ({ Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", "User-Agent": "eagle-eye-panel" });
+// Şifre açıksa (PANEL_KEY) panel/tarama/temel veri şifreli gider; panel.json'la birlikte düz status.json (yalnız sağlık/sürüm)
+export function sealFiles(name, snap) {
+  if (!sealOn() || !SEAL.FILES.has(name)) return { [name]: { content: JSON.stringify(snap) } };
+  return { [name]: { content: JSON.stringify(seal(snap)) }, ...(name === PANEL_FILE ? { "status.json": { content: JSON.stringify(statusOf(snap)) } } : {}) };
+}
 export async function loadPanel() {
   if (!panelEnabled()) return null;
   try {
@@ -77,14 +83,14 @@ export async function loadPanel() {
     const f = (await r.json()).files?.[PANEL_FILE];
     if (!f) return null;
     const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
-    return JSON.parse(txt);
+    return unseal(JSON.parse(txt));                                         // şifreliyse PANEL_KEY ile çözülür
   } catch { return null; }
 }
 export async function publishPanel(snap, name = PANEL_FILE) {
   if (!panelEnabled()) return false;
   try {
     const r = await fetch(`https://api.github.com/gists/${PID}`, { method: "PATCH", headers: { ...H(), "content-type": "application/json" },
-      body: JSON.stringify({ files: { [name]: { content: JSON.stringify(snap) } } }) });
+      body: JSON.stringify({ files: sealFiles(name, snap) }) });
     if (!r.ok) console.error("[panel] yazılamadı", r.status);
     return r.ok;
   } catch (e) { console.error("[panel]", e?.message || e); return false; }
