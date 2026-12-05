@@ -20,6 +20,7 @@ npm test                    # eşitlik, web push, sw, motor testleri
 JSDOM_DIR=<jsdom@24> node tools/smoke.mjs   # site gerçek veriyle
 ```
 GitHub'da "Kontrol (her push)" iş akışı aynısını koşar; kırmızı = düzelt.
+Commit için tek komut: `tools/yayinla.sh "başlık" ["PROJECT.md notu"]` (sürüm artırır, hepsini koşar, düşerse commit atmaz; push'u kullanıcı yapar).
 
 ## Yazım kuralları
 - Satır ORTASINA `//` yorumu koyma (arkasındaki kodu yutar). Yorum satır sonunda ya da ayrı satırda.
