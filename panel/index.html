@@ -270,11 +270,11 @@ function render(p) {
   const th = MK.themes || [];
   const G = "grid-template-columns:minmax(0,1fr) repeat(4,46px);font-size:13px", p1t = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}`);
   const SC = MK.sectors || [], hc = v => (v == null ? "transparent" : `rgba(${v >= 0 ? "56,119,68" : "213,77,77"},${Math.min(0.55, 0.08 + Math.abs(v) * (Math.abs(v) < 0.03 ? 12 : 4))})`);
-  const spyC = ld?.spy ?? SCAN?.rows?.find(r => r.s === "SPY")?.c ?? null, relOf = x => ld?.rel?.[x.etf] ?? (spyC != null && x.d1 != null ? x.d1 - spyC : null), SG = "grid-template-columns:minmax(0,1fr) repeat(5,46px)";
+  const spyC = ld?.spy ?? SCAN?.rows?.find(r => r.s === "SPY")?.c ?? null, relOf = x => ld?.rel?.[x.etf] ?? (spyC != null && x.d1 != null ? x.d1 - spyC : null), SG = "grid-template-columns:minmax(0,1fr) repeat(5,40px);column-gap:4px;font-size:12px";
   SC.forEach(x => (x.rs = relOf(x)));
   mk += `<h2>🗺 Sektörler</h2>` + (SC.length ? `<div class="card"><div class="t" style="margin:0 0 6px"><span>SPY± = bugün SPY'a göre fark${spyC != null ? " · SPY " + pct(spyC) : ""}</span><span>${ld?.ts ? ago(ld.ts) : ""}</span></div><div class="row" style="${SG};font-size:12px;color:var(--mut)"><span>sektör (dokun → hisseler)</span><span style="text-align:center">SPY±</span><span style="text-align:center">1G</span><span style="text-align:center">1H</span><span style="text-align:center">1A</span><span style="text-align:center">3A</span></div>` +
     SC.map(x => `<div class="row secrow" data-sec="${esc(x.sec)}" style="${SG};cursor:pointer"><span><b>${esc(x.lab)}</b> <span class="sub" style="display:inline">${esc(x.etf)}</span></span>` +
-      ["rs", "d1", "w1", "m1", "m3"].map(k => `<span style="text-align:center;border-radius:6px;padding:3px 0;background:${hc(x[k])}">${x[k] == null ? "—" : (x[k] >= 0 ? "+" : "−") + Math.abs(x[k] * 100).toFixed(1)}</span>`).join("") + `</div>`).join("") + `</div>` : `<div class="empty">Seans içinde güncellenir.</div>`);
+      ["rs", "d1", "w1", "m1", "m3"].map(k => `<span style="text-align:center;border-radius:6px;padding:3px 0;font-feature-settings:'tnum';background:${hc(x[k])}">${x[k] == null ? "—" : (x[k] >= 0 ? "+" : "−") + Math.abs(x[k] * 100).toFixed(1)}</span>`).join("") + `</div>`).join("") + `</div>` : `<div class="empty">Seans içinde güncellenir.</div>`);
   mk += "<!--§tema-->";
   mk += `<h2>Temalar</h2>` + (th.length ? `<div class="card"><div class="row" style="${G};font-size:12px;color:var(--mut)"><span>tema (% getiri)</span><span style="text-align:right">1G</span><span style="text-align:right">1H</span><span style="text-align:right">1A</span><span style="text-align:right">3A</span></div>` +
     th.map(t => `<div class="row" style="${G}"><span><b>${esc(t.lab)}</b> <span class="sub" style="display:inline">${esc(t.etf)}</span></span>` +
@@ -293,7 +293,7 @@ function render(p) {
       c.stocks.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span><a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a>${x.u ? " ⭐" : ""} <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : ""}</span></span><span class="kv">${x.sig ? esc(x.sig) : ""}</span><span class="${x.c >= 0 ? "C" : "P"}">${pc(x.c)}</span></div>`).join("") + `</div>`).join("") +
       `<div class="t" style="margin:0 2px 8px"><span>⭐ EMTIA SHORT/LONG listen · yön: vekil 20g ortalama + 5g getiri · ℹ emtia→hisse kuralı henüz ölçülmedi (bilgi) · ${MK.emtiaTs ? ago(MK.emtiaTs) : ""}</span></div>` : `<div class="empty">Bot 30 dk içinde doldurur.</div>`) + block(feed, "emtia", "Emtia yön değişimleri", "Emtia yönü dönünce gelir."); }
   { const NW = MK.news || [];
-    mk += "<!--§haber-->" + `<h2>📰 Haberler · FT · WSJ · Bloomberg · BBC</h2>` + (NW.length ? `<div class="card">${NW.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr)"><span><a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--tx);font-weight:600;text-decoration:none">${esc(x.t)}</a><span class="sub" style="display:block">${esc(x.src)} · ${ago(x.ts)}${x.s > 0.2 ? ' · <span class="C">olumlu</span>' : x.s < -0.2 ? ' · <span class="P">olumsuz</span>' : ""}${(x.sy || []).map(y => ` · <a class="sym-l" href="#/h/${esc(y)}">${esc(y)}</a>`).join("")}</span></span></div>`).join("")}</div><p class="note">Yalnız başlık + bağlantı, bilgi amaçlı — motor kararına girmez. 30 dk'da bir.</p>` : `<div class="empty">Başlıklar botun bir sonraki taramasında (≤ 30 dk) gelir.</div>`); }
+    mk += "<!--§haber-->" + `<h2>📰 Haberler</h2><p class="note" style="margin-top:-4px">FT · WSJ · Bloomberg · BBC</p>` + (NW.length ? `<div class="card">${NW.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr)"><span><a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--tx);font-weight:600;text-decoration:none">${esc(x.t)}</a><span class="sub" style="display:block">${esc(x.src)} · ${ago(x.ts)}${x.s > 0.2 ? ' · <span class="C">olumlu</span>' : x.s < -0.2 ? ' · <span class="P">olumsuz</span>' : ""}${(x.sy || []).map(y => ` · <a class="sym-l" href="#/h/${esc(y)}">${esc(y)}</a>`).join("")}</span></span></div>`).join("")}</div><p class="note">Yalnız başlık + bağlantı, bilgi amaçlı — motor kararına girmez. 30 dk'da bir.</p>` : `<div class="empty">Başlıklar botun bir sonraki taramasında (≤ 30 dk) gelir.</div>`); }
   mk += "<!--§takvim-->";
   mk += `<h2>Takvim</h2>` + (evs.length || ers.length ? `<div class="card">${[...evs, ...ers].join("")}<div class="t" style="margin:8px 0 0"><span>↑ açılış öncesi · ↓ kapanış sonrası bilanço</span></div></div>` : `<div class="empty">Bu hafta önemli makro veri ya da büyük bilanço yok.</div>`);
   mk += "<!--§mesaj-->";
@@ -941,7 +941,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v38";
+const SITE_V = "v39";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
