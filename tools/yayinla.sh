@@ -19,7 +19,7 @@ fi
 for f in .github/workflows/*.yml; do ruby -ryaml -e "YAML.load_file('$f')" || exit 1; done
 [ -n "$NOCOMMIT" ] && { echo "NOCOMMIT: kontroller geçti, commit yok"; exit 0; }
 [ -n "$2" ] && NOT="$2" python3 -c 'import os,datetime;p="PROJECT.md";h="## Geliştirme günlüğü (son → ilk)\n";s=open(p).read();s=s.replace(h,h+"- **%s** — %s\n"%(datetime.date.today(),os.environ["NOT"]),1);open(p,"w").write(s)'
-git add -A -- bot spot options research core data universe panel tools test .github AGENTS.md PROJECT.md CLAUDE.md package.json 2>/dev/null
+git add -A -- bot spot options research core data universe panel tools test .github AGENTS.md PROJECT.md CLAUDE.md SKILLS.md .claude .gitignore package.json 2>/dev/null
 git commit -qm "$1
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git log --oneline -1 | cut -c1-80

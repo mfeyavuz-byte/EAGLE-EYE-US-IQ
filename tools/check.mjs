@@ -29,5 +29,14 @@ for (const f of mjs.filter(f => !f.startsWith("test/"))) readFileSync(R + f, "ut
 const SECRET = /(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-ant-[A-Za-z0-9-]{20,}|\b\d{9,10}:AA[A-Za-z0-9_-]{30,}|PK[A-Z0-9]{18}\b|"d"\s*:\s*"[A-Za-z0-9_-]{43}")/;
 for (const f of [...mjs, "panel/index.html", "panel/sw.js", ...readdirSync(R + ".github/workflows").map(x => ".github/workflows/" + x)])
   { const m = readFileSync(R + f, "utf8").match(SECRET); if (m) ok(false, `${f}: sır olabilecek değer (${m[0].slice(0, 8)}…)`); }
+// .claude (skill'ler + kancalar artık depoda): kanca sözdizimi, ayar JSON'u, sır + e-posta (kişisel veri) taraması
+if (existsSync(R + ".claude")) {
+  const walk = d => readdirSync(R + d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? (e.name === "panelprev" ? [] : walk(d + "/" + e.name)) : [d + "/" + e.name]));
+  const cf = walk(".claude").filter(f => !/launch\.json$|serve\.mjs$|settings\.local\.json$/.test(f));
+  cf.filter(f => f.endsWith(".mjs")).forEach(f => syn(R + f, f));
+  cf.filter(f => f.endsWith(".json")).forEach(f => { try { JSON.parse(readFileSync(R + f, "utf8")); ok(true, f); } catch (e) { ok(false, `${f} JSON bozuk: ${e.message}`); } });
+  for (const f of [...cf, "CLAUDE.md", "AGENTS.md", "PROJECT.md"].filter(f => existsSync(R + f))) { const t = readFileSync(R + f, "utf8"), m = t.match(SECRET), em = t.match(/[\w.+-]+@(?!anthropic\.com)[\w-]+\.[a-z]{2,}/i);
+    if (m) ok(false, `${f}: sır olabilecek değer (${m[0].slice(0, 8)}…)`); if (em) ok(false, `${f}: e-posta adresi (depo açık — kişisel veri yazma)`); }
+}
 console.log(fail ? `\n❌ ${fail}/${n} BAŞARISIZ` : `\n✅ KONTROL GEÇTİ (${n} madde)`);
 process.exit(fail ? 1 : 0);

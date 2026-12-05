@@ -1,0 +1,125 @@
+# Dosya haritası (otomatik: her dosyanın ilk yorum satırı) — yenile: proje-hafizasi SKILL.md'deki komut
+- bot/ai.mjs — YAPAY ZEKÂ YORUM KATMANI (isteğe bağlı) — Claude API ile her sinyale 2-3 cümlelik Türkçe yorum.
+- bot/aimodel.mjs — 🧠 YAPAY ZEKÂ MODEL PORTFÖY (10 hisse) — ileri F/K, momentum ve büyüme beklentisi birlikte.
+- bot/aimpaper.mjs — 🧠🧾 MODEL 10 PAPER — Model 10 her kurulduğunda Alpaca PAPER hesabında gerçekten tutulur (hisse başına sabit tutar, yalnız AL
+- bot/alert.mjs — Workflow hata alarmı: bir adım başarısız olursa Telegram'a kısa mesaj (workflow'larda `if: failure()` adımı).
+- bot/calib.mjs — CANLI KALİBRASYON — bot kendi kapanmış spot sinyallerinden "yön avantajı"nı günceller.
+- bot/chart.mjs — FİYAT GRAFİĞİ — quickchart.io (Chart.js) görüntü URL'si; Telegram görüntüyü kendisi indirir.
+- bot/checksetups.mjs — Araştırma sonuçları güncel mi? Kurulum listesi (abd_setups.json) ya da tutuş testi (abd_hold.json) yoksa / 8 günden eskiyse
+- bot/cmd.mjs — ⚡ Hızlı Telegram komut cevabı (döngü ~20 sn'de bir çalıştırır). Yeni komut yoksa hemen çıkar.
+- bot/daily.mjs — Günlük kısa mesajlar: açılış öncesi en çok açılanlar ve gün sonu tek satır karne.
+- bot/degerle.mjs — 🔎 DEĞER LİSTESİ DEĞERLENDİRMESİ — dışarıdan gelen bir "ucuz hisse" listesini botun motorundan geçirir (/degerle SEMBOL… 
+- bot/earnings.mjs — BİLANÇO STRADDLE — yalnız ALIM: aynı vadede ATM call + ATM put birlikte alınır (yön tahmini yok; büyük hareket bahsi).
+- bot/edge.mjs — FAZ 7 — YÖN MODELİNİ GÜÇLENDİRME: kalite + sektör rotasyonu (YUMUŞAK sıralama; sinyal silinmez, öncelik değişir).
+- bot/etf.mjs — SPY / QQQ KISA VADE CALL FIRSATLARI — canlı uygulama (spot/etfsignal.mjs kuralı, yalnız ALIM).
+- bot/exits.mjs — ÇIKIŞ MESAJLARI — 15 dk fikirleri ve ani hareket alarmları ~30 sn'de bir canlı izlenir (ani hareket süreci içinde):
+- bot/fast.mjs — ⚡ ANİ HAREKET / ANİ DÖNÜŞ ALARMI — seans boyunca ~30 sn'de bir, en likit opsiyonlu ETF ve hisselerde 1 dk mumlarla:
+- bot/gex.mjs — GAMMA SEVİYELERİ (GEX) — SPY/QQQ opsiyon açık pozisyonlarından piyasa yapıcıların hedge baskısı (yaygın varsayım: müşteri
+- bot/guard.mjs — FİKİR KORUYUCU (ani hareket + ölçülmüş kurulum fikirleri; 15 dk / saatlik planlara dokunmaz). Saf fonksiyonlar, test edilebilir.
+- bot/headlines.mjs — 📰 CİDDİ HABER AKIŞI — FT · WSJ · Bloomberg · BBC herkese açık RSS başlıkları (yalnız başlık + bağlantı, metin kopyal
+- bot/health.mjs — 🩺 SİSTEM SAĞLIĞI — her süreç (tarama, 15 dk plan, hızlı döngü, komutlar) son çalışmasını yerel dosyaya yazar;
+- bot/hedge.mjs — 🛡 UCUZ KORUMA (yalnız ALIM: SPY put) — "satıcının en sinsi dönemi, alıcının en ucuz koruma dönemi".
+- bot/history.mjs — Grafik geçmişi — ortak (araştırma yazar, site aynı kuralla okur). Site tarafı aynı bucketOf'u kullanır (panel/index.html).
+- bot/hold.mjs — 1–2 AY TUTUŞ LİSTESİ (Stage-2: oturmuş yükseliş trendi) — günlük mum, saf fonksiyonlar (araştırma ve canlı AYNI kod).
+- bot/ideabook.mjs — CANLI KARNE — 15 dk SPY/QQQ fikirleri ve ani hareket alarmları: her fikir kaydedilir, ufku dolunca 1 dk mumlarla
+- bot/idx15.mjs — SPY/QQQ/GLD/SLV — 15 DAKİKALIK İŞLEM PLANI (her çeyrek, nötrde de) + en yüksek hacimli 25 hisse için SAATLİK liste.
+- bot/intraday.mjs — 📈 GÜN İÇİ GRAFİK (site "1G") — bugünün 5 dakikalık mumları (kapanış) her hisse için grafik Gist'ine (h_*.json ile aynı 
+- bot/league.mjs — 🏆 STRATEJİ LİGİ — botun bütün motorları son 90 günün GERÇEK sonucuyla yan yana (site Backtest + /lig).
+- bot/liveaudit.mjs — CANLI VERİ DENETİMİ — fikirlerin gerçekten ANLIK veriyle üretildiğini ölçer ve Telegram'a yazar.
+- bot/macro.mjs — ÖNEMLİ VERİ GÜNLERİ (makro takvim) — yüksek etkili ABD verileri (CPI, istihdam, FOMC, PCE, GDP…).
+- bot/model.mjs — MODEL PORTFÖY (sanal, Alpaca gerektirmez) — spot AL seçimlerini kurallı bir portföy olarak yürütür ve SPY ile kıyaslar.
+- bot/morning.mjs — AÇILIŞ ÖNCESİ GÜNLÜK MESAJ — SPY ve QQQ için o günün (gün içi) eğilimi, kontrat, hedef ve stop.
+- bot/mypos.mjs — SENİN POZİSYONLARIN — "/aldim SPY 728C 4.50" ile eklenir; bot seans boyunca (~10 dk'da bir) izler ve TEK SEFERLİK uyarı atar:
+- bot/net.mjs — AĞ GÜVENLİĞİ: sinyal (signal) verilmemiş her fetch'e varsayılan zaman aşımı (30 sn). Takılan tek bir bağlantı
+- bot/news.mjs — HABER DUYGUSU — İngilizce finans başlıkları için sözlük tabanlı puan (−1 … +1). Bağımlılıksız, deterministik.
+- bot/optbest.mjs — 🎯 OPSİYON MOTORU — vadeye göre EN İYİ opsiyon fikirleri (yalnız ALIM; site "Opsiyon" sekmesi + /opsiyonlar).
+- bot/optbook.mjs — 🎯 OPSİYON KARNESİ — opsiyon fikirlerinin OPSİYON üzerinden sonucu (hisse değil): zaman kaybı (theta) ve vade dahil.
+- bot/optflow.mjs — 🔥 OPSİYON HACMİ × MOTOR — motorun AL (→ CALL alımı) ya da SAT (→ PUT alımı) verdiği hisseler arasından, opsiyon zinciri
+- bot/optmodel.mjs — OPSİYON MODEL PORTFÖYLERİ (sanal, yalnız ALIM) — üç vade kolu, her biri $25.000 (SPY/QQQ kontratı ~$1.5–3k):
+- bot/optpaper.mjs — ALPACA PAPER (SANAL PARA) OPSİYON İŞLEMİ — 15 dk fikirleri, ani hareket alarmları ve bilanço straddle'ları sanal hesapta
+- bot/optwatch.mjs — 👁 OPSİYON İZLEME (seans içinde ~15 dk'da bir, run.mjs): açık opsiyon fikirleri GERÇEK zincir fiyatıyla değerlenir.
+- bot/panel.mjs — BOT PANELİ — web sitesinin (panel/index.html) okuduğu ÖZET. Yalnız piyasa fikirleri/planlar/karne; KİŞİSEL VERİ YOK.
+- bot/paper.mjs — MODEL PORTFÖY — Alpaca PAPER (sanal para) hesabında spot AL seçimlerini birebir uygular.
+- bot/pazar.mjs — PİYASA PANOSU (The New Money'den esinlenen 5 özellik) — saf hesap + biçim; ağ çağrıları çağıranda.
+- bot/plans.mjs — İŞLEM PLANI (her mesajda, fırsat olsa da olmasa da) — 5 dk mumlardan:
+- bot/portfolio.mjs — 💼 PORTFÖY KATMANI (run.mjs'ten ayrıldı): 🧠 Model 10 · 📊 Trade portföyü · 🎯 Opsiyon motoru + opsiyon karnesi · 🧾 Pa
+- bot/prefs.mjs — KULLANICI AYARLARI — hangi mesajlar gelsin (/ayarlar) ve hesap büyüklüğüne göre kontrat sayısı (/hesap).
+- bot/radar.mjs — 🛰 RİSK RADARI (BIST botundaki radarın ABD karşılığı) — piyasa geneli stres göstergeleri, eşikler ÖNCEDEN sabit (standart d
+- bot/rebound.mjs — AŞIRI SATIM → HIZLI DÖNÜŞ — kaliteli ve uzun vadede yükselen hisse kısa vadede sert satılınca (RSI(2) çok düşük)
+- bot/run.mjs — EAGLE-EYE US IQ — spot tarama + opsiyon öneri motoru → Telegram.
+- bot/scanpub.mjs — SİTE "TARA" SEKMESİ — botun 10 dk'lık taramasının kompakt özeti (yalnız piyasa verisi). Panel Gist'ine ayrı dosya: scan.json.
+- bot/setuplive.mjs — CANLI KURULUM SEÇİMİ — research/intraday.mjs'in WALK-FORWARD ölçümünü (eğitim + örneklem dışı test) geçen kurulumlar
+- bot/setups.mjs — GÜN İÇİ KURULUMLAR (5 dk mum) — araştırma (research/intraday.mjs) ve canlı bot AYNI kodu kullanır.
+- bot/spotbook.mjs — SPOT SİNYAL KARNESİ + ÇIKIŞ PLANI
+- bot/state.mjs — Kalıcı durum — GitHub Gist (Actions makinesi her run'da sıfırlanır).
+- bot/ta.mjs — TEKNİK ANALİZ MOTORU (günlük mum, saf fonksiyonlar — araştırma ve canlı AYNI kod, ileriye bakma yok).
+- bot/tape.mjs — 📜 KAYAN ŞERİT (sitenin üstü, BIST tarafındaki gibi): SPY, QQQ, GLD, SLV + piyasanın en hacimli 100 hissesi, canlı fiyat ve gün
+- bot/telegram.mjs — Telegram — gönderim + komut okuma (getUpdates).
+- bot/terminal.mjs — TERMİNAL VERİLERİ (site ana sayfa + Portföy 10X + Piyasa EMTİA + hisse temel verileri). Yalnız piyasa verisi; hesap/pozisyon YOK.
+- bot/tradebook.mjs — 📊 TRADE PORTFÖYÜ — bot "AL" verdiği hisseleri vadesine göre sanal olarak tutar ve sonucunu ölçer (siteye + /trade).
+- bot/tune.mjs — KARNEYE GÖRE EŞİK AYARI — 15 dk fikrinin skor eşiği ve ani hareket alarmının σ (z) eşiği, gerçekleşen sonuçlara göre
+- bot/value.mjs — DEĞER ("UCUZ HİSSE") MODEL PORTFÖYÜ — kazancına, defterine, nakit akışına göre UCUZ ama KÂRLI ve borcu makul hisseler.
+- bot/verdict.mjs — HAFTALIK KARAR RAPORU — her fikir kaynağı için son 90 günün sonuçları: ortalama R + %90 güven aralığı.
+- bot/vix.mjs — VIX TEKNİK ANALİZİ — her gün (sabah mesajı) VIX'in olası yönü. Günlük kapanışlar (tamamlanmış günler, ileriye bakma yok)
+- bot/watch.mjs — TAKİP LİSTESİ — sahip olduğun hisseler için uyarılar (/takip SEMBOL · /birak SEMBOL · /takiplerim).
+- bot/webpush.mjs — WEB PUSH (telefona kurulan site → doğrudan bildirim) — bağımlılıksız: RFC 8291 (aes128gcm şifreleme) + RFC 8292 (VAPID).
+- spot/etfsignal.mjs — ETF KISA VADE SİNYALİ (SPY, QQQ) — "yükselen trendde kısa vadeli aşırı satım" (research/etf.mjs).
+- spot/feargreed.mjs — KORKU & AÇGÖZLÜLÜK ENDEKSİ — CNN Fear & Greed'in YAYIMLANMIŞ yöntemiyle kendi hesabımız.
+- spot/scan.mjs — Spot tarama — bist-bot'un scanOne mantığının ABD uyarlaması.
+- options/backtest.mjs — OPSİYON GERİYE DÖNÜK TEST — "spot sinyaline göre opsiyon ALMAK geçmişte para kazandırdı mı?"
+- options/book.mjs — OPSİYON KARNESİ — modelin dürüstlük ölçüsü. Her fikir iki ayrı şekilde ölçülür:
+- options/bs.mjs — Black-Scholes-Merton (sürekli temettü getirisi q ile) — fiyat, Greek'ler, örtük volatilite.
+- options/chain.mjs — Opsiyon zincirini yükle ve zenginleştir: her kontrat için kendi IV'miz (orta fiyattan), delta, Greek'ler,
+- options/dist.mjs — Vadedeki fiyat dağılımı + bir stratejinin bu dağılım altındaki beklenen değeri.
+- options/engine.mjs — OPSİYON KARAR MOTORU
+- options/etf-backtest.mjs — ETF OPSİYON GERİYE DÖNÜK TESTİ — SPY/QQQ kısa vade sinyali (spot/etfsignal.mjs) → CALL ALIMI → gerçek geçmiş
+- options/flow.mjs — OPSİYON AKIŞI — olağandışı hacim (büyük oyuncuların yeni pozisyon açtığı kontratlar). Ücretsiz Yahoo zincirinden.
+- options/format.mjs — Opsiyon mesaj biçimleri (Telegram, düz metin).
+- options/ivhist.mjs — IV30 geçmişi — IV rank/yüzdelik için. Ücretsiz kaynak IV geçmişi vermediğinden kendimiz biriktiriyoruz:
+- options/send-report.mjs — Geriye dönük test raporunu (out.txt'nin "SONUÇ" bölümü) Telegram'a gönderir. backtest.yml kullanır.
+- options/sim.mjs — YÖNETİLEN İŞLEM SİMÜLASYONU + KELLY BOYUTU
+- options/strategies.mjs — Strateji adayları — YALNIZ RİSKİ SINIRLI yapılar. Her aday gerçekçi dolum fiyatıyla kurulur:
+- options/vol.mjs — Volatilite analitiği: gerçekleşen oynaklık (HV), ATM IV, 30 günlük sabit vadeli IV, vade yapısı,
+- research/earnings.mjs — BİLANÇO STRADDLE — GERİYE DÖNÜK TEST (Alpaca geçmiş opsiyon günlük mumları, 2024-02 sonrası).
+- research/emtia.mjs — EMTİA → HİSSE KURALI ÖLÇÜMÜ (bot/terminal.mjs commodTrend ile AYNI kural): emtia vekili "yükseliş" (kapanış > 20g ort. ve 5g 
+- research/etf.mjs — ETF ZAMANLAMA ARAŞTIRMASI — SPY ve QQQ için kısa vadeli, yüksek isabetli GİRİŞ kuralları (yalnız ALIM yönü
+- research/evaluate.mjs — research/factors.mjs çıktısını değerlendirir. Her kural için: seçilenlerin ortalama KESİTSEL FAZLA getirisi
+- research/factors.mjs — YÖN ARAŞTIRMASI — hangi sinyal/faktör, sinyalsiz rastgele seçimi gerçekten geçiyor?
+- research/feargreed.mjs — KORKU & AÇGÖZLÜLÜK ARAŞTIRMASI — endeks (spot/feargreed.mjs) SPY/QQQ'nun 1 / 5 / 10 günlük getirisini tahmin ediyor mu?
+- research/history.mjs — GRAFİK GEÇMİŞİ (sitedeki hisse grafiği "Tümü"ne kadar): evrendeki her hissenin TÜM fiyat geçmişi — 5 yıldan eski aylık,
+- research/hold.mjs — 1–2 AY TUTUŞ ÖLÇÜMÜ (bot/hold.mjs ile AYNI kural). Likit ilk 150 S&P 500 hissesi, 2014 sonrası günlük (Yahoo).
+- research/intraday.mjs — GÜN İÇİ KURULUM ARAŞTIRMASI — WALK-FORWARD (ileriye doğru kayan, örneklem dışı) + olasılık modeli.
+- research/news.mjs — HABER DUYGUSU ARAŞTIRMASI — olumlu/olumsuz başlık sonrası getiri farkı (SPY'a göre), işlem yapılabilir ölçüm:
+- research/ped.mjs — 🧪 BİLANÇO SONRASI KAYMA testi — bilançodan sonraki tepki günü sert hareket (≥ %5) eden hisse, sonraki 20 işlem gününde
+- research/premarket.mjs — AÇILIŞ ÖNCESİ GÜNLÜK YÖN ARAŞTIRMASI (SPY, QQQ) — açılıştan önce bilinebilecek bilgiler o günün yönünü tahmin
+- research/radar.mjs — RİSK RADARI ÖLÇÜMÜ — olay: SPY'ın sonraki 20 işlem gününde kapanıştan ≥ %7 düşmesi. Her gösterge ve alarm sayısı içi
+- research/rebound.mjs — AŞIRI SATIM → HIZLI DÖNÜŞ ARAŞTIRMASI (günlük, 2015 sonrası, en likit büyük hisseler, Yahoo düzeltilmiş kapanış değil ha
+- research/ta-opt.mjs — FORMASYONLARIN GERÇEK OPSİYON FİYATIYLA TESTİ — research/ta.mjs'in canlıya aldığı kalıpların Şubat 2024 sonrası sinyalleri
+- research/ta.mjs — TEKNİK FORMASYON ÖLÇÜMÜ (bot/ta.mjs ile AYNI kod). Bugünün S&P 500'ü, HER TARİHTE o günün en likit 150 hissesi (hacme göre).
+- research/themes.mjs — TEMA ROTASYONU ÖLÇÜMÜ — her 21 işlem gününde: 3 aylık (63g) getirisi en yüksek 3 tema ETF'i, eşit ağırlık, 21 gün tut.
+- research/vix.mjs — VIX YÖN ÖLÇÜMÜ (bot/vix.mjs ile aynı kod) — 2010 sonrası günlük. Her koşul için: 3 işlem günü sonra VIX önerilen yönde 
+- core/backtest.mjs — Hafif backtest — geçmiş günlük veride AL sinyali üret → FWD gün sonraki getiriyi ölç.
+- core/engine.mjs — Teknik motor — bist-bot/bot/engine.mjs kopyası (piyasadan bağımsız indikatörler + getSignals).
+- data/alpaca.mjs — Alpaca ücretsiz plan — IEX canlı son işlem fiyatı + piyasa saati (tatiller dahil).
+- data/market.mjs — ABD seans saatleri (New York saati; yaz/kış saati otomatik).
+- data/nasdaq.mjs — Nasdaq.com bilanço takvimi (herkese açık JSON, anahtarsız). FAIL-SAFE: hata → boş liste.
+- data/yahoo.mjs — Yahoo Finance (resmî değil, anahtarsız).
+- universe/build.mjs — Hisse evreni: S&P 500 (tamamı) + Nasdaq'ta işlem gören TÜM hisseler → likidite filtresi → spot/universe.json
+- tools/check.mjs — TEK KOMUT KONTROL (elle ve her push'ta GitHub'da): node tools/check.mjs
+- tools/live.mjs — CANLI DURUM (yalnız raw gist — API sınırı yok): node tools/live.mjs
+- tools/smoke.mjs — SİTE DUMAN TESTİ: panel/index.html'i jsdom'da GERÇEK gist verisiyle açar; sekmeler çizildi mi, hisse/bildirim sayfaları açılıyor
+- panel/index.html — site (tek dosya PWA), panel/sw.js — servis çalışanı
+- .github/workflows/backtest.yml
+- .github/workflows/check.yml
+- .github/workflows/earnings-backtest.yml
+- .github/workflows/emtia-research.yml
+- .github/workflows/etf-backtest.yml
+- .github/workflows/hist.yml
+- .github/workflows/hold-research.yml
+- .github/workflows/intraday-research.yml
+- .github/workflows/news-research.yml
+- .github/workflows/panel.yml
+- .github/workflows/ped-research.yml
+- .github/workflows/scan.yml
+- .github/workflows/ta-research.yml
+- .github/workflows/universe.yml

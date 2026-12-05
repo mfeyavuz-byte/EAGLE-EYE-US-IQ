@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && if [ -n \"$(git status --porcelain -- bot spot options research core data panel tools test .github .claude CLAUDE.md 2>/dev/null)\" ]; then out=$(node tools/check.mjs 2>&1) || { echo \"KANCA: tools/check.mjs başarısız — bitirmeden önce düzelt:\" >&2; echo \"$out\" | grep '✗' | head -15 >&2; exit 2; }; fi; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/route.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/start.mjs\"",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}

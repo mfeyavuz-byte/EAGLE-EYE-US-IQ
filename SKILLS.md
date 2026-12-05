@@ -1,0 +1,51 @@
+# EAGLE EYE: US IQ — Skill listesi
+
+Skill'ler prompttan kendiliğinden seçilir (`.claude/hooks/route.mjs`). İstersen aşağıdaki blokları kopyalayıp prompta yapıştır.
+
+## Kısa kodlar (mesajın ilk kelimesi)
+```
+fb    → fix bugs + genel tarama + son kontroller + commit
+cd    → canlı durum (bot, site, bildirim)
+on    → geliştirme + skill önerisi
+yay   → kontrolleri koş ve commit'le
+tel   → telefonda görünüm kontrolü
+bist  → BIST'ten eşdeğerini taşı
+karne → opsiyon / paper / strateji karnesi
+pd    → paper hesap denetimi
+bt    → backtest / ölçüm
+```
+
+## Tüm skill'ler (prompta yapıştır)
+```
+is-plani: büyük/çok maddeli istek → böl, eşle, token kuralları
+kod-inceleme: fix bugs, genel tarama, son kontroller
+hata-gunlugu: düzeltilen hatanın kökü kontrol listesine
+yayinla: kontrol + test + duman testi → commit
+canli-durum: mesaj gelmedi, site güncellenmedi, bot durdu
+proje-hafizasi: dosya haritası + büyük dosya anahattı
+ozellik-ekle: yeni mesaj türü / özellik / komut (Telegram + site eşit)
+olc-sonra-ac: backtest, walk-forward, üç dönem ölçüm, canlıya alma kapısı
+opsiyon-motoru: opsiyon fikri, kontrat, stop/hedef, Greek'ler, karne (yalnız ALIM)
+paper-denetim: Alpaca paper hesap, nakit, kayıp nedeni
+rejim: risk açık/kapalı, VIX, korku-açgözlülük, temkin notu
+indikator-esitle: TradingView ile RSI/MACD/ADX farkı
+portfoy-modelleri: Model 10, Trade, 10X ADAYLARI, Emtia
+bildirim-politikasi: mesaj sıklığı, spam, tekrar önleme
+telegram: mesaj düzeni, komut, Mini App menü düğmesi
+veri-kaynaklari: veri/haber/temel veri kaynakları ve sınırları
+site-duzenle: index.html'de az token'lı birebir düzenleme (rep.py)
+ui-bilesen: kart, satır, iç sekme, grafik kalıpları
+telefon-onizleme: telefon boyutunda ekran kontrolü
+bist-esitle: BIST projesinden özellik taşıma
+oneri: istek defterinden (ISTEKLER.md) geliştirme/skill önerisi
+```
+
+## Örnek kısa promptlar
+```
+fb
+cd
+on site
+bt gümüş emtia kuralı
+opsiyon fikirleri hep stop oluyor
+tel ana sayfa
+```

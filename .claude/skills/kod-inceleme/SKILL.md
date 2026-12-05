@@ -1,0 +1,64 @@
+---
+name: kod-inceleme
+description: EAGLE EYE US IQ (abd-bot: ABD hisse + opsiyon Telegram botu, GitHub Actions döngüsü, GitHub Pages PWA sitesi) için commit öncesi kod incelemesi ve "fix bugs / genel tarama / uyum kontrolü / son kontroller" istekleri. Kullanıcının kalıcı kurallarını ve geçmişte yaşanan hataları kontrol listesi olarak uygular, tek komutluk kontrolleri koşar, hatayı düzeltir, Türkçe ve kısa raporlar.
+---
+
+# Kod inceleme — EAGLE EYE: US IQ
+
+"Temiz" demeden önce §1'deki komutlar GERÇEKTEN çalışmış olmalı. Önce otomatik kontrolleri koş, yalnız düşen yeri oku (token tasarrufu). Büyük dosyaları (bot/run.mjs, panel/index.html) baştan sona okuma: `grep -n` ile yeri bul, `sed -n a,bp` ile parça oku.
+
+## 0. Değişmez kurallar (ihlal = kritik hata)
+1. **Opsiyon yalnız ALIM** (uzun CALL / uzun PUT; put almak serbest). Opsiyon satışı, yazma, açığa satış, kredi spread önerisi YOK — mesaj metni, paper emri, site metni dahil. "SAT" yalnız spot çıkışı / elde olanı kapatmak anlamında geçebilir.
+2. **Önce ölç, sonra aç**: yeni sinyal canlıya ancak walk-forward (öğrenme/test ayrımı, maliyet sonrası pozitif) geçince girer; geçmeyen "bilgi" etiketiyle gösterilir ya da kapalı kalır (ör. hedge çalışması geçmedi → kapalı). Araştırma iş akışı + `checksetups` STALE bayrağı + sonuç dosyası olmadan canlı sinyal açılmaz.
+3. **Çekirdek özellik sorulmadan kaldırılmaz.** "Temkinli ol ama kaldırma": risk kapalı rejimde de CALL fikirleri gelir, yalnız uyarı eklenir.
+4. **Site = Telegram eşitliği**: `{ panel: "tür" }` ile giden her tür sitede LAB etiketi + `block(...)` yeriyle görünür; `PUSH_CATS` (bot/telegram.mjs) = `NCATS` (site, + "izle"). `test/parity.test.mjs` geçmeli. Yeni mesaj türü = LAB + block + gerekirse prefs anahtarı + Telegram'da da aynı içerik.
+5. **Gizlilik**: depo herkese açık. Token, API anahtarı, VAPID özel anahtarı, push abonelik uç noktası depoya / herkese açık gist'e / panele YAZILMAZ (panelde yalnız uç noktanın 10 karakterlik özeti). Kullanıcının e-postası/adı hiçbir dış isteğe girmez (VAPID `sub`, User-Agent, SEC dahil). Panel `/hesap` tutarı, kontrat adedi, `/aldim` pozisyonlarını göstermez — istisna Alpaca paper (sanal) hesap. Claude anahtar/token girmez; Secrets/Variables'ı kullanıcı ekler. `.claude/` (skill, kanca, ISTEKLER.md) ve CLAUDE.md da AÇIK depoda — oraya da sır/e-posta/hesap bilgisi yazılmaz (check.mjs tarar).
+6. **Push sonrası kendini yenileme**: scan.yml `push` yolları (bot data spot options research requests universe package.json scan.yml) + döngüdeki 2 dk'lık `main HEAD ≠ GITHUB_SHA` kontrolü korunur. Yeni kod klasörü eklenirse push yollarına eklenir.
+7. **API sınırı**: site ve elle kontroller veriyi raw gist URL'lerinden okur. Elle `curl api.github.com` YAPMA (IP başına saatte 60 → site "bağlantı yok"a düştü).
+8. **Sabitler**: açılış öncesi mesaj saatleri (07:30–09:29 NY), 15 dk plan (09:45–15:45 NY), haftalık işler; 3000 hisse evreni (hacim + piyasa değeri; ETF/fon/kripto tröst/tercihli/SPAC hariç, min $0.5M/gün); kayan şerit `spot/tape.json` (104 sembol) değişmez. Site açık tema (koyu tema yok), başlık "EAGLE EYE: US IQ".
+9. **Mesajlar**: kısa Türkçe, yasal uyarı yok, çift mesaj yok (yeniden başlatmada `last_q`, `seedMarket`, `seedFeed`).
+10. **Teslim**: yalnız commit; push'u kullanıcı GitHub Desktop'tan yapar ("Push origin"; uzak önde ise önce "Pull origin"). Commit öncesi `git fetch` + `git status -sb`. Commit mesajı Türkçe + Co-Authored-By satırı. Sır içeren dosya commit'lenmez.
+
+## 1. Komutlar (hepsi koşulmadan "temiz" deme)
+```bash
+node tools/check.mjs          # sözdizimi (tüm .mjs, site betikleri, sw.js) · JSON · SITE_V = sw sürümü · satır ortası // tuzağı · sır taraması
+npm test                      # tüm testler (eşitlik, web push, sw bildirim kutusu dahil)
+JSDOM_DIR=<jsdom@24 klasörü> node tools/smoke.mjs   # site GERÇEK veriyle: sekmeler, Tara listesi, şerit, #/h/AAPL, #/n, betik hatası
+```
+jsdom yoksa scratchpad'e kur: `npm i --prefix <scratchpad>/jd jsdom@24 --no-audit --no-fund --silent`.
+Bot kodu değiştiyse kuru çalıştırmalar (her biri `RUNNER_TEMP=$(mktemp -d)`; çıktıda `TypeError|ReferenceError|is not a function` sıfır olmalı):
+```bash
+DRY_RUN=1 FORCE=1 node bot/run.mjs
+DRY_RUN=1 node bot/idx15.mjs
+DRY_RUN=1 FAST_ONCE=1 node bot/fast.mjs
+DRY_RUN=1 TG_FAKE_CMDS="/durum;/bildirim test;/hisse AAPL;/opsiyon MSTR" node bot/cmd.mjs
+```
+İş akışı değiştiyse: `ruby -ryaml -e 'YAML.load_file("…")'`. GitHub'daki "Kontrol (her push)" iş akışı aynı üç kontrolü koşar; kırmızıysa hata notunu (::error::) oku.
+Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeyavuz-byte/96ad8dc821abd7e50c12ececfba5f8f9/raw/panel.json?t=$(date +%s)"` → `ts` taze mi, `health` (run/idx/fast/cmd), `market.ver.sha` = son commit mi, `push` (cihaz sayısı + son gönderim).
+
+## 2. Geçmiş hatalardan kontrol listesi
+- **Stop yanlış tarafta** (MOM varyantı): AL için stop < fiyat < hedef. `holdStop`, `badStop` korumaları addOpt/addTrade'de durmalı.
+- **`.catch` promise olmayan değerde** (earnWeek): getter async olmalı.
+- **Anahtar çakışması** (optBook ↔ optKarne): yeni st alanı eklerken `grep -n "st\.<ad>"` ile çakışma ara. Gölge (shadow) kayıtlar gerçek sayıya girmez.
+- **TDZ / gölgeleme** sitede: yerel `p1` globali gölgeledi → yeni yerel adları benzersiz seç.
+- **Yeniden başlatmada boş site / çift mesaj**: `seedMarket`, `seedFeed`, `last_q`; runner bitmeden son mesajlar hemen yayınlanır.
+- **Satır ortası `//` yorumu** arkasındaki kodu yutar (BIST'te SAT uyarısı her 15 dk geldi) → yorum satır sonunda ya da ayrı satırda. `tools/check.mjs` tarar.
+- **Site dakikalık yeniden çizim** açık durumu siler: veri değişmediyse (`last.ts === p.ts`) çizme; kullanıcının o an kullandığı içerik (ör. 🔔 bildirim kodu `PUSH_OUT`) globalde tutulup yeniden çizimde geri basılır.
+- **Web push**: aes128gcm + VAPID testleri; yük ≤ 3000 bayt; 404/410 aboneliği temizler; anahtar değişince site eski aboneliği yeniler; son gönderim sonucu (`last`, hata nedeniyle) panelde `push` ve `/durum`'da. Bildirime dokununca: sw `eagle-us-open/open.json` kalıcı istek bırakır, site açılınca/öne gelince `openPending()` okur; `activate` bu önbelleği silmez.
+- **Sürüm**: her site değişikliğinde `SITE_V` ve sw `eagle-us-panel-vN` ve `panel/version.json` birlikte artar (telefon kapat-aç ile kendini günceller) (check.mjs + test zorunlu kılar).
+- **Grafik adresi**: `histOf`/`intraOf` önce `hrefReady()` bekler (yoksa 1G/uzun grafik boş kalır).
+- **Paper**: üç model (Hisse AL, Model 10, opsiyon) aynı Alpaca hesabında → her alımda nakit sınırı (marjin yok).
+- **Terminal verisi** (`bot/terminal.mjs`): ixq (fast ~2 dk), home/x10/emtia (run), fund.json (günde bir). Emtia yalnız bilgi.
+- **Günlük grafik eski kaldı** (2026-12-06): geçmiş (h_XX) haftalık yazılıyordu, son günler scan.json'dan; hisse tarama dosyası inmeden açılınca grafik 30 Kasım'da bitti + seansta dünün noktası canlı fiyatla eziliyordu → `histOf` taramayı bekler (`scanFetch`), `liveDay` bugünü ekler, hist.yml her iş günü.
+- **Tekrar eden görünüm**: aynı veriyi iki yerde gösterme (Piyasa'da iki sektör tablosu vardı) — yeni bölümden önce `grep -n "<h2>"` ile benzerini ara, birleştir.
+- **Kurallar dosyaları**: `AGENTS.md` (her yapay zekâ), `PROJECT.md` (harita + günlük) — her özellikte günlüğe satır ekle.
+- **Yarış**: run → idx15 → cmd sıralı, fast.mjs arka planda; paylaşım RUNNER_TEMP `eagle_*.json` ile. Yeni runner'da dosya yokken okuyan taraf sessiz geçmeli. Gist'e yazan süreç başkasının alanını ezmemeli; durum dizileri `slice(-N)` ile kırpılır (gist sınırı).
+- **Zaman**: NY saat dilimi, tatil/erken kapanış, hafta sonu (kapalı yol), 23/5 gece seansı (opsiyon yalnız 09:30–16:00 ET).
+- **Opsiyon**: vade/strike geçerli, likidite, IV rank/IV-HV uyarısı, piyango filtresi, gerçek zincir fiyatı.
+- **Hızlı tarama**: önbellekli günlük mum + bugünün mumu (`mergeBars`) çift gün üretmez; motor değişince önbellekli ve önbelleksiz çıktı aynı olmalı.
+
+## 3. Rapor (Türkçe, kısa)
+1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
+2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).
+3. Doğrulanamayanlar açıkça (ör. "telefonda gerçek bildirimle denenmedi").
+4. Commit kimliği + kullanıcının yapacağı tek adım (Push origin / Telegram'da bir komut).

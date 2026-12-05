@@ -1,1 +1,17 @@
 promptu yazan kişinin çok başarılı bir trader olduğunu, tüm grafikleri ve indikatörleri anlayabildiğini, en sade en şık ve en düzgün işleri istediğini, en iyi sonuçları alacak kod ve trade motoruna sahip olmak istediğini bilmeli.
+
+# Beceri kuralları (zorunlu — kullanıcı söylemese de)
+- Çok maddeli / büyük istek → ÖNCE is-plani (böl, eşle, token kuralları)
+- "fix bugs", "genel tarama", "uyum kontrolü", "son kontroller", commit öncesi → kod-inceleme; hata düzeltince → hata-gunlugu
+- "mesaj gelmedi", "çalışıyor mu", "site güncellenmedi", "push ettim", "bot durdu" → canli-durum (önce `node tools/live.mjs`)
+- Kod işine başlarken dosya aramadan önce → proje-hafizasi
+- Yeni özellik / mesaj türü / komut → ozellik-ekle (+ telegram, bildirim-politikasi)
+- Yeni sinyal / strateji / "işe yarar mı" / backtest → olc-sonra-ac
+- Opsiyon fikri/stop/kontrat → opsiyon-motoru · paper → paper-denetim · rejim/VIX/temkin → rejim · TradingView farkı → indikator-esitle
+- Model 10 / Trade / 10X / Emtia → portfoy-modelleri · veri/haber/temel veri kaynağı → veri-kaynaklari
+- Site düzenleme → site-duzenle + ui-bilesen; görünüm kontrolü → telefon-onizleme
+- "BIST'teki gibi", "bist tarafından" → bist-esitle
+- "öneri ver", "ne geliştirelim", "skill öner" → oneri (ISTEKLER.md); her oturum sonunda yeni istek/karar ISTEKLER.md'ye
+- Her tamamlanan iş sonunda (denmese de) → yayinla (`tools/yayinla.sh`)
+Otomatik: `.claude/hooks/route.mjs` her prompttan skill ipucu ekler (↪ satırı) — ona uy. Kısa kodlar: fb (fix bugs+tarama) · cd (canlı durum) · on (öneri) · yay (commit) · tel (telefon görünümü) · bist · karne · pd (paper) · bt (backtest).
+Kısa Türkçe, token tasarruflu; push'u kullanıcı yapar.

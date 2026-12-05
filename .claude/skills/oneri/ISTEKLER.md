@@ -1,0 +1,45 @@
+# İSTEK DEFTERİ — kullanıcının talimatları + istekleri (geçmişi baştan okumadan öneri vermek için TEK kaynak)
+Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; biten → durum ✅ + tarih. Kopya satır açma.
+
+## Kullanıcı profili (her öneride geçerli)
+- Çok başarılı trader; grafik/indikatör bilir. İstek: en sade, en şık, en doğru iş; en iyi sonuç veren motor. Türkçe, kısa, token tasarruflu.
+- Telefon öncelikli (iPhone, site ana ekranda + Telegram). Odak Telegram'dan uygulamaya kayıyor.
+- Push'u kendisi yapar (GitHub Desktop). Sırları kendisi girer.
+
+## Değişmez talimatlar (öneri bunlarla çelişemez)
+- Opsiyon yalnız ALIM (CALL/PUT); satış/yazma/spread yok.
+- Önce ölç sonra aç (walk-forward); geçmeyen "ℹ bilgi". "Temkinli ol ama kaldırma".
+- Çekirdek özellik sorulmadan kaldırılmaz; tekrarları kullanıcı seçer.
+- Site = Telegram eşitliği. Açık tema. 3000 evren, tape 104, açılış öncesi saatleri sabit.
+- Gizlilik: açık depo; /hesap, kontrat adedi, /aldim panelde yok (Alpaca paper hariç); e-posta dış isteğe girmez.
+- API: site/elle yalnız raw gist. Push sonrası döngü kendini yeniler.
+- BIST projesiyle (~/Desktop/bist-bot) özellik eşitliği istenir ("BIST'teki gibi").
+
+## Kararlar
+- Tekrarlar (2026-12-06): Piyasa'daki iki sektör görünümü BİRLEŞTİRİLDİ; opsiyon karnesi (Opsiyon+Backtest), SPY/QQQ grafiği ↔ endeks kartları, Model 10 (Portföy+Backtest) KALSIN.
+- Emtia: kullanıcının EMTIA SHORT/LONG listesi; ölçüm yalnız Gümüş'te geçti (2026-12-06) → diğerleri bilgi.
+- 10X listesi kullanıcınındır (30 sembol), sorulmadan değişmez.
+
+## İstek geçmişi (durum)
+- ✅ Bildirim (web push) çalışıyor, teşhis /durum + panel (12-05)
+- ✅ Site hızı: önbellekten anında açılış (12-05) · kendiliğinden güncelleme version.json (12-06)
+- ✅ Ana sayfa: endeks kartları (SPX NDX RUT VIX XAU XAG, dokun → grafik) + S&P 500 ilk 100 (12-06)
+- ✅ Sol menü (site), alt menü (uygulama), büyük harf sekmeler, borsa logosu, Piyasa iç sekmeleri (12-06)
+- ✅ 10X ADAYLARI + sinyal değişim uyarısı · EMTİA eşleştirme + ölçüm (12-06)
+- ✅ Hisse sayfası: tam ad, sektör, F/K, ileri F/K, PD/DD, gün/52h aralığı, sektör içi yüzdelik (12-06)
+- ✅ Günlük grafik: seansta bugün, tarama beklemesi, geçmiş her iş günü (12-06) · cihaz saatli grafik
+- ✅ Üst çubuk: NY saati + PİYASA AÇIK/KAPALI (12-06)
+- ✅ Haberler FT/WSJ/Bloomberg/BBC (bilgi) · Δ/Θ opsiyon listesinde · Telegram Mini App düğmesi (12-06)
+- ✅ Ani hareket stopu genişletildi; paper nakit koruması (12-06)
+- ✅ Skill seti + yayinla (commit) + hooks + AGENTS.md/PROJECT.md (12-06)
+- ✅ Sektör tekrarı birleşti; P1–P3; skill A–E; oneri + is-plani (12-06)
+- ✅ Prompttan otomatik skill yönlendirme (UserPromptSubmit kancası) + kısa kodlar fb/cd/on/yay/tel/bist/karne/pd/bt + oturum başı tek satır canlı durum (12-06)
+- ✅ Skill/kanca dosyaları depoda (.claude + CLAUDE.md, CLAUDE.local.md birleşti) + SKILLS.md kopyalanabilir liste (12-06)
+- ⏳ İndikatör farkı TradingView: kullanıcıdan örnek bekleniyor (sembol+tarih+TV değeri)
+- ⏳ Ani hareket yeni stopu: canlı karnede izleniyor (guard/tune otomatik)
+- 💤 Sonraya: New Money özellikleri (tema, hareketliler, takvim, akış, içeriden alım) — çoğu Piyasa'da var; içeriden alım (insider) yok
+
+## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
+- "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
+- "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.
+- "Tekrar eden özellik" → yeni bölüm eklerken benzerini ara.
