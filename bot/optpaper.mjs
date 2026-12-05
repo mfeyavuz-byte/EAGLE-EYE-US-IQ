@@ -29,6 +29,8 @@ export async function paperBuy(occ, prem, id, qtyIn = null) {
   if (!optPaperEnabled() || !occ) return null;
   const qty = qtyIn ?? paperQty(prem);
   if (!qty) { console.log(`[Opsiyon paper] ${occ}: kontrat bütçeye göre pahalı, alınmadı`); return null; }
+  const cash = +((await call("GET", "/v2/account").catch(() => null))?.cash);              // NAKİT KORUMASI: marjine girme
+  if (isFinite(cash) && cash < qty * prem * 100) { console.log(`[Opsiyon paper] ${occ}: nakit yetersiz ($${Math.round(cash)}), alınmadı`); return null; }
   paperState.lastErr = null;
   const o = await call("POST", "/v2/orders", { symbol: occ, qty: String(qty), side: "buy", type: "market", time_in_force: "day", client_order_id: orderId(id) });
   if (o?.id) console.log(`[Opsiyon paper] AL ${occ} ×${qty}`);

@@ -1,10 +1,10 @@
 // Ağ önce: sayfa her açılışta güncel; çevrimdışıyken son kopya. Veri (api.github.com) ASLA önbelleğe alınmaz.
-const C = "eagle-us-panel-v35", OPEN = "eagle-us-open";              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
+const C = "eagle-us-panel-v36", OPEN = "eagle-us-open";              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "manifest.json", "icon-192.png", "logo.png"]))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== OPEN).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== location.origin) return;
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.endsWith("version.json")) return;   // sürüm denetimi her zaman ağdan
   // ağ önce, ama ağ 2,5 sn'de cevap vermezse önbellekteki kopya hemen açılır (ağ cevabı yine önbelleği tazeler)
   const net = fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); } return r; });
   e.respondWith(Promise.race([net, new Promise(res => setTimeout(res, 2500))]).then(r => r || caches.match(e.request).then(c => c || net)).catch(() => caches.match(e.request)));

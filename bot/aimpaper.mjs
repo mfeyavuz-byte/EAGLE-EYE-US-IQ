@@ -16,10 +16,12 @@ export async function aimRebalance(st, picks, pxOf, today, spotHeld = new Set())
     if (o?.id) { ap.closed.push({ ...l, sellId: o.id, sd: today, sx: pxOf(l.sym) }); lines.push(`📕 ${l.sym} ×${l.qty} satıldı`); }
   }
   ap.lots = ap.lots.filter(l => keep.has(l.sym));
+  let cash = +((await call("GET", "/v2/account").catch(() => null))?.cash) || 0;
   for (const p of picks) {
     if (ap.lots.some(l => l.sym === p.sym) || spotHeld.has(p.sym)) continue;
-    const px = pxOf(p.sym), qty = px > 0 ? Math.floor(AP.PER / px) : 0;
+    const px = pxOf(p.sym), qty = px > 0 ? Math.floor(Math.min(AP.PER, Math.max(0, cash)) / px) : 0;   // NAKİT KORUMASI: marjine girme
     if (qty < 1) continue;
+    cash -= qty * px;
     const o = await order(p.sym, qty, "buy", `m10-b-${p.sym}-${today}`.slice(0, 48));
     if (o?.id) { ap.lots.push({ sym: p.sym, qty, id: o.id, d: today, px0: px }); lines.push(`📗 ${p.sym} ×${qty} alındı`); }
   }

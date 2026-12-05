@@ -18,6 +18,7 @@ for (const d of DIRS.concat(["panel"])) for (const f of readdirSync(R + d).filte
   try { JSON.parse(readFileSync(R + d + "/" + f, "utf8")); ok(true, f); } catch (e) { ok(false, `${d}/${f} JSON bozuk: ${e.message}`); }
 }
 const sw = readFileSync(R + "panel/sw.js", "utf8").match(/eagle-us-panel-(v\d+)/)?.[1], sv = html.match(/const SITE_V = "(v\d+)"/)?.[1];
+ok(JSON.parse(readFileSync(R + "panel/version.json", "utf8")).v === sv, `panel/version.json sürümü = SITE_V (${sv}) — farklıysa telefon kendini güncelleyemez`);
 ok(sw && sw === sv, `site sürümü (${sv}) = sw önbellek sürümü (${sw}) — farklıysa telefon eski görünümü açar`);
 // satır ORTASINA konan // yorumu arkasındaki kodu yutar (BIST'te endeks SAT uyarısı her 15 dk gelmişti)
 for (const f of mjs.filter(f => !f.startsWith("test/"))) readFileSync(R + f, "utf8").split("\n").forEach((l, i) => {

@@ -47,6 +47,7 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
   st.paper ||= { pos: {} };
   st.paper.start ||= { d: today, equity: +acc.equity };
   const held = new Set((await positions()).map(p => p.symbol));
+  let cash = +acc.cash || 0;
   const lines = [];
   // Süre dolanlar (braket hâlâ açıksa) → kapat
   for (const [sym, p] of Object.entries(st.paper.pos)) {
@@ -56,8 +57,10 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
   // Yeni AL'ler
   for (const s of newAls) {
     if (held.has(s.sym) || st.paper.pos[s.sym] || !s.stopLoss || !s.target1) continue;
-    const qty = qtyFor(+acc.equity, s.price, s.stopLoss, risk, maxPos);
+    let qty = qtyFor(+acc.equity, s.price, s.stopLoss, risk, maxPos);
+    qty = Math.min(qty, Math.floor(Math.max(0, cash) / s.price));               // NAKİT KORUMASI: marjine (eksi nakde) girme
     if (qty < 1) continue;
+    cash -= qty * s.price;
     const o = await buyBracket(s.sym, qty, s.stopLoss, s.target1);
     if (o) { st.paper.pos[s.sym] = { d: today, qty, px: s.price }; lines.push(`🟢 ${s.sym} ${qty} adet alındı (~$${Math.round(qty * s.price).toLocaleString("en-US")}) · stop $${s.stopLoss} · hedef $${s.target1}`); }
   }

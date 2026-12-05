@@ -36,9 +36,15 @@ chk.push([/Sistem sağlığı/.test(T("backtest")) && /Telefon bildirimleri/.tes
 chk.push([/kayıtlı/.test(T("pushSt")), "bildirim durumu satırı (bu cihaz kayıtlı mı)"]);
 chk.push([await until(() => d.querySelectorAll("#scanList .row, #scanList a, #scanList > div").length > 20), "Tara listesi (scan.json) doldu"]);
 chk.push([(d.getElementById("tapeIn")?.children.length || 0) > 10, "kayan şerit dolu"]);
+chk.push([/ilk 100/.test(T("home")), "Ana sayfa: S&P 500 ilk 100 başlığı"]);
+chk.push([d.querySelectorAll("#market .dseg button").length >= 5 && /Emtia/.test(T("market")), "Piyasa iç sekmeleri (Genel/Temalar/Hareketliler/Emtia/Takvim/Mesajlar)"]);
+chk.push([/10X ADAYLARI/.test(T("pX")), "Portföy → 10X ADAYLARI"]);
+chk.push([/Veri denetimi/.test(T("backtest")) && !/Veri denetimi/.test(T("market")), "Veri denetimi Backtest'te"]);
 for (const b of d.querySelectorAll("nav button")) b.click();
 w.location.hash = "#/h/AAPL"; await until(() => /AAPL/.test(T("stock")) && d.getElementById("stock").classList.contains("on"), 15000);
 chk.push([/AAPL/.test(T("stock")), "#/h/AAPL → hisse sayfası açıldı"]);
+w.location.hash = "#/i/SPX"; await until(() => d.getElementById("stock").classList.contains("on") && /S&P 500|Grafik verisi yok|SPX/.test(T("stock")), 5000);
+chk.push([/S&P 500|SPX/.test(T("stock")), "#/i/SPX → endeks sayfası açıldı"]);
 w.location.hash = "#/n"; await until(() => d.getElementById("inbox").classList.contains("on"), 5000);
 chk.push([d.getElementById("inbox").classList.contains("on"), "#/n → bildirim kutusu açıldı"]);
 await sleep(500);

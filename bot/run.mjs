@@ -52,6 +52,7 @@ import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sec
 import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel.mjs";
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
+import { X10, COMMOD, commodSyms, homeList, commodTrend, sigChanges, fundRow } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
 import { tradeSummary, fmtTrades } from "./tradebook.mjs";
 import { optBest, fmtOptBest } from "./optbest.mjs";
@@ -293,7 +294,8 @@ async function marketStep(st, today, mins, all, wd) {
       ["XLE", "Enerji", "Energy"], ["XLB", "Malzeme", "Materials"], ["XLU", "Kamu hizmetleri", "Utilities"], ["XLRE", "Gayrimenkul", "Real Estate"]];
     const ret = (r, k) => (r.length > k ? +(r.at(-1).close / r.at(-1 - k).close - 1).toFixed(4) : null);
     const sectors = (await Promise.all(SEC.map(async ([e, lab, sec]) => { const r = dailyCache.get(e) || await fetchDaily(e).catch(() => []); return r.length > 70 ? { etf: e, lab, sec, d1: ret(r, 1), w1: ret(r, 5), m1: ret(r, 21), m3: ret(r, 63) } : null; }))).filter(Boolean);
-    if (sectors.length) writeMarket({ sectors, sectorsTs: now });                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
+    if (sectors.length) writeMarket({ sectors, sectorsTs: now });
+    await emtiaStep(st, now).catch(e => console.error("[Emtia]", e?.message || e));                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
     const rows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, await fetchDaily(e).catch(() => [])])));
     const tbl = themeTable(rows); if (tbl.length) { writeMarket({ themes: tbl, themesTs: now }); st.thTs = now; }
   }
@@ -359,11 +361,53 @@ async function scanPublishStep(st, all, today) {
   });
   const sd = spy.slice(-22).map(r => new Date(r.ts).toISOString().slice(0, 10));
   if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, sd, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
+  { const CS = new Set(commodSyms()); st.scanSig = Object.fromEntries(rows.filter(r => r.sig && CS.has(r.s)).map(r => [r.s, r.sig])); }
+  await x10Step(st, rows).catch(e => console.error("[10x]", e?.message || e));
   console.log(`[Tara] ${rows.length} hisse siteye yazıldı`);
 }
 
 // 📈 BİLANÇO SONRASI KAYMA (kapanıştan sonra, günde 1): dün/bugün bilanço açıklayan likit S&P 500 hissesi bugün ≥ %5 hareket ettiyse
 // ve o yön testte GEÇTİYSE (abd_ped.json) aynı yönde 20 günlük fikir (yalnız ALIM: yukarı → CALL, aşağı → PUT).
+// ---------- 10X ADAYLARI: motor sinyali değişince haber ver (site Portföy → 10X ADAYLARI) ----------
+async function x10Step(st, rows) {
+  const q = await liveQuotes(X10).catch(() => ({})), by = new Map(rows.map(r => [r.s, r]));
+  writeMarket({ x10: X10.map(s => { const r = by.get(s), p = q[s]?.price ?? r?.p ?? null, pv = q[s]?.prev;
+    return { s, p, c: p > 0 && pv > 0 ? +(p / pv - 1).toFixed(4) : r?.c ?? null, sig: r?.sig || null, st: r?.st ?? null, tg: r?.tg ?? null, ta: r?.ta || [], r: r?.r ?? null, sec: r?.sec || UNI.meta?.[s]?.sec || null, in: !!r }; }), x10Ts: Date.now() });
+  const { next, out } = sigChanges(st.x10sig, rows, X10); st.x10sig = { ...(st.x10sig || {}), ...next };
+  if (!out.length) return;
+  const L = out.slice(0, 8).map(({ s, from, to, r }) => `• ${s} $${r.p}: ${from} → ${to}${r.st ? ` · stop ${r.st}` : ""}${r.tg ? ` · hedef ${r.tg}` : ""}${r.ta?.length ? ` · ${r.ta.slice(0, 2).join(", ")}` : ""}`);
+  await sendTG(`🚀 10X ADAYLARI — motor sinyali değişti\n${L.join("\n")}`, { panel: "x10" });
+}
+// ---------- EMTİA: vekil yönü + bağlı hisseler (bilgi; ölçülmeden AL/SAT emri yok) ----------
+async function emtiaStep(st, now) {
+  const syms = commodSyms(), q = await liveQuotes([...syms, ...COMMOD.map(c => c.px).filter(s => !s.includes("-"))]).catch(() => ({}));
+  const rowsOf = async s => (s.includes("-") ? await fetchChart(s, "1d", "6mo").catch(() => []) : dailyCache.get(s) || await fetchDaily(s).catch(() => []));
+  const sc = st.scanSig || {}, prev = st.emT || {}, flips = [], out = [];
+  for (const c of COMMOD) {
+    const t = commodTrend(await rowsOf(c.px)); if (!t) continue;
+    if (q[c.px]?.price > 0 && q[c.px].prev > 0) t.d1 = +(q[c.px].price / q[c.px].prev - 1).toFixed(4);
+    const stocks = [...new Set([...c.u, ...c.s])].map(s => ({ s, u: c.u.includes(s) ? 1 : 0, p: q[s]?.price ?? null, c: q[s]?.price > 0 && q[s].prev > 0 ? +(q[s].price / q[s].prev - 1).toFixed(4) : null, sig: sc[s] || null }));
+    out.push({ k: c.k, lab: c.lab, px: c.px, ...t, stocks });
+    if (prev[c.k] && prev[c.k] !== t.dir && t.dir !== "flat") flips.push({ c, t, stocks });
+    prev[c.k] = t.dir;
+  }
+  st.emT = prev; if (out.length) writeMarket({ emtia: out, emtiaTs: now });
+  for (const { c, t, stocks } of flips.slice(0, 3)) {
+    const up = t.dir === "up", al = stocks.filter(x => x.sig && /AL/.test(x.sig)).map(x => x.s), sat = stocks.filter(x => x.sig && /SAT/.test(x.sig)).map(x => x.s);
+    await sendTG(`${up ? "🟢" : "🔴"} EMTİA · ${c.lab} ${up ? "YÜKSELİŞE" : "DÜŞÜŞE"} döndü (${c.px} $${t.p} · 5g ${(t.w1 * 100).toFixed(1)}% · 20g ort. ${up ? "üstü" : "altı"})\n` +
+      `Bağlı: ${stocks.map(x => x.s + (x.c != null ? ` ${(x.c * 100).toFixed(1)}%` : "")).join(" · ")}` +
+      (al.length || sat.length ? `\nMotorla ${up ? "uyumlu" : "ters"}: ${up ? (al.join(", ") || "—") : (sat.join(", ") || "—")}` : "") +
+      `\nℹ bilgi — emtia→hisse kuralı henüz ölçülmedi (AL/SAT emri değil)`, { panel: "emtia" });
+  }
+}
+// ---------- TEMEL VERİ + ANA SAYFA LİSTESİ: günde bir (kapanıştan sonra ya da hiç yoksa hemen) → panel gist fund.json ----------
+async function fundStep(st, today, mins) {
+  writeMarket({ home: homeList(UNI.meta) });
+  if (!panelEnabled() || st.fundD === today || (st.fundD && mins < 16 * 60 + 20)) return;
+  const syms = [...new Set([...SYMS, ...commodSyms(), "SPY", "QQQ", "IWM"])], vq = await valuationQuotes(syms).catch(() => ({}));
+  const s = Object.fromEntries(Object.entries(vq).map(([k, q]) => [k, fundRow(q)]));
+  if (Object.keys(s).length > syms.length * 0.5 && await publishPanel({ v: 1, ts: Date.now(), d: today, s }, "fund.json")) { st.fundD = today; console.log(`[Temel veri] ${Object.keys(s).length} hisse`); }
+}
 async function pedStep(st, today, mins, wd) {
   if (!FS("kayma") && (st.pedDay === today || mins < 965 || mins > 1140 || wd === "Sat" || wd === "Sun")) return;
   st.pedDay = today;
@@ -582,7 +626,7 @@ async function earningsStep(st, today, mins) {
 }
 
 const UNI = loadUniverse();
-const SYMS = process.env.SYMBOLS ? process.env.SYMBOLS.split(",").map(s => s.trim().toUpperCase()).filter(Boolean) : UNI.symbols;
+const SYMS = process.env.SYMBOLS ? process.env.SYMBOLS.split(",").map(s => s.trim().toUpperCase()).filter(Boolean) : [...new Set([...UNI.symbols, ...X10])];   // 10x adayları evren dışında da taranır
 const FORCE = process.env.FORCE === "1";
 const ETFS = ["SPY", "QQQ", "IWM"];                       // nötr (iron condor) fikirleri için endeks ETF'leri
 const usd = v => (v == null ? "—" : "$" + (+v).toLocaleString("en-US", { maximumFractionDigits: 2 }));
@@ -1113,7 +1157,8 @@ export async function main() {
     }
     { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e));
       await researchSummary(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Araştırma özeti]", e?.message || e));
-      await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e)); }   // model · trade · opsiyon · paper → site (kapalıyken de)
+      await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e));
+      await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
       if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d; }
     await saveFiles({ [STATE_FILE]: st });
@@ -1154,6 +1199,7 @@ export async function main() {
   await marketStep(st, today, mins, all, nyParts().wd).catch(e => console.error("[Pano]", e?.message || e));
   await portfolioStep(st, today, mins, all, nyParts().wd, ideaBooks, UNI, true).catch(e => console.error("[Portföy]", e?.message || e));
   await pedStep(st, today, mins, nyParts().wd).catch(e => console.error("[Kayma]", e?.message || e));
+  await fundStep(st, today, mins).catch(e => console.error("[Temel veri]", e?.message || e));
 
   // --- AŞIRI SATIM → HIZLI DÖNÜŞ (15:30–15:50 NY, günde 1): kaliteli + 200g üstü + RSI(2) < 5 + 20g ort. − 2 ATR ---
   // Ölçüm (research/rebound.mjs, 2015 sonrası 100 likit hisse): ort. +%1.04 / 3.8 gün, kazanan %71 (rastgele gün +%0.27 / 2.5 gün)

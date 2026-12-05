@@ -1,0 +1,22 @@
+# PROJECT.md — EAGLE EYE: US IQ (kısa harita + geliştirme günlüğü)
+
+Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/smoke.mjs`. Canlı durum: `node tools/live.mjs`.
+
+## Mimari
+- **Döngü** (`.github/workflows/scan.yml`, zincir): `bot/run.mjs` 10 dk (tarama, komutlar, mesajlar) → `bot/idx15.mjs` 15 dk (SPY/QQQ plan) → `bot/cmd.mjs` ~20 sn (Telegram komutları); arka planda `bot/fast.mjs` 30 sn (ani hareket, kurulumlar, panel yayını, endeks kartları). Paylaşım: RUNNER_TEMP `eagle_*.json`. Push → döngü 2 dk içinde yeni kodla yeniden başlar.
+- **Durum**: özel gist (st.*). **Yayın** (açık gist 96ad8dc…): `panel.json` (feed, market, health, push, tape) · `scan.json` (3000 hisse) · `histref.json` · `fund.json` (temel veri, günlük). Grafik gist 1840a84…: `h_XX.json` (geçmiş), `ii_XX.json` (gün içi 5 dk).
+- **Site** `panel/index.html` (tek dosya PWA) + `panel/sw.js` + `panel/version.json`. Sekmeler: ANA SAYFA (Ana · Tara · Sinyaller) · OPSİYON · PORTFÖY (Model 10 · Trade · Paper · 10X) · PİYASA (Genel · Temalar · Hareketliler · Emtia · Takvim · Mesajlar) · BACKTEST. Tarayıcıda geniş ekranda menü solda, ana ekran uygulamasında altta.
+- **Araştırma** (ölç-sonra-aç): `research/*.mjs` + `*-research.yml` + `bot/checksetups.mjs` STALE bayrakları.
+
+## Veri kaynakları
+Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
+
+## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — Ana sayfa: kaydırılabilir endeks kartları (S&P 500 · NDX · Russell 2000 · VIX · XAUUSD · XAGUSD, dokun → canlı grafik `#/i/KOD`) + S&P 500 ilk 100 (piyasa değeri + hacim). Logo: borsa cephesi. Sekme başlıkları büyük harf, tarayıcıda sol menü. Piyasa iç sekmeleri; EMTİA (13 emtia, vekil yönü, bağlı hisseler, kullanıcının EMTIA SHORT/LONG listesi ⭐, yön dönünce "ℹ bilgi" mesajı `panel: "emtia"`). Portföy → 10X ADAYLARI (30 hisse, motor sinyali değişince Telegram + telefon `panel: "x10"`). Hisse sayfası: tam ad, sektör altta, F/K · ileri F/K · PD/DD · piyasa değeri · gün ve 52 hafta aralığı (`fund.json`). Grafik saatleri cihaz saatiyle. Veri denetimi → Backtest. 1G/uzun grafik boş kalma hatası (histref hazır olmadan açılıyordu) düzeltildi. Kendiliğinden güncelleme (`version.json`). Ani hareket stopu: patlamanın tamamı + en az 15 dk gürültüsü (canlı karne 9 fikir / 8 stop). Paper nakit koruması (üç model aynı hesapta marjine giriyordu: nakit −$62.9K). `AGENTS.md`, bu dosya.
+- **2026-12-05** — Site hızı (önbellekten anında açılış, tarama dosyası arka planda), web push teşhisi, bildirim kodu korunuyor, ✈️ Telegram, kalıcı bildirim açma, tools/check · smoke · live, Kontrol iş akışı.
+- **2026-12-03/04** — Sistem sağlığı, hızlı tarama (mum önbelleği), strateji ligi, ⭐ izleme bildirimi, Model 10 paper, bilanço kayması testi, sektör ısı haritası, hafta sonu araştırma özeti, 3000 hisse evreni, SPY/QQQ canlı grafik, isim EAGLE EYE: US IQ.
+- Daha önce: opsiyon karnesi, tutuş, dönüş, TA formasyonları, açılış öncesi, 15 dk plan, kayan şerit, bildirim kutusu, paper, Model 10.
+
+## Bilinen açık konular
+- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket yeni stopu canlı karnede izleniyor.
+- İndikatör farkı (TradingView): formüller Wilder/standart; fark çoğunlukla veri kaynağı (IEX tek borsa, düzeltilmiş mum) — örnekle doğrulanmalı.

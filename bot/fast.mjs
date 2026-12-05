@@ -20,7 +20,8 @@ import { sendTG } from "./telegram.mjs";
 import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./ideabook.mjs";
 import { riskOff } from "./ta.mjs";
-import { readMarket, seedMarket } from "./pazar.mjs";
+import { readMarket, seedMarket, writeMarket } from "./pazar.mjs";
+import { IXQ } from "./terminal.mjs";
 import { tapeSyms, buildTape } from "./tape.mjs";
 import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
 import { writeFileSync as wfs } from "node:fs";
@@ -59,7 +60,9 @@ export function detectFast(bars, S = null, etf = false) {
   for (let i = Math.max(1, n - 46); i < n - 5; i++) rets.push(Math.log(bars[i].close / bars[i - 1].close));
   const sig = sd(rets);
   if (!(sig > 0)) return null;
-  const minMove = etf ? FAST.MIN_MOVE.etf : FAST.MIN_MOVE.stk, minR = (etf ? FAST.MIN_R.etf : FAST.MIN_R.stk) * S;
+  // STOP (2026-12-06, canlı karne: 9 fikir · 8 stop · 0 hedef — yarım geri çekilme stopu %0,17 gibi gürültü içinde kalıyordu):
+  // en az 15 dk'lık normal oynaklık (σ₁·√15) kadar risk; stop patlamanın TAMAMI geri alınınca (aşağıda bLo/bHi)
+  const minMove = etf ? FAST.MIN_MOVE.etf : FAST.MIN_MOVE.stk, minR = Math.max((etf ? FAST.MIN_R.etf : FAST.MIN_R.stk) * S, sig * Math.sqrt(15) * S);
   const out = (kind, dir, stop, z, move, volX, why) => {
     const R = Math.max(Math.abs(S - stop), minR), sg = dir === "C" ? 1 : -1;
     return { kind, dir, S, stop: +(S - sg * R).toFixed(2), target: +(S + sg * IDX.RR * R).toFixed(2), z: +z.toFixed(1), move, volX, why };
@@ -77,15 +80,15 @@ export function detectFast(bars, S = null, etf = false) {
     const hi = Math.max(...prior.map(b => b.high)), lo = Math.min(...prior.map(b => b.low));
     const bLo = Math.min(...last5.map(b => b.low)), bHi = Math.max(...last5.map(b => b.high));
     const base = `son 5 dk ${pctS(move5)} (normalin ${Math.abs(z5).toFixed(1)}σ katı)${volX ? ` · hacim ${volX.toFixed(1)}×` : ""}`;
-    // stop: patlamanın yarısı geri alınırsa (yarı-geri çekilme) — hareketin tamamını riske etmeden.
+    // stop: patlamanın tamamı geri alınırsa (son 5 dk dibi/zirvesi) — en az 15 dk gürültüsü kadar uzakta.
     // Gün dibinden/zirvesinden sonraki 30 dk içinde ters yöne patlama = ANİ DÖNÜŞ (aynı kural, farklı başlık).
     if (move5 > 0 && S > hi) {
       const rev = agoLo >= 3 && agoLo <= FAST.REV_WIN && 1 - bars[iLo].low / open >= minMove;
-      return out(rev ? "turn" : "burst", "C", S - (S - bLo) / 2, z5, move5, volX, rev ? `gün dibi ${bars[iLo].low.toFixed(2)} ${agoLo} dk önce → ${base} · 30 dk zirvesi kırıldı` : `${base} · 30 dk zirvesi kırıldı`);
+      return out(rev ? "turn" : "burst", "C", bLo, z5, move5, volX, rev ? `gün dibi ${bars[iLo].low.toFixed(2)} ${agoLo} dk önce → ${base} · 30 dk zirvesi kırıldı` : `${base} · 30 dk zirvesi kırıldı`);
     }
     if (move5 < 0 && S < lo) {
       const rev = agoHi >= 3 && agoHi <= FAST.REV_WIN && bars[iHi].high / open - 1 >= minMove;
-      return out(rev ? "turn" : "burst", "P", S + (bHi - S) / 2, z5, move5, volX, rev ? `gün zirvesi ${bars[iHi].high.toFixed(2)} ${agoHi} dk önce → ${base} · 30 dk dibi kırıldı` : `${base} · 30 dk dibi kırıldı`);
+      return out(rev ? "turn" : "burst", "P", bHi, z5, move5, volX, rev ? `gün zirvesi ${bars[iHi].high.toFixed(2)} ${agoHi} dk önce → ${base} · 30 dk dibi kırıldı` : `${base} · 30 dk dibi kırıldı`);
     }
   }
 
@@ -360,10 +363,25 @@ async function healthStep(open) {
   }
   try { const cur = readHealth(); cur.boot ||= h.boot; cur.al = al; wfs(HEALTH_FILE, JSON.stringify(cur)); } catch {}
 }
+// ANA SAYFA ENDEKS KARTLARI: S&P 500 · NDX · Russell 2000 · VIX · altın · gümüş — gün içi 5 dk (~2 dk'da bir) + 1 yıl günlük (saatte bir)
+let ixAt = 0, ixdAt = 0;
+async function ixStep() {
+  const now = Date.now(); if (now - ixAt < 120e3) return; ixAt = now;
+  const day = now - ixdAt > 3600e3, prev = readMarket().ixq || [];
+  const ixq = await Promise.all(IXQ.map(async ([k, y, lab]) => {
+    const old = prev.find(x => x.k === k) || {}, it = await fetchChart(y, "5m", "1d").catch(() => []), dl = day ? await fetchChart(y, "1d", "1y").catch(() => []) : null;
+    const pts = it.filter(b => b.close > 0), dly = dl?.length ? dl.filter(b => b.close > 0).map(b => [Math.floor(b.ts / 864e5), +b.close.toFixed(2)]) : old.dly || [];
+    const p = pts.at(-1)?.close ?? old.p, pc = dly.length > 1 ? (dly.at(-1)[0] === Math.floor((pts.at(-1)?.ts || 0) / 864e5) ? dly.at(-2)[1] : dly.at(-1)[1]) : old.pc;
+    return { k, lab, p: p ? +p.toFixed(2) : null, pc, c: p && pc ? +(p / pc - 1).toFixed(4) : old.c ?? null, t0: pts[0]?.ts ?? old.t0, step: 300e3, it: pts.length ? pts.map(b => +b.close.toFixed(2)) : old.it || [], dly, ts: pts.at(-1)?.ts ?? old.ts };
+  }));
+  if (day) ixdAt = now;
+  if (ixq.some(x => x.p)) writeMarket({ ixq });
+}
 async function panelStep(st, book, open) {
   const newest = readFeed().at(-1)?.ts || 0;                                // yeni bot mesajı varsa beklemeden yayınla (makine kapanırken kaybolmasın)
   if (!panelEnabled() || (Date.now() - pubAt < (open ? PANEL.PUB_MS : PANEL.PUB_IDLE_MS) && !(seeded && newest > pubFeedTs))) return;
   pubAt = Date.now(); pubFeedTs = newest;
+  await ixStep().catch(e => console.error("[Endeks kartları]", e?.message || e));
   if (!seeded) {
     seeded = true;
     const prev = await loadPanel(), local = readFeed(), seen = new Set(local.map(x => x.ts + "|" + x.cat));
