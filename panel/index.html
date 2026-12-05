@@ -29,7 +29,9 @@
   header h1 b { color: #fff; background: #0a3161; padding: 0 5px; border-radius: 4px; }
   .pill { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; padding: 4px 9px; border-radius: 99px; background: var(--card2); color: var(--mut); white-space: nowrap; }
   .sess { background: var(--soft); border-bottom: 1px solid var(--line); font-size: 12.5px; padding: 6px 16px; color: var(--mut); text-align: center; }
-  .sess b { color: var(--tx); }
+  .sess { display: flex; align-items: center; gap: 8px; text-align: left; white-space: nowrap; overflow: hidden; }
+  .sess .nyt { color: var(--tx); font-size: 14px; font-feature-settings: "tnum"; } .sess .sd { overflow: hidden; text-overflow: ellipsis; min-width: 0; } .sess .tr { margin-left: auto; font-feature-settings: "tnum"; }
+  .sess .mk { font-weight: 800; font-size: 11.5px; letter-spacing: .3px; padding: 2px 8px; border-radius: 99px; } .mk.on { background: #e3f1e5; color: #2c6e3a; } .mk.ext { background: #fdf0d8; color: #8a5a00; } .mk.off { background: #f6e1e1; color: #a33a3a; }
   .pill.ok { color: var(--up); background: var(--pist2); } .pill.old { color: var(--warn); } .pill.err { color: var(--dn); }
   main { padding: 12px 16px calc(env(safe-area-inset-bottom) + 84px); max-width: 760px; margin: 0 auto; }
   section { display: none; } section.on { display: block; }
@@ -312,7 +314,7 @@ function render(p) {
   const TR = MK.trades || {}, trK = ["intra", "d3", "w", "m", "q"].filter(k => TR[k]?.n);
   const pfHtml = trK.length || MK.aim?.hist?.length ? `<h2>Portföy karnesi</h2><div class="card">` + trK.map(k => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">📊 ${esc(TR[k].lab)}</span><span class="kv">${TR[k].n} işlem · kazanan %${Math.round(TR[k].win * 100)}</span><span class="${sg(TR[k].avg)}">ort ${pct(TR[k].avg)}</span></div>`).join("") +
     (MK.aim?.hist?.length ? (h => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">🧠 Model 10</span><span class="kv">${h.length} hafta · SPY'ı geçen ${h.filter(x => x.spy != null && x.ret > x.spy).length}</span><span class="${sg(h.reduce((s, x) => s + x.ret, 0))}">top ${pct(h.reduce((s, x) => s + x.ret, 0))}</span></div>`)(MK.aim.hist) : "") + `</div>` : "";
-  const HL = p.health || {}, hAge = t => (t ? Math.round((Date.now() - t) / 60e3) : null), sess = /Normal seans/.test(usSession());
+  const HL = p.health || {}, hAge = t => (t ? Math.round((Date.now() - t) / 60e3) : null), sess = usState().k === "on";
   const hRow = (lab, k, lim, note) => { const a = hAge(HL[k]?.ts), bad = HL[k]?.ok === false || a == null || a > lim; return `<div class="row" style="grid-template-columns:1fr auto auto"><span>${lab}</span><span class="kv">${a == null ? "—" : a < 1 ? "az önce" : a + " dk önce"}${HL[k]?.err ? ` · ${esc(HL[k].err)}` : ""}</span><span class="${bad ? "P" : "C"}">${bad ? "⚠" : "✅"}</span>${bad && note ? `<span class="sub">${note}</span>` : ""}</div>`; };
   const healthHtml = `<h2>🩺 Sistem sağlığı</h2><div class="card">` +
     hRow("Tarama (10 dk)", "run", 30, "30 dk'dan uzun sustuysa Telegram'a uyarı gider.") + (sess ? hRow("15 dk plan", "idx", 25) : "") + hRow("Hızlı döngü (30 sn)", "fast", 10) + hRow("Telegram komutları (~20 sn)", "cmd", 30) +
@@ -519,6 +521,7 @@ const bucketOf = sym => { let h = 0; for (const ch of String(sym)) h = (h * 31 +
 const linkSyms = html => (SYMS.size ? html.replace(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/g, (m, x) => (SYMS.has(x) && !STOP.has(x) ? `<a class="sym-l" href="#/h/${x}">${x}</a>` : m)) : html);
 async function histOf(sym) {
   await hrefReady();
+  if (!SCAN?.ts || Date.now() - SCAN.ts > 6 * 3600e3) await Promise.race([scanFetch(), new Promise(r => setTimeout(r, 8000))]);
   let pts = [];
   if ((HREF?.id && HREF.owner) || HREF?.local) {
     const b = String(bucketOf(sym)).padStart(2, "0");
@@ -528,8 +531,13 @@ async function histOf(sym) {
   }
   const row = SCAN?.rows?.find(x => x.s === sym), sd = SCAN?.sd || [];                // son günler taramadan (grafik hep güncel)
   if (row?.sp?.length && sd.length === row.sp.length) row.sp.forEach((c, i) => { const t = Date.parse(sd[i] + "T21:00:00Z"); if (c > 0 && (!pts.length || t > pts.at(-1).t + 432e5)) pts.push({ t, c }); });
-  if (row?.p > 0 && pts.length) { if (Date.now() - pts.at(-1).t < 4 * 864e5) pts[pts.length - 1] = { t: pts.at(-1).t, c: row.p }; }
+  if (row?.p > 0 && pts.length && Date.now() - pts.at(-1).t < 5 * 864e5) liveDay(pts, row.p);
   return pts;
+}
+// Seans içinde günlük grafiğe BUGÜNÜN noktası: piyasa bugün açıldıysa ve son nokta eski günse yeni gün eklenir, değilse son nokta canlı fiyatla güncellenir
+function liveDay(pts, p) {
+  const S = usState(), td = nyDate(), ld = new Date(pts.at(-1).t).toISOString().slice(0, 10);
+  if (ld < td && S.traded) pts.push({ t: Date.parse(td + "T21:00:00Z"), c: p }); else pts[pts.length - 1] = { t: pts.at(-1).t, c: p };
 }
 const IB = {};
 let HREF_P = null;
@@ -681,6 +689,7 @@ function openIx(k) {
   if (cur && cur.id !== "stock" && cur.id !== "inbox") prevTab = cur.id;
   document.querySelectorAll("section").forEach(s => s.classList.remove("on")); el.classList.add("on"); scrollTo(0, 0);
   const it = (x?.it || []).map((c, i) => ({ t: x.t0 + i * x.step, c })), dl = (x?.dly || []).map(([d, c]) => ({ t: d * 864e5, c })), d0 = it.length > 1 ? 1 : 31;
+  if (x?.p > 0 && x.ts && dl.length) { const t = Math.floor(x.ts / 864e5) * 864e5; if (t > dl.at(-1).t) dl.push({ t, c: x.p }); else if (t === dl.at(-1).t) dl[dl.length - 1] = { t, c: x.p }; }   // günlük grafikte bugün canlı
   el.innerHTML = `<div class="sp-top"><button id="spBack">← Geri</button><div style="flex:1;min-width:0"><b style="font-size:20px">${esc(x?.lab || k)}</b><div class="t" style="margin:0;display:block">${k === "XAU" || k === "XAG" ? "COMEX vadeli (spot'a çok yakın)" : "Endeks"}${x?.ts ? " · son veri " + new Date(x.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</div></div></div>
     <div id="spHead"></div><div id="spChart"></div><div class="ranges">${[["1G", 1], ["1A", 31], ["3A", 92], ["6A", 183], ["1Y", 366]].map(([a, d]) => `<button data-d="${d}" class="${d === d0 ? "on" : ""}">${a}</button>`).join("")}</div><div id="spLg"></div>`;
   $("#spBack").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
@@ -875,6 +884,13 @@ let last = null;
 // sahibi bilinmiyorsa ya da ham dosya okunamazsa (API'nin IP başına saatte 60 istek sınırı siteyi "bağlantı yok"a düşürüyordu).
 const OWNER = new URLSearchParams(location.search).get("o") || window.PANEL_OWNER || "";
 let RAW = OWNER && G ? `https://gist.githubusercontent.com/${OWNER}/${G}/raw` : null, apiAt = 0, scanAt = 0;
+// Tarama dosyası (1 MB) tek istekte, 10 dk'da bir; grafik de aynı isteği bekler (son 22 gün buradan)
+let SCAN_W = null;
+function scanFetch() {
+  const t = Date.now(); if (!RAW || (SCAN_W && t - scanAt < 10 * 60e3)) return SCAN_W || Promise.resolve();
+  scanAt = t; return (SCAN_W = fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null)
+    .then(sc => { if (sc?.rows?.length) { SCAN = sc; renderScan(); setTimeout(() => { try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} }, 0); } }));
+}
 async function load() {
   if (!G && !new URLSearchParams(location.search).get("f")) {
     $("#opsiyon").innerHTML = `<div class="setup card"><b>Panel kurulumu bekleniyor</b><p class="txt">Depo ayarlarında <code>PANEL_GIST_ID</code> değişkeni tanımlanınca panel kendiliğinden dolar.</p></div>`;
@@ -891,8 +907,7 @@ async function load() {
       if (p?.ts) {
         // HIZ: panel hemen çizilir; grafik geçmişi ve 1 MB'lık tarama dosyası ARKA PLANDA iner (çizimi bekletmez)
         hrefReady();
-        if (t - scanAt > 10 * 60e3) { scanAt = t; fetch(`${RAW}/scan.json?t=${t}`, { cache: "no-store" }).then(x => (x.ok ? x.json() : null)).catch(() => null)
-          .then(sc => { if (sc?.rows?.length) { SCAN = sc; renderScan(); setTimeout(() => { try { localStorage.setItem("scan", JSON.stringify(SCAN)); } catch {} }, 0); } }); }
+        scanFetch();
         if (last?.ts === p.ts) { status(p); return; }                          // veri değişmediyse yeniden çizme (açık liste/arama bozulmasın)
         last = p; try { localStorage.setItem("panel", JSON.stringify(p)); } catch {} render(p); status(p); return;
       }
@@ -920,7 +935,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v36";
+const SITE_V = "v37";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -937,20 +952,27 @@ load().then(() => { if (location.hash.startsWith("#/")) route(); }); setInterval
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); verCheck(); } });
 setTimeout(verCheck, 3000);
 setInterval(() => last && status(last), 30e3);
-// ABD SEANSI (23/5 işlem: 6 Ara 2026 21:00 ET'den itibaren gece seansı). Opsiyonlar yalnız 09:30–16:00 ET.
-function usSession(now = new Date()) {
+// ABD SEANSI (NY saati; 23/5: 6 Ara 2026 21:00 ET'den itibaren gece seansı). Opsiyonlar yalnız 09:30–16:00 ET. NYSE tatilleri + erken kapanış (13:00).
+const NYSE_OFF = new Set(["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]);
+const NYSE_HALF = new Set(["2026-12-24", "2027-11-26"]);
+const nyDate = (now = new Date()) => now.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+function usState(now = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })
     .formatToParts(now).map(x => [x.type, x.value]));
-  const wd = p.weekday, m = (+p.hour % 24) * 60 + +p.minute, h = m / 60, on = now.getTime() >= Date.UTC(2026, 11, 7, 2, 0);
-  const wk = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(wd), left = t => { const d = t - m; return d >= 60 ? `${Math.floor(d / 60)} sa ${d % 60} dk` : `${d} dk`; };
-  if (on && ((wd !== "Fri" && wd !== "Sat" && h >= 21) || (wk && h < 4))) return `🌙 <b>Gece seansı</b> · yalnız hisse · opsiyon kapalı · normal seansa ${left(h >= 21 ? 570 + 1440 : 570).replace(/^(\d+) sa/, (x, a) => `${a} sa`)}`;
-  if (!wk) return `⏸ <b>Hafta sonu</b>${on ? " · gece seansı Pazar 21:00 ET'de açılır" : ""}`;
-  if (h >= 4 && m < 570) return `🌅 <b>Açılış öncesi</b> · opsiyon kapalı · açılışa ${left(570)}`;
-  if (m >= 570 && m < 960) return `🟢 <b>Normal seans</b> · opsiyon açık · kapanışa ${left(960)}`;
-  if (m >= 960 && h < 20) return `🌆 <b>Kapanış sonrası</b> · yalnız hisse · opsiyon kapalı`;
-  return on && wd !== "Fri" ? `⏸ <b>Günlük ara</b> (20:00–21:00 ET) · gece seansı ${left(1260)} sonra` : `⏸ <b>Kapalı</b>`;
+  const wd = p.weekday, m = (+p.hour % 24) * 60 + +p.minute, d = nyDate(now), on = now.getTime() >= Date.UTC(2026, 11, 7, 2, 0);
+  const wk = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(wd), off = !wk || NYSE_OFF.has(d), cl = NYSE_HALF.has(d) ? 780 : 960;
+  const left = t => { const x = t - m; return x >= 60 ? `${Math.floor(x / 60)} sa ${x % 60} dk` : `${x} dk`; }, hm = `${p.hour % 24 < 10 ? "0" : ""}${+p.hour % 24}:${p.minute}`;
+  const r = (k, lab, det) => ({ k, lab, det, hm, traded: !off && m >= 570 });
+  if (on && !off && ((wd !== "Fri" && m >= 1260) || m < 240)) return r("ext", "GECE SEANSI", "açılışa " + left(m >= 1260 ? 570 + 1440 : 570) + " · yalnız hisse");
+  if (on && !wk && wd === "Sun" && m >= 1260) return r("ext", "GECE SEANSI", "yalnız hisse");
+  if (off) return r("off", "KAPALI", wk ? "borsa tatili" : "hafta sonu" + (on ? " · gece seansı Pazar 21:00'de" : ""));
+  if (m >= 240 && m < 570) return r("ext", "AÇILIŞ ÖNCESİ", "açılışa " + left(570) + " · opsiyon kapalı");
+  if (m >= 570 && m < cl) return r("on", "PİYASA AÇIK", "kapanışa " + left(cl) + (cl < 960 ? " · erken kapanış" : ""));
+  if (m >= cl && m < 1200) return r("ext", "KAPANIŞ SONRASI", "yalnız hisse · opsiyon kapalı");
+  return r("off", "KAPALI", on && wd !== "Fri" ? "gece seansı " + left(1260) + " sonra" : m < 570 ? "bugün 09:30'da açılır" : wd === "Fri" ? "Pazartesi 09:30'da açılır" : "yarın 09:30'da açılır");
 }
-const sessTick = () => { const el = document.getElementById("sess"); if (el) el.innerHTML = `🇺🇸 ${usSession()} · TR ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}`; };
+const sessTick = () => { const el = document.getElementById("sess"); if (!el) return; const S = usState();
+  el.innerHTML = `<b class="nyt">🗽 NY ${S.hm}</b><span class="mk ${S.k}">● ${S.lab}</span><span class="sd">${S.det}</span><span class="tr">TR ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}</span>`; };
 sessTick(); setInterval(sessTick, 30e3);
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").then(() => pushCheck()).catch(() => {}); openPending(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { pushCheck(); openPending(); } }); }
 </script>
