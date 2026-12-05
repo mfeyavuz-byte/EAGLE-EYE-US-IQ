@@ -17,7 +17,7 @@ import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuatio
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
-import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername } from "./telegram.mjs";
+import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername, setMenuApp } from "./telegram.mjs";
 import { league, fmtLeague } from "./league.mjs";
 import { PED_FILE } from "../research/ped.mjs";
 import { SETUPS_FILE } from "./setuplive.mjs";
@@ -52,7 +52,7 @@ import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sec
 import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel.mjs";
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
-import { X10, COMMOD, commodSyms, homeList, commodTrend, sigChanges, fundRow } from "./terminal.mjs";
+import { X10, COMMOD, commodSyms, homeList, commodTrend, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
 import { tradeSummary, fmtTrades } from "./tradebook.mjs";
 import { optBest, fmtOptBest } from "./optbest.mjs";
@@ -65,6 +65,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { evalList, fmtDegerle } from "./degerle.mjs";
 import { intraPublish } from "./intraday.mjs";
+import { fetchHeadlines } from "./headlines.mjs";
 import { writeSignals } from "./optflow.mjs";
 import { beat } from "./health.mjs";
 // Site "1G": bugünün 5 dk mumları (seans içinde ~10 dk'da bir, kapanıştan sonra son kez) — pc: dünkü kapanış
@@ -295,7 +296,8 @@ async function marketStep(st, today, mins, all, wd) {
     const ret = (r, k) => (r.length > k ? +(r.at(-1).close / r.at(-1 - k).close - 1).toFixed(4) : null);
     const sectors = (await Promise.all(SEC.map(async ([e, lab, sec]) => { const r = dailyCache.get(e) || await fetchDaily(e).catch(() => []); return r.length > 70 ? { etf: e, lab, sec, d1: ret(r, 1), w1: ret(r, 5), m1: ret(r, 21), m3: ret(r, 63) } : null; }))).filter(Boolean);
     if (sectors.length) writeMarket({ sectors, sectorsTs: now });
-    await emtiaStep(st, now).catch(e => console.error("[Emtia]", e?.message || e));                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
+    await emtiaStep(st, now).catch(e => console.error("[Emtia]", e?.message || e));
+    await fetchHeadlines().then(h => { if (h.items.length) writeMarket({ news: h.items, newsTs: Date.now() }); console.log(`[Haber] ${h.ok}/4 kaynak · ${h.items.length} başlık`); }).catch(e => console.error("[Haber]", e?.message || e));                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
     const rows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, await fetchDaily(e).catch(() => [])])));
     const tbl = themeTable(rows); if (tbl.length) { writeMarket({ themes: tbl, themesTs: now }); st.thTs = now; }
   }
@@ -383,11 +385,13 @@ async function emtiaStep(st, now) {
   const syms = commodSyms(), q = await liveQuotes([...syms, ...COMMOD.map(c => c.px).filter(s => !s.includes("-"))]).catch(() => ({}));
   const rowsOf = async s => (s.includes("-") ? await fetchChart(s, "1d", "6mo").catch(() => []) : dailyCache.get(s) || await fetchDaily(s).catch(() => []));
   const sc = st.scanSig || {}, prev = st.emT || {}, flips = [], out = [];
+  if (!st.emMesD || st.emMesD !== nyDate()) { const f = await loadFiles([EMTIA_FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED) { st.emMes = f[EMTIA_FILE]?.res ? { d: f[EMTIA_FILE].d, res: f[EMTIA_FILE].res } : null; st.emMesD = nyDate(); } }
+  const MS = st.emMes?.res || {};
   for (const c of COMMOD) {
     const t = commodTrend(await rowsOf(c.px)); if (!t) continue;
     if (q[c.px]?.price > 0 && q[c.px].prev > 0) t.d1 = +(q[c.px].price / q[c.px].prev - 1).toFixed(4);
     const stocks = [...new Set([...c.u, ...c.s])].map(s => ({ s, u: c.u.includes(s) ? 1 : 0, p: q[s]?.price ?? null, c: q[s]?.price > 0 && q[s].prev > 0 ? +(q[s].price / q[s].prev - 1).toFixed(4) : null, sig: sc[s] || null }));
-    out.push({ k: c.k, lab: c.lab, px: c.px, ...t, stocks });
+    out.push({ k: c.k, lab: c.lab, px: c.px, ...t, stocks, ms: MS[c.k] || null });
     if (prev[c.k] && prev[c.k] !== t.dir && t.dir !== "flat") flips.push({ c, t, stocks });
     prev[c.k] = t.dir;
   }
@@ -397,7 +401,7 @@ async function emtiaStep(st, now) {
     await sendTG(`${up ? "🟢" : "🔴"} EMTİA · ${c.lab} ${up ? "YÜKSELİŞE" : "DÜŞÜŞE"} döndü (${c.px} $${t.p} · 5g ${(t.w1 * 100).toFixed(1)}% · 20g ort. ${up ? "üstü" : "altı"})\n` +
       `Bağlı: ${stocks.map(x => x.s + (x.c != null ? ` ${(x.c * 100).toFixed(1)}%` : "")).join(" · ")}` +
       (al.length || sat.length ? `\nMotorla ${up ? "uyumlu" : "ters"}: ${up ? (al.join(", ") || "—") : (sat.join(", ") || "—")}` : "") +
-      `\nℹ bilgi — emtia→hisse kuralı henüz ölçülmedi (AL/SAT emri değil)`, { panel: "emtia" });
+      (MS[c.k]?.pass ? `\n✅ ölçüldü: kural örneklem dışı testi geçti (10 gün, SPY'a göre yükselişte ${(MS[c.k].up * 100).toFixed(2)}%) — yine de emir değil` : `\nℹ bilgi — emtia→hisse kuralı ${MS[c.k] ? "ölçümde geçmedi" : "henüz ölçülmedi"} (AL/SAT emri değil)`), { panel: "emtia" });
   }
 }
 // ---------- TEMEL VERİ + ANA SAYFA LİSTESİ: günde bir (kapanıştan sonra ya da hiç yoksa hemen) → panel gist fund.json ----------
@@ -1109,6 +1113,7 @@ export async function main() {
   writeFav(st.fav || []);
   if (!st.botUser) st.botUser = await botUsername().catch(() => null);
   if (st.botUser) writeMarket({ botUser: st.botUser });
+  if (PANEL_URL && !process.env.DRY_RUN && st.menuApp !== PANEL_URL && await setMenuApp(PANEL_URL)) st.menuApp = PANEL_URL;   // Telegram menü düğmesi → site (Mini App)
   if (!gistEnabled()) console.log("ℹ Gist yapılandırılmamış — durum kalıcı değil (yerel test).");
   setMomCuts(st.momCuts);   // son tam taramanın momentum eşikleri (tek sembol analizi + çekirdek tarama için)
   let ivDirty = false;

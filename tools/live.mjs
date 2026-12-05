@@ -12,3 +12,8 @@ for (const [k, l] of [["run", "tarama 10dk"], ["idx", "15dk plan"], ["fast", "h�
 console.log(`Bot sürümü ${live || "?"} · origin ${org} · yerel ${head}${+ahead ? ` · ⚠ ${ahead} commit push bekliyor (GitHub Desktop → Push origin)` : ""}${live && org.startsWith(live) ? " ✓ canlı = son kod" : live ? " ⚠ canlı eski kodda (yeni kod ≤2 dk'da yüklenir)" : ""}`);
 const P = p.push; console.log(P ? `Bildirim: ${P.n} cihaz${P.last ? ` · son gönderim ${dk(P.last.ts)} önce ${P.last.res.map(x => (x.st >= 200 && x.st < 300 ? "✅" : `⚠${x.st}${x.why ? " " + x.why : ""}`)).join(" ")}` : ""}` : "Bildirim: durum yok (eski bot)");
 console.log(`Feed: ${p.feed?.length ?? 0} mesaj · son: ${dk(p.feed?.at(-1)?.ts)} önce [${p.feed?.at(-1)?.cat ?? "-"}]`);
+// Terminal verileri + grafik dosyaları (yaş / boyut) — push sonrası ilk yayını doğrulamak için
+const M = p.market || {}, [hr, fu] = await Promise.all([j("histref.json"), j("fund.json")]);
+const ix = M.ixq || [], gun = d => (d ? Math.round((now - Date.parse(d)) / 864e5) + " gün" : "—");
+console.log(`Terminal: endeks kartı ${ix.length}/6${ix[0] ? ` (${dk(ix[0].ts)} önce, günlük ${ix[0].dly?.length ?? 0})` : ""} · ana sayfa ${M.home?.length ?? 0}/100 · 10X ${M.x10?.length ?? 0} · emtia ${M.emtia?.length ?? 0} · temel veri ${fu ? Object.keys(fu.s || fu).length + " hisse" : "—"}`);
+console.log(`Grafik geçmişi: ${hr?.d ?? "—"} (${gun(hr?.d)} önce, ${hr?.n ?? "?"} hisse)${hr?.d && now - Date.parse(hr.d) > 4 * 864e5 ? " ⚠ eski (hist.yml her iş günü 22:20 UTC)" : ""}`);

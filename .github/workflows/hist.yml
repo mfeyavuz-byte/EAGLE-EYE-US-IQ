@@ -1,10 +1,10 @@
 name: Grafik geçmişi (site)
 
 # Sitedeki hisse grafikleri için her hissenin tüm fiyat geçmişi (5 yıldan eski aylık, son 5 yıl haftalık, son 6 ay günlük)
-# ayrı, liste dışı bir Gist'e yazılır. Haftalık (Pazar) + geçmiş yoksa/eskiyse ana bot zinciri tetikler + elle.
+# ayrı, liste dışı bir Gist'e yazılır. HER İŞ GÜNÜ kapanıştan sonra (sitede günlük grafik tarama dosyasına bağımlı kalmasın) + elle.
 on:
   schedule:
-    - cron: "30 11 * * 0"
+    - cron: "20 22 * * 1-5"
   workflow_dispatch:
 
 jobs:

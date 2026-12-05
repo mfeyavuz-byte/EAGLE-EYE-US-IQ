@@ -6,13 +6,14 @@
 import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { bucketOf, HIST_BUCKETS, encodeHist } from "../bot/history.mjs";
+import { X10 } from "../bot/terminal.mjs";
 
 const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
 if (!TOKEN || !PID) { console.log("SONUÇ\nGist anahtarı/panel kimliği yok → atlandı."); process.exit(0); }
 const H = { Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", "User-Agent": "eagle-eye-hist", "content-type": "application/json" };
 const api = async (path, opt = {}) => { const r = await fetch("https://api.github.com" + path, { headers: H, ...opt }); if (!r.ok) throw new Error(`${path} ${r.status}`); return r.json(); };
 
-const U = loadUniverse(), syms = process.env.HIST_SYMS ? process.env.HIST_SYMS.split(",") : [...new Set(["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", ...U.symbols])];   // HIST_SYMS: yerel deneme
+const U = loadUniverse(), syms = process.env.HIST_SYMS ? process.env.HIST_SYMS.split(",") : [...new Set(["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", ...U.symbols, ...X10])];   // HIST_SYMS: yerel deneme
 const B = Array.from({ length: HIST_BUCKETS }, () => ({}));
 let ok = 0;
 for (let i = 0; i < syms.length; i += 6) await Promise.all(syms.slice(i, i + 6).map(async s => {

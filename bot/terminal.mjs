@@ -39,6 +39,8 @@ export function homeList(meta, n = 100) {
 }
 
 // Emtia yönü: vekil 20 g ortalamanın üstünde ve 5 g getirisi > 0 → "up"; altında ve < 0 → "dn"; değilse "flat"
+// Emtia→hisse kuralı ölçüm sonucu (research/emtia.mjs, haftalık) — özel durum gist dosyası
+export const EMTIA_FILE = "abd_emtia.json";
 export function commodTrend(rows) {
   const c = (rows || []).map(r => r.close).filter(v => v > 0);
   if (c.length < 25) return null;

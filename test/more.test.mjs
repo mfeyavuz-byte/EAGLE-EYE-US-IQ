@@ -57,3 +57,20 @@ test("terminal: ana sayfa ilk 100 (yalnız S&P 500) · emtia yönü · 10x sinya
   const r2 = T.sigChanges(r1.next, [{ s: "ASTS", sig: null }], ["ASTS"]); assert.deepEqual([r2.out[0].from, r2.out[0].to], ["AL", "—"]);
   assert.deepEqual(T.fundRow({ name: "X", pe: 12.345, mcap: 2.5e9 }).slice(0, 4), ["X", 12.35, null, 2.5]);
 });
+
+// 📰 haber akışı + Greek'ler
+import { parseRss, mergeHeadlines } from "../bot/headlines.mjs";
+import { optGreeks } from "../bot/optbest.mjs";
+test("haber: RSS ayrıştırma, CDATA, tekrar ve eski başlık eleme, şirket → sembol", () => {
+  const now = Date.parse("2026-12-07T15:00:00Z");
+  const x = `<rss><channel><item><title><![CDATA[Nvidia sinks as Apple &amp; Microsoft rally]]></title><link>https://ex.com/a</link><pubDate>Mon, 07 Dec 2026 14:00:00 GMT</pubDate></item>
+    <item><title>Old story</title><link>https://ex.com/b</link><pubDate>Thu, 03 Dec 2026 14:00:00 GMT</pubDate></item><item><title>No link</title><pubDate>Mon, 07 Dec 2026 14:00:00 GMT</pubDate></item></channel></rss>`;
+  const a = parseRss(x, "FT"); assert.equal(a.length, 2); assert.equal(a[0].t, "Nvidia sinks as Apple & Microsoft rally");
+  const m = mergeHeadlines([a, parseRss(x, "WSJ")], now);
+  assert.equal(m.length, 1); assert.deepEqual(m[0].sy.sort(), ["AAPL", "MSFT", "NVDA"]);
+});
+test("Greek'ler: ATM CALL Δ ~0.5, PUT Δ negatif, theta negatif; eksik veri null", () => {
+  const c = optGreeks({ K: 100, S: 100, exp: "2027-01-15", dir: "C", iv: 0.3 }, "2026-12-07"), p = optGreeks({ K: 100, S: 100, exp: "2027-01-15", dir: "P", iv: 30 }, "2026-12-07");
+  assert.ok(c.d > 0.45 && c.d < 0.6 && c.th < 0); assert.ok(p.d < -0.4 && p.th < 0);
+  assert.equal(optGreeks({ K: 100, S: 100, dir: "C" }, "2026-12-07"), null);
+});

@@ -7,6 +7,7 @@
 // Sıralama: ölçülmüş beklenti + KENDİ KARNESİ (kaynağın son 90 gün opsiyon sonucu; çok kötüyse kaynak durur) + tazelik.
 // Aynı sektörden vade başına en çok 2 fikir. Risk kapalı rejimde (SPY 200g altı + VIX yüksek) yalnız TEMKİN notu düşülür — CALL fikirleri de gelir.
 import { learnAdj, isLottery } from "./optbook.mjs";
+import { bs, impliedVol } from "../options/bs.mjs";
 export const OPT_HZ = { intra: "Gün içi (0–7 gün vade)", idx: "SPY / QQQ", swing: "Swing (2–6 hafta vade)", long: "Uzun vade (1–3 ay)" };
 export const OPT_MAX = 6, PER_SEC = 2;
 const fmtExp = d => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : "");
@@ -38,7 +39,7 @@ export function optBest({ fast = [], exits = {}, morning = [], ideas = [], learn
       if (s) c[s] = (c[s] || 0) + 1; seen.add(key); keep.push(x);
       if (keep.length >= OPT_MAX) break;
     }
-    out[k] = keep;
+    out[k] = keep.map(x => ({ ...x, g: optGreeks(x, today) }));
   }
   out.off = !!off; out.paused = [...paused];
   return out;
@@ -50,6 +51,16 @@ export function optMath(x) {
   const atT = x.target ? Math.max(0, x.dir === "P" ? x.K - x.target : x.target - x.K) / x.prem - 1 : null;
   return { be: +be.toFixed(2), atT: atT != null ? +atT.toFixed(3) : null };
 }
+// Greek'ler (Black-Scholes; IV yoksa primden örtük): Δ ve kontrat başına günlük zaman kaybı ($). Veri eksikse null.
+export function optGreeks(x, today) {
+  if (!(x?.K > 0 && x.S > 0 && x.exp && (x.dir === "C" || x.dir === "P"))) return null;
+  const T = Math.max(0.5, (Date.parse(x.exp + "T21:00:00Z") - Date.parse(today + "T14:30:00Z")) / 864e5) / 365;
+  const iv = x.iv > 0 ? (x.iv > 3 ? x.iv / 100 : x.iv) : x.prem > 0 ? impliedVol(x.dir, x.prem, x.S, x.K, T, 0.04, 0) : null;
+  if (!(iv > 0) || !isFinite(T)) return null;
+  const g = bs(x.dir, x.S, x.K, T, 0.04, 0, iv);
+  return isFinite(g.delta) && isFinite(g.theta) ? { d: +g.delta.toFixed(2), th: Math.round(g.theta * 100) } : null;
+}
+export const fmtGreeks = g => (g ? ` · Δ ${g.d.toFixed(2)} · Θ ${g.th < 0 ? "−" : ""}$${Math.abs(g.th)}/gün` : "");
 export function fmtOptBest(b) {
   const L = ["🎯 EN İYİ OPSİYON FİKİRLERİ (vadeye göre)"];
   if (b.off) L.push("⚠ Temkin: piyasa risk kapalı (SPY 200g altında + VIX yüksek) — CALL ve PUT fikirleri birlikte; kısa vadede stoplara sadık kal");
@@ -57,7 +68,7 @@ export function fmtOptBest(b) {
   for (const [k, lab] of Object.entries(OPT_HZ)) {
     const a = b[k] || []; if (!a.length) continue;
     L.push(`— ${lab}`, ...a.slice(0, 3).map(x => { const m = optMath(x);
-      return `${x.dir === "P" ? "🔴" : "🟢"} ${x.sym} ${x.dir === "P" ? "PUT" : "CALL"}${x.contract ? " · " + x.contract : ""}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}${m ? ` · başa baş ${m.be}` : ""} (${x.why})`; }));
+      return `${x.dir === "P" ? "🔴" : "🟢"} ${x.sym} ${x.dir === "P" ? "PUT" : "CALL"}${x.contract ? " · " + x.contract : ""}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}${m ? ` · başa baş ${m.be}` : ""}${fmtGreeks(x.g)} (${x.why})`; }));
   }
   if (L.length === head) return "🎯 Şu an açık opsiyon fikri yok — fikirler seans içinde ve kapanışa yakın gelir." + (b.paused?.length ? `\n⏸ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}` : "");
   if (b.paused?.length) L.push(`⏸ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}`);

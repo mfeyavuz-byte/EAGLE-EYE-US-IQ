@@ -160,3 +160,12 @@ export async function sendPhoto(url, caption = "") {
     return r.ok;
   } catch (e) { console.error("[TG foto]", e.message); return false; }
 }
+// 📱 TELEGRAM MINI APP — sohbetteki menü düğmesi siteyi Telegram içinde açar (iPhone'da "Ana ekrana ekle"ye ücretsiz alternatif). Bir kez ayarlanır.
+export async function setMenuApp(url) {
+  if (!TOKEN || !/^https:\/\//.test(url || "")) return false;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${TOKEN}/setChatMenuButton`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ menu_button: { type: "web_app", text: "📊 Panel", web_app: { url } } }), signal: AbortSignal.timeout(10e3) });
+    return !!(await r.json())?.ok;
+  } catch { return false; }
+}
