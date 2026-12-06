@@ -1,4 +1,4 @@
-// 🎬 VİDEO KURALLARI (2026-12-06: Çağkan Yapıcı–İlker yayını · Cuma Çevik · Bora Özkent) — yalnız hisse ALIMI (uzun), opsiyon satışı / açığa satış YOK.
+// 🎓 TRADE MOTORU EĞİTİMİ KURALLARI (kaynak 2026-12-06: Çağkan Yapıcı–İlker yayını · Cuma Çevik · Bora Özkent) — yalnız hisse ALIMI (uzun), opsiyon satışı / açığa satış YOK.
 // Hepsi ÖNCE ETİKET: her trade defteri fikrine (portfolio.mjs `tb`) etiket düşer, karne etiketli ↔ etiketsiz % getiriyi ayırır.
 // Canlı (vkLive): ≥ 20 + 20 sonuç ve ≥ 0.5 puan fark. Olumsuz kural canlıysa sinyal "ℹ️ bilgi" notu alır, olumlu kural "✅" notu — fikir SİLİNMEZ.
 // Saf fonksiyonlar; mumlar artan sırada { ts, open, high, low, close, volume }.
@@ -129,7 +129,7 @@ export function vkLive(split) {
 export const vkNote = (tags, live) => tags.filter(k => live.has(k)).map(k => `${VK_NEG.has(k) ? "ℹ️" : "✅"} ${VK_RULES[k]}`).join(" · ");
 export function fmtVkKarne(K, live = new Set()) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-  return ["🎬 VİDEO KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", ...Object.entries(VK_RULES).map(([k, lab]) => {
+  return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", ...Object.entries(VK_RULES).map(([k, lab]) => {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}`;
   }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",

@@ -13,7 +13,7 @@ bist  → BIST'ten eşdeğerini taşı
 karne → opsiyon / paper / strateji karnesi
 pd    → paper hesap denetimi
 bt    → backtest / ölçüm
-/video → video kuralları karnesi (uzama, RS, dağıtım günü, fincan-kulp, kademeli kâr)
+/egitim → trade motoru eğitimi kuralları karnesi (uzama, RS, dağıtım günü, fincan-kulp, kademeli kâr)
 zs    → sıfır toplam kuralları (spread, VRP, gamma, pin, Kelly…)
 ```
 

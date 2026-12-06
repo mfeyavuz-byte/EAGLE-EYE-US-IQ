@@ -46,7 +46,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ Ana sayfa: logo (FMP) + şirket adı + küçük sektör; Sinyaller canlı AL/SAT listesi; akış tür başına 8 gün; tekrar başlık/açıklama temizliği; emtia listesi düzeltildi (GOLD→B) + korelasyon denetimi + Çelik/Tarım; "Emtialardan etkilenen hisseler" (12-06)
 - ✅ Sol menü BIST gibi (başlık+bant altında); anında güncelleme (sayfa HTTP önbelleğini atlar, açılışta beklemeden sürüm denetimi); emoji FE0F (iPhone renkli) (12-06)
 - ✅ CLAUDE.md/SKILLS.md: sifir-toplam + kilit satırları (kullanıcı onayladı, 12-06)
-- ✅ Video önerileri 1–12 (12-06): hepsi ölçüm etiketi + karne (bot/video.mjs, /video, Backtest "🎬 Video kuralları"); canlıya yalnız vkLive (≥ 20+20, ≥ 0.5 puan) → not düşer, fikir silinmez · RS 1–99 + Swing profili çipi (float verisi yok) · kademeli kâr alma gölge · sayı denetçisi (Sistem sağlığı) · yeni siparişler FRED AMTMNO (ISM lisanslı)
+- ✅ Video önerileri 1–12 (12-06): hepsi ölçüm etiketi + karne (bot/video.mjs, /egitim, Backtest "🎓 Trade Motoru Eğitimi Kuralları"; kullanıcı: "video kuralları" başlığı OLMAZ); canlıya yalnız vkLive (≥ 20+20, ≥ 0.5 puan) → not düşer, fikir silinmez · RS 1–99 + Swing profili çipi (float verisi yok) · kademeli kâr alma gölge · sayı denetçisi (Sistem sağlığı) · yeni siparişler FRED AMTMNO (ISM lisanslı)
 - ⏳ PANEL_KEY secret kullanıcı ekleyecek (eklenene kadar yayın düz)
 - ⏳ İndikatör farkı TradingView: kullanıcıdan örnek bekleniyor (sembol+tarih+TV değeri)
 - ⏳ Ani hareket yeni stopu: canlı karnede izleniyor (guard/tune otomatik)
