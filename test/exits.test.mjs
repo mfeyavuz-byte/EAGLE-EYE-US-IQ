@@ -132,3 +132,11 @@ test("🔍 ani hareket giriş farkı: canlı giriş (IEX) ↔ birleşik 1 dk mum
   settleOne(it, bars, t0 + 600e3); assert.equal(it.dS, 0.5);
   assert.match(fmtIdeaReport({ fast: { ideas: [{ ...it, src: "fast" }] } }, t0 + 864e5), /Giriş farkı \(canlı IEX ↔ birleşik 1 dk\), 1 fikir: ort\. 0\.50R/);
 });
+
+test("🧷 braket: bacaklar iç içe gelince düzleştirilir (nested=true) → stop + hedef bulunur", async () => {
+  const { bracketOk } = await import("../bot/paper.mjs");
+  const par = [{ symbol: "AAA", side: "buy", status: "filled", legs: [{ symbol: "AAA", side: "sell", status: "new", limit_price: "120" }, { symbol: "AAA", side: "sell", status: "held", stop_price: "95" }] }];
+  assert.equal(bracketOk("AAA", par), false);   // düz liste bacakları görmez (eski 0/15 kökü)
+  const oo = par.flatMap(o => [o, ...(o.legs || [])]).filter(o => !/filled|canceled|expired|rejected/.test(o.status || ""));
+  assert.equal(bracketOk("AAA", oo), true);
+});

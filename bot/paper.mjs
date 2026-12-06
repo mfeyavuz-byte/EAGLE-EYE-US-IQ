@@ -39,7 +39,7 @@ export function pendingOf(orders, est = {}) {
     const v = +o.notional > 0 ? +o.notional : +o.limit_price > 0 ? q * +o.limit_price * m : est[o.id] > 0 ? est[o.id] * (+o.qty > 0 ? q / +o.qty : 1) : 0; s += v; }
   return s;
 }
-export const openOrders = () => call("GET", "/v2/orders?status=open&limit=200").then(r => (Array.isArray(r) ? r : [])).catch(() => []);
+export const openOrders = (nested = false) => call("GET", `/v2/orders?status=open&limit=500${nested ? "&nested=true" : ""}`).then(r => (Array.isArray(r) ? r : [])).catch(() => []);
 export const freeCash = async () => { const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), paperState.est)) : 0; };
 // 🪜 ÖLÇEKLEME MERDİVENİ (Sosnoff "kanıtla, sonra büyüt"): Hisse AL karnesinin son 100 sonucu — ≥ 30 sonuç, ortalama > 0 ve hesap
 // etkisiyle (pozisyon ≈ %10) birikimli düşüş > −%15 → ×1.5 · ortalama ≤ 0 → ×0.5 · aksi ×1. Paper işlem riski bu çarpanla.
@@ -156,6 +156,6 @@ export async function paperSummary(st) {
   const m = st.paperM, mu = st.paperMu, T = st.paperTier, pc = v => `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`;   // site ile aynı
   if (m) L.push(`📏 Hesap toplamı (3 model) ${m.n} gün: getiri ${pc(m.ret)} ↔ risksiz ${pc(m.rf)} (faiz üstü ${pc(m.ex)}) · Sharpe ${m.sharpe ?? "—"} · Sortino ${m.sortino ?? "—"}${m.n < 60 ? " (erken: < 60 gün)" : ""} · en büyük düşüş ${pc(m.mdd)}${m.roc != null ? ` · kullanılan sermayeye göre ${pc(m.roc)}` : ""}`);
   for (const x of fmtLedger(st.paperL)) L.push(`📒 ${x}`);
-  if (mu?.n || T || st.paperBk?.n) L.push([mu?.n ? `⚙️ dolum kayması ≤ %1: %${Math.round(mu.ok / mu.n * 100)} (${mu.n} işlem)` : "", st.paperBk?.n ? `🧷 braket açık %${Math.round(st.paperBk.ok / st.paperBk.n * 100)} (${st.paperBk.n} pozisyon)` : "", T ? `🪜 kademe ${["küçült ×0.5", "normal ×1", "büyüt ×1.5"][T.tier]}${T.n < 30 ? ` (${T.n}/30 sonuç)` : ""}` : ""].filter(Boolean).join(" · "));
+  if (mu?.n || T || st.paperBk?.n) L.push([mu?.n ? `⚙️ dolum kayması ≤ %1: %${Math.round(mu.ok / mu.n * 100)} (${mu.n} işlem)` : "", st.paperBk?.n ? `🧷 braket açık %${Math.round(st.paperBk.ok / st.paperBk.n * 100)} (${st.paperBk.n} pozisyon${st.paperBk.ok < st.paperBk.n && st.paperBk.st != null ? `; stoplu ${st.paperBk.st} · hedefli ${st.paperBk.tp}` : ""})` : "", T ? `🪜 kademe ${["küçült ×0.5", "normal ×1", "büyüt ×1.5"][T.tier]}${T.n < 30 ? ` (${T.n}/30 sonuç)` : ""}` : ""].filter(Boolean).join(" · "));
   return L.join("\n");
 }
