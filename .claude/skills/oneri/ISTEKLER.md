@@ -45,7 +45,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ Kilit kancası (yazı tipi/simge/robot emojisi) + check.mjs kilitleri; kartal logosu geri; Portföy 📈; iç sekme "Genel piyasa görünümü" (12-06)
 - ✅ Ana sayfa: logo (FMP) + şirket adı + küçük sektör; Sinyaller canlı AL/SAT listesi; akış tür başına 8 gün; tekrar başlık/açıklama temizliği; emtia listesi düzeltildi (GOLD→B) + korelasyon denetimi + Çelik/Tarım; "Emtialardan etkilenen hisseler" (12-06)
 - ✅ Sol menü BIST gibi (başlık+bant altında); anında güncelleme (sayfa HTTP önbelleğini atlar, açılışta beklemeden sürüm denetimi); emoji FE0F (iPhone renkli) (12-06)
-- ⏳ CLAUDE.md/SKILLS.md'ye sifir-toplam + kilit satırı: kullanıcı onayı bekleniyor
+- ✅ CLAUDE.md/SKILLS.md: sifir-toplam + kilit satırları (kullanıcı onayladı, 12-06)
 - 💡 Öneri adayları (12-06, video/Cuma Çevik/Bora Özkent): uzama koruması (ATR·50SMA ≥ 7), RS sıralaması, dağıtım günü + takip günü rejimi, fincan-kulp, bilanço sonrası 3 gün, yeniden giriş kilidi, kademeli kâr alma ölçümü, sayı denetçisi
 - ⏳ PANEL_KEY secret kullanıcı ekleyecek (eklenene kadar yayın düz)
 - ⏳ İndikatör farkı TradingView: kullanıcıdan örnek bekleniyor (sembol+tarih+TV değeri)

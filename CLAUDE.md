@@ -7,11 +7,13 @@ promptu yazan kişinin çok başarılı bir trader olduğunu, tüm grafikleri ve
 - Kod işine başlarken dosya aramadan önce → proje-hafizasi
 - Yeni özellik / mesaj türü / komut → ozellik-ekle (+ telegram, bildirim-politikasi)
 - Yeni sinyal / strateji / "işe yarar mı" / backtest → olc-sonra-ac
+- Sıfır toplam / spread / kayma / VRP / gamma / pin / kalabalık / Kelly / /sifir → sifir-toplam (yalnız ALIM, önce ölç)
+- 🔒 KİLİTLER (kullanıcı AÇIKÇA istemedikçe DEĞİŞMEZ): yazı tipi The New Money ile aynı (Mona Sans) · uygulama/site simgesi ve üst başlık = kartallı ABD bayraklı logo (borsa binası yalnız Ana Sayfa sekmesinde) · robot emojisi yasak (yerine 🦾). `.claude/kilit.json` + `hooks/kilit.mjs` + check.mjs
 - Opsiyon fikri/stop/kontrat → opsiyon-motoru · paper → paper-denetim · rejim/VIX/temkin → rejim · TradingView farkı → indikator-esitle
 - Model 10 / Trade / 10X / Emtia → portfoy-modelleri · veri/haber/temel veri kaynağı → veri-kaynaklari
 - Site düzenleme → site-duzenle + ui-bilesen; görünüm kontrolü → telefon-onizleme
 - "BIST'teki gibi", "bist tarafından" → bist-esitle
 - "öneri ver", "ne geliştirelim", "skill öner" → oneri (ISTEKLER.md); her oturum sonunda yeni istek/karar ISTEKLER.md'ye
 - Her tamamlanan iş sonunda (denmese de) → yayinla (`tools/yayinla.sh`)
-Otomatik: `.claude/hooks/route.mjs` her prompttan skill ipucu ekler (↪ satırı) — ona uy. Kısa kodlar: fb (fix bugs+tarama) · cd (canlı durum) · on (öneri) · yay (commit) · tel (telefon görünümü) · bist · karne · pd (paper) · bt (backtest).
+Otomatik: `.claude/hooks/route.mjs` her prompttan skill ipucu ekler (↪ satırı) — ona uy. Kısa kodlar: fb (fix bugs+tarama) · cd (canlı durum) · on (öneri) · yay (commit) · tel (telefon görünümü) · bist · karne · pd (paper) · bt (backtest) · zs (sıfır toplam).
 Kısa Türkçe, token tasarruflu; push'u kullanıcı yapar.

@@ -13,6 +13,7 @@ bist  → BIST'ten eşdeğerini taşı
 karne → opsiyon / paper / strateji karnesi
 pd    → paper hesap denetimi
 bt    → backtest / ölçüm
+zs    → sıfır toplam kuralları (spread, VRP, gamma, pin, Kelly…)
 ```
 
 ## Tüm skill'ler (prompta yapıştır)
@@ -38,6 +39,14 @@ ui-bilesen: kart, satır, iç sekme, grafik kalıpları
 telefon-onizleme: telefon boyutunda ekran kontrolü
 bist-esitle: BIST projesinden özellik taşıma
 oneri: istek defterinden (ISTEKLER.md) geliştirme/skill önerisi
+sifir-toplam: spread/kayma, pahalı oynaklık, stop avı, gamma, pin, kalabalık, Kelly, aşınma, açılış, haber (yalnız ALIM)
+```
+
+## 🔒 Kilitler (kullanıcı istemeden değişmez)
+```
+yazı tipi: The New Money (Mona Sans)
+simge/logo: kartallı ABD bayraklı (borsa binası yalnız Ana Sayfa sekmesinde)
+robot emojisi yasak → 🦾
 ```
 
 ## Örnek kısa promptlar
