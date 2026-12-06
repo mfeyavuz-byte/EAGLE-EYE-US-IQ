@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — Gemini denetimi → dürüst değerlendirme
+- **2026-12-07** — Gemini denetimi: kural canlıya geçişi onaylı (`bot/kural.mjs` gateLive/pending, st.ruleOn, market.zs/vk.pend, site 🔔) · vkbf/ixsig sessiz geçmez (exit 1) + `vk.bfSt` (cd nedeni gösterir) · paper `pendingOf`/`paperState.est` (bekleyen emir iki tarafta) · `tierOf` · `research/burst.mjs` ani hareket otopsisi · vkbf dağıtım günü tetiklenme oranı + takip günü silmesiz varyant · ixsig 5/10 gün ufku (`kisa`, ℹ) · README sadeleşti · etiket-kurali + canliya-alma → olc-sonra-ac.
 - **2026-12-07** — 4 kaynak → yalnız ALIM
 - **2026-12-07** — Öneri seti 4 (4 kaynak → yalnız ALIM): vk etiketleri onay2/stoch20/yatay/korku, `shadowExits` (r3/gs/mh), `confCalib`, `elenSum` (st.elen ← oi spread/bilanço), zs PUT tarafı ada/direnc200/sqzrisk/yakit/vixdon (`zsBars`, yahoo `si`), paper `scaleTier`/`perfMetrics`/`mechOk`. Site Backtest + paper kartı, /egitim + /portfoy eşit. Piyasa sekmesi Nasdaq tarzı simge.
 - **2026-12-06** — Sosnoff BPR kuralı: freeOf/freeCash üç modelde
@@ -44,6 +46,6 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - Daha önce: opsiyon karnesi, tutuş, dönüş, TA formasyonları, açılış öncesi, 15 dk plan, kayan şerit, bildirim kutusu, paper, Model 10.
 
 ## Bilinen açık konular
-- Dağıtım günü rejimi yükseliş yılında günlerin ~%73'ünde temkin (IBD tanımı, %5 silme dahil) — olumsuz kural yalnız karne kanıtlarsa canlı.
-- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket yeni stopu canlı karnede izleniyor.
+- Dağıtım günü rejimi: eşik 5/6/7 → son 1 yılın %71/%59/%44 günü temkin; geriye dönük seçim 6 (takip günü silmesi etkisiz). Olumsuz kural yalnız karne + onayla canlı.
+- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); canlı stoplar IEX mumundan şüpheli. Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
 - İndikatör farkı (TradingView): formüller Wilder/standart; fark çoğunlukla veri kaynağı (IEX tek borsa, düzeltilmiş mum) — örnekle doğrulanmalı.

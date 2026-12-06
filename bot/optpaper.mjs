@@ -33,7 +33,7 @@ export async function paperBuy(occ, prem, id, qtyIn = null) {
   if (cash < qty * prem * 100) { console.log(`[Opsiyon paper] ${occ}: nakit yetersiz ($${Math.round(cash)}), alınmadı`); return null; }
   paperState.lastErr = null;
   const o = await call("POST", "/v2/orders", { symbol: occ, qty: String(qty), side: "buy", type: "market", time_in_force: "day", client_order_id: orderId(id) });
-  if (o?.id) console.log(`[Opsiyon paper] AL ${occ} ×${qty}`);
+  if (o?.id) { paperState.est[o.id] = qty * prem * 100; console.log(`[Opsiyon paper] AL ${occ} ×${qty}`); }
   return o?.id ? { id: o.id, qty } : null;
 }
 

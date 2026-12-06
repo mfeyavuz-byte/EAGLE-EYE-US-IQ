@@ -1,6 +1,6 @@
 ---
 name: olc-sonra-ac
-description: (BACKTEST becerisi de budur) EAGLE EYE US IQ'da yeni sinyal/kural/strateji fikrini canlıya almadan önce walk-forward ölçüm kalıbı. "Bu sinyali ekle", "şu strateji işe yarar mı", "test et" isteklerinde kullan.
+description: (BACKTEST + ETİKET + CANLIYA ALMA becerisi) EAGLE EYE US IQ'da yeni sinyal/kural/strateji fikrini ölçme (walk-forward, plasebo, 3 dönem), yeni etiket kuralı ekleme (zs/vk) ve kanıtlanan kuralı onayla canlıya alma (/kural). "Bu sinyali ekle", "şu strateji işe yarar mı", "test et", "kural/etiket ekle", "bu koşulu ölç", "canlıya al", "/kural" isteklerinde kullan. Yalnız ALIM.
 ---
 Kalıp (örnek: research/ped.mjs + ped-research.yml):
 1. `research/<ad>.mjs`: olayları üret (`<ad>Events`), `<ad>Judge`: kronolojik %60 öğrenme / %40 test; GEÇER = test n≥30, maliyet sonrası ortalama fazla getiri ≥ %0.5, kazanan ≥ %52, öğrenme dönemi de pozitif. `pathToFileURL` ile main; sonucu `abd_<ad>.json` olarak özel gist'e yaz.
@@ -15,3 +15,18 @@ Kalıp (örnek: research/ped.mjs + ped-research.yml):
 - Hazır ölçümler: research/{etf,ta,ta-opt,hold,rebound,ped,radar,vix,themes,feargreed,news,intraday,premarket,emtia}.mjs + options/backtest.mjs, etf-backtest, research/earnings.mjs. Yenisini yazmadan önce bunlardan birini kopyala.
 - Canlı sonuç: `bot/league.mjs` (strateji ligi, 90 gün gerçek) · `bot/verdict.mjs` (ort. R + %90 güven aralığı) · `bot/tune.mjs` (≥40 sonuçta eşik) · `bot/guard.mjs` (son 10 fikir zarardaysa durdur). Site Backtest sekmesi.
 - Rapor biçimi: kural · dönem · n · test ort. fazla getiri · kazanan % · karar (canlı / bilgi / kapalı). Canlıya alma kararı kullanıcınındır.
+
+## Yeni etiket kuralı (zs opsiyon · vk hisse) — sırayla, hepsi zorunlu
+1. **Tür:** opsiyon fikrini etkiler → `options/zerosum.mjs` (ZS_RULES + `zsTags`) · hisse fikri → `bot/video.mjs` (VK_RULES + `vkEntryTags` girişte bilinen / `vkBarTags` mumdan, `upTo` ile İLERİYE BAKMAZ).
+2. **Yön:** kötü beklenen → olumsuz (ZS varsayılan) / `VK_NEG` · iyi beklenen → `ZS_POS` / VK_NEG dışı. Kapı yönü buna göre (zsLive / vkLive + `gate.mjs`). Günlük örtüşen getiri → `gate(rows, sg, 400, 7, ufuk)` dairesel plasebo.
+3. **Sözlük eşitliği:** site `ZSL` / `VKL` (panel/index.html) = bot sözlüğü birebir (test denetler); anahtar iki sözlükte çakışmasın.
+4. **Bağlam:** zs → `zsCtx(M)` · vk → `tb()` ctx (portfolio.mjs) ya da RS haritası.
+5. **Geriye dönük:** vk kuralı `research/vkbf.mjs`'te de hesaplanır (tarihli veri yoksa `vx`'e ekle).
+6. **Test:** `test/video.test.mjs` / `test/zerosum.test.mjs` — koşul + ileriye bakmama + kapı. Sonra check + test → yayinla, ISTEKLER.md'ye satır.
+
+## Canlıya alma (ONAYLI — `bot/kural.mjs`)
+- Kanıt: zsLive / vkLive (≥ 20 + 20, eşik fark, plasebo %95 üstü, 3 dönemde ters yön yok). Kanıt tek başına canlıya ALMAZ.
+- Kanıtlanan kural bir kez Telegram + telefon: "🔔 Kural kanıtlandı — onayın bekleniyor" (✅ Canlıya al = `/kural KOD ac` · ⛔ Alma = `/kural KOD kapat`) → `st.liveSeen`.
+- Canlı = kanıt ∩ (sabit filtre `ZS_ALWAYS` ∪ `st.ruleOn`) − `st.ruleOff` (`gateLive`, `pending`). Kanıt düşerse onay tek başına canlı tutmaz (ℹ️).
+- Yayın: `market.zs/vk.{live, pend, off}` · site ✅ canlı · 🔔 onayın bekleniyor · ⛔ kapalı · ℹ️ ölçülüyor · `/kural` listesi aynı.
+- Asla elle canlıya alma; karar her zaman karne + kullanıcı.

@@ -11,7 +11,7 @@ const BASE = "https://paper-api.alpaca.markets";
 const HDR = () => ({ "APCA-API-KEY-ID": process.env.ALPACA_KEY_ID || "", "APCA-API-SECRET-KEY": process.env.ALPACA_SECRET_KEY || "", "content-type": "application/json" });
 export const paperEnabled = () => process.env.PAPER_TRADE === "1" && alpacaEnabled();
 
-export const paperState = { lastErr: null };                       // son Alpaca hata metni (tanı için)
+export const paperState = { lastErr: null, est: {} };   // est: verdiğimiz piyasa emirlerinin tahmini tutarı (emir no → $) — bekleyen emir ayrımı                       // son Alpaca hata metni (tanı için)
 export async function call(method, path, body) {
   try {
     const r = await fetch(BASE + path, { method, headers: HDR(), body: body ? JSON.stringify(body) : undefined });
@@ -26,15 +26,25 @@ export const account = () => call("GET", "/v2/account");
 // seans dışı verilen piyasa emri dolana kadar nakitten düşmüyor, sonraki model aynı nakdi yeniden harcıyordu → nakit −$63k (%66 kaldıraç).
 // Boş alım gücü = en küçüğü: nakit · nakit temelli alım gücü (Alpaca bekleyen emirleri ayırır) · brüt tavan (varlık × GROSS − uzun pozisyon değeri).
 export const BPR = { GROSS: +(process.env.PAPER_GROSS || 0.9) };
-export function freeOf(acc, gross = BPR.GROSS) {
+// pend: dolmamış ALIM emirlerinin tutarı — nakitten ve brüt tavandan düşülür (Alpaca'nın nakit temelli alım gücüne güvenmeden; iki süreç/üç model aynı hesapta)
+export function freeOf(acc, gross = BPR.GROSS, pend = 0) {
   const f = v => (v == null || v === "" || !isFinite(+v) ? Infinity : +v), eq = +acc?.equity, lmv = isFinite(+acc?.long_market_value) ? Math.max(0, +acc.long_market_value) : 0;
   if (!(eq > 0)) return 0;
-  return Math.max(0, Math.min(f(acc.cash), f(acc.non_marginable_buying_power), eq * gross - lmv));
+  return Math.max(0, Math.min(f(acc.cash) - pend, f(acc.non_marginable_buying_power), eq * gross - lmv - pend));
 }
-export const freeCash = async () => { const a = await account(); return a ? freeOf(a) : 0; };
+// Açık (dolmamış) alım emirlerinin tutarı: notional · limit fiyat × adet (opsiyon ×100) · yoksa verirken kaydettiğimiz tahmin (est)
+export function pendingOf(orders, est = {}) {
+  let s = 0;
+  for (const o of orders || []) { if (o?.side !== "buy") continue; const q = Math.max(0, +o.qty - (+o.filled_qty || 0)), m = o.asset_class === "us_option" ? 100 : 1;
+    const v = +o.notional > 0 ? +o.notional : +o.limit_price > 0 ? q * +o.limit_price * m : est[o.id] > 0 ? est[o.id] * (+o.qty > 0 ? q / +o.qty : 1) : 0; s += v; }
+  return s;
+}
+export const openOrders = () => call("GET", "/v2/orders?status=open&limit=200").then(r => (Array.isArray(r) ? r : [])).catch(() => []);
+export const freeCash = async () => { const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), paperState.est)) : 0; };
 // 🪜 ÖLÇEKLEME MERDİVENİ (Sosnoff "kanıtla, sonra büyüt"): Hisse AL karnesinin son 100 sonucu — ≥ 30 sonuç, ortalama > 0 ve hesap
 // etkisiyle (pozisyon ≈ %10) birikimli düşüş > −%15 → ×1.5 · ortalama ≤ 0 → ×0.5 · aksi ×1. Paper işlem riski bu çarpanla.
 export const LADDER = { N: 100, MIN: 30, DD: -0.15, W: 0.1, UP: 1.5, DOWN: 0.5 };
+export const tierOf = st => scaleTier((st?.tradeBook || []).filter(t => t.src === "Hisse AL" && t.res && t.res !== "YOK" && t.ret != null).map(t => t.ret));   // site + paper aynı kaynak
 export function scaleTier(rets) {
   const a = (rets || []).filter(x => isFinite(x)).slice(-LADDER.N); if (a.length < LADDER.MIN) return { tier: 1, mult: 1, n: a.length, avg: null, dd: null };
   const avg = a.reduce((s, x) => s + x, 0) / a.length; let c = 0, pk = 0, dd = 0;
@@ -79,7 +89,7 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
   st.paper ||= { pos: {} };
   st.paper.start ||= { d: today, equity: +acc.equity };
   const held = new Set((await positions()).map(p => p.symbol));
-  let cash = freeOf(acc);                                                    // alım gücü tavanı (bekleyen emir + brüt tavan)
+  let cash = freeOf(acc, BPR.GROSS, pendingOf(await openOrders(), paperState.est));   // alım gücü tavanı (bekleyen emir + brüt tavan)
   const lines = [];
   // Süre dolanlar (braket hâlâ açıksa) → kapat
   for (const [sym, p] of Object.entries(st.paper.pos)) {
@@ -94,6 +104,7 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
     if (qty < 1) continue;
     cash -= qty * s.price;
     const o = await buyBracket(s.sym, qty, s.stopLoss, s.target1);
+    if (o?.id) paperState.est[o.id] = qty * s.price;
     if (o) { st.paper.pos[s.sym] = { d: today, qty, px: s.price }; lines.push(`🟢 ${s.sym} ${qty} adet alındı (~$${Math.round(qty * s.price).toLocaleString("en-US")}) · stop $${s.stopLoss} · hedef $${s.target1}`); }
   }
   return lines;

@@ -10,5 +10,5 @@ Harita (tek dosya, saf fonksiyonlar): `bot/video.mjs`
 - Gölge çıkışlar `shadowExits` (25 iş günü dolunca bir kez, `t.sx`): r3 hedef 3R · gs gap dibi stop · mh MACD zayıflama → `vkSplit.sx` · güven kalibrasyonu `confCalib` (Hisse AL `conf`, vkbf `calib`) → market.calib · elenen opsiyon fikri `elenSum` (st.elen) → market.elen.
 - RS + swing: run.mjs `scanPublishStep` (`rsScore`/`rsRank`/`swingProfile`) → scan satırı `rs` + bayrak W + RUNNER_TEMP eagle_rs.json · dağıtım günü `st.vkReg` (günde bir, `st.vkRegD`) · yeni siparişler `ordersStep` (FRED AMTMNO) · sayı denetçisi `numAudit` → fast.mjs `snap.audit`.
 Site: Backtest "🎓 Trade Motoru Eğitimi Kuralları" · Tara çipleri Swing profili / RS ≥ 80 · Sistem sağlığı "Sayı denetimi".
-Yeni kural: VK_RULES + site VKL + etiket fonksiyonu + test; canlıya ASLA elle alma (canliya-alma skill'i kullanıcıya sorar).
+Yeni kural: VK_RULES + site VKL + etiket fonksiyonu + test; canlıya ASLA elle alma (olc-sonra-ac "Canlıya alma" bölümüıcıya sorar).
 Kontrol: `node --test test/video.test.mjs` · canlı `node tools/live.mjs` (Eğitim kuralları satırı).

@@ -18,7 +18,7 @@ for (let i = 0; i < syms.length; i += 8) await Promise.all(syms.slice(i, i + 8).
   if (r.length >= 300) R[s] = r;
 }));
 const spy = (await fetchHistory("SPY", from).catch(() => [])).filter(b => b.close > 0), vix = (await fetchHistory("^VIX", from).catch(() => [])).filter(b => b.close > 0);
-if (spy.length < 300) { console.log("SONUÇ\nSPY verisi yok → atlandı."); process.exit(0); }
+if (spy.length < 300) { console.error(`❌ SPY verisi yok (${spy.length} gün) — ölçüm yazılmadı`); process.exit(gistEnabled() ? 1 : 0); }   // sessiz geçme: iş kırmızı
 // Yeni siparişler (FRED AMTMNO, tarihli) — yayın gecikmesi ~35 gün: o gün bilinen veriyle
 const fred = (await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=AMTMNO", { signal: AbortSignal.timeout(20000) }).then(r => (r.ok ? r.text() : "")).catch(() => ""))
   .trim().split("\n").slice(1).map(l => l.split(",")).map(([d, v]) => [d, +v]).filter(([d, v]) => d && isFinite(v));
@@ -54,7 +54,10 @@ for (const x of done) { const s = shadowExits(x, R[x.sym]); if (s) x.sx = s; }  
 // Dağıtım günü eşiği (5/6/7): etiketli en çok kötüleşen eşik seçilir (her iki taraf ≥ 20) → canlı VK.DIST_N
 const am = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null), dist = { byN: {} };
 for (const N of [5, 6, 7]) { const y = done.filter(x => x.dr && x.dr.dist >= N && !x.dr.ftd).map(x => x.ret), n = done.filter(x => x.dr && !(x.dr.dist >= N && !x.dr.ftd)).map(x => x.ret);
-  dist.byN[N] = { y: { n: y.length, avg: am(y) }, n: { n: n.length, avg: am(n) } }; }
+  const fy = done.filter(x => x.dr && x.dr.dist >= N).map(x => x.ret), fn = done.filter(x => x.dr && !(x.dr.dist >= N)).map(x => x.ret);   // takip günü silmesi YOK varyantı
+  const days = spy.slice(-252).map((_, k) => distRegime(spy, spy.length - 252 + k)).filter(Boolean);                        // son 1 yıl SPY günlerinde tetiklenme oranı
+  dist.byN[N] = { y: { n: y.length, avg: am(y) }, n: { n: n.length, avg: am(n) }, nf: { y: { n: fy.length, avg: am(fy) }, n: { n: fn.length, avg: am(fn) } },
+    rate: +(days.filter(r => r.dist >= N && !r.ftd).length / Math.max(1, days.length)).toFixed(3), rateNf: +(days.filter(r => r.dist >= N).length / Math.max(1, days.length)).toFixed(3) }; }
 const ok = Object.entries(dist.byN).filter(([, v]) => v.y.n >= 20 && v.n.n >= 20).sort((a, b) => (b[1].n.avg - b[1].y.avg) - (a[1].n.avg - a[1].y.avg));
 dist.best = ok.length ? +ok[0][0] : 5;
 for (const x of done) if (x.dr) { x.vt = x.vt.filter(k => k !== "dagitim"); if (x.dr.dist >= dist.best && !x.dr.ftd) x.vt.push("dagitim"); }
@@ -70,8 +73,12 @@ const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100)
 console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse`);
 for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)} · plasebo ${p(s.pl)} · 3 dönem ${s.t3 ?? "—"}`); }
 if (K.so) console.log(`Kademeli kâr: ${p(K.so.base)} ↔ ${p(K.so.alt)}`);
-console.log(`Dağıtım günü eşiği: ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)}`).join(" · ")} → seçilen ${dist.best}`);
+console.log(`Dağıtım günü eşiği: ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)} (günlerin %${Math.round(v.rate * 100)}'i)`).join(" · ")} → seçilen ${dist.best}`);
+console.log(`Takip günü silmesi olmadan: ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.nf.y.n} ${p(v.nf.y.avg)} ↔ ${v.nf.n.n} ${p(v.nf.n.avg)} (günlerin %${Math.round(v.rateNf * 100)}'i)`).join(" · ")}`);
 if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
 for (const [k, lab] of [["r3", "3R hedef"], ["gs", "Gap dibi stop"], ["mh", "MACD zayıflama çıkışı"]]) if (K.sx?.[k]) console.log(`${lab} (gölge): ${K.sx[k].n} · ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}`);
 console.log(`Erken uyarı (genişlik uyumsuzluğu): ${ewS.y.n} gün ${p(ewS.y.avg)} ↔ ${ewS.n.n} gün ${p(ewS.n.avg)} · plasebo ${p(ewS.pl)} · 3 dönem ${ewS.t3 ?? "—"}${ewS.live ? " ✅" : " ℹ"}`);
-if (gistEnabled() && done.length) console.log((await saveFiles({ [VKBF_FILE]: out })) ? "Gist'e yazıldı." : "⚠ Gist'e yazılamadı.");
+if (gistEnabled()) {                                                            // sessiz kalma: veri yoksa / yazılamazsa iş KIRMIZI biter (canlıya ulaşmadı → görünür)
+  if (!done.length) { console.error(`❌ Geriye dönük fikir yok (veri: ${Object.keys(R).length}/${syms.length} hisse) — yazılmadı`); process.exit(1); }
+  const ok = await saveFiles({ [VKBF_FILE]: out }); console.log(ok ? `Gist'e yazıldı (${(JSON.stringify(out).length / 1e3).toFixed(0)} KB).` : "❌ Gist'e yazılamadı."); if (!ok) process.exit(1);
+}

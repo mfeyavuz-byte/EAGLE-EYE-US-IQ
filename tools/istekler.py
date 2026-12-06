@@ -10,8 +10,10 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 proj = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", root))
 arg = " ".join(sys.argv[1:]).strip() or "bugün"
 now = datetime.now(TZ)
-last_n = int(arg.split()[1]) if arg.startswith("son ") else None
-day = None if last_n else (now.date() if arg == "bugün" else (now - timedelta(days=1)).date() if arg == "dün" else datetime.strptime(arg, "%Y-%m-%d").date())
+if arg.isdigit(): arg = "son " + arg                                  # "30" → son 30 istek
+last_n = int(arg.split()[1]) if arg.startswith("son ") and arg.split()[-1].isdigit() else None
+try: day = None if last_n else (now.date() if arg == "bugün" else (now - timedelta(days=1)).date() if arg == "dün" else datetime.strptime(arg, "%Y-%m-%d").date())
+except ValueError: sys.exit('Kullanım: python3 tools/istekler.py [bugün | dün | YYYY-MM-DD | son N | N]')
 
 rows = []
 for f in glob.glob(proj + "/*.jsonl"):

@@ -77,3 +77,21 @@ test("🛡️ alım gücü tavanı: eksi nakit, bekleyen emir ve brüt tavan al�
   assert.equal(freeOf({ equity: "100000", cash: "60000", long_market_value: "85000" }), 5000);                       // brüt %90 tavanı
   assert.equal(freeOf(null), 0);
 });
+
+test("🛡️ eşzamanlı: hisse modeli + opsiyon aynı hesapta — bekleyen emir iki tarafta da düşülür, %90 brüt tavan aşılmaz", async () => {
+  const { freeOf, pendingOf, BPR } = await import("../bot/paper.mjs");
+  const acc = { equity: "100000", cash: "40000", long_market_value: "50000" };            // Alpaca nakit temelli alım gücünü vermedi (en kötü durum)
+  assert.equal(freeOf(acc), 40000);
+  // 1) hisse modeli seans dışında $30k piyasa emri verdi (dolmadı: nakit düşmedi) — bracket bacakları (satış) sayılmaz
+  const ord = [{ id: "a", side: "buy", qty: "100", filled_qty: "0", asset_class: "us_equity" }, { id: "a1", side: "sell", qty: "100", limit_price: "330" }];
+  const pend = pendingOf(ord, { a: 30000 });
+  assert.equal(pend, 30000);
+  assert.equal(freeOf(acc, BPR.GROSS, pend), 10000);                                      // 2) opsiyon tarafı yalnız kalan $10k'yı görür
+  // 3) opsiyon $8k limitli emir de bekliyor → brüt tavan: 100k×0.9 − 50k − 38k = 2k
+  const p2 = pendingOf([...ord, { id: "b", side: "buy", qty: "4", filled_qty: "0", limit_price: "20", asset_class: "us_option" }], { a: 30000 });
+  assert.equal(p2, 38000); assert.equal(freeOf(acc, BPR.GROSS, p2), 2000);
+  // 4) kısmi dolum: yalnız dolmamış kısım · tahmini bilinmeyen piyasa emri 0 (Alpaca alım gücü yedekte)
+  assert.equal(pendingOf([{ id: "c", side: "buy", qty: "10", filled_qty: "6", asset_class: "us_equity" }], { c: 1000 }), 400);
+  assert.equal(freeOf({ ...acc, non_marginable_buying_power: "5000" }, BPR.GROSS, 0), 5000);
+  assert.ok(freeOf({ equity: "100000", cash: "95000", long_market_value: "0" }, BPR.GROSS, 95000) === 0);   // hiçbir senaryoda eksi nakit yok
+});

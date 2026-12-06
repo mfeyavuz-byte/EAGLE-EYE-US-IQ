@@ -10,7 +10,7 @@
 import { scanAll, analyze, spyReturn60, loadUniverse, dailyCache, CFG, setMomCuts } from "../spot/scan.mjs";
 import { logSignals, score, fmtSpotReport, checkExits, fmtExits, tradingDays, HOLD_DAYS } from "./spotbook.mjs";
 import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
-import { paperEnabled, runPaper, paperSummary, scaleTier, account as paperAccount, paperState } from "./paper.mjs";
+import { paperEnabled, runPaper, paperSummary, tierOf, account as paperAccount, paperState } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart } from "../data/yahoo.mjs";
@@ -53,8 +53,8 @@ import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel.mjs";
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs";
-import { ruleCmd, ruleOff, dropOff } from "./kural.mjs";
-import { breadthAt, rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
+import { ruleCmd } from "./kural.mjs";
+import { breadthAt, rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
 import { ixSignals, IXSIG_FILE, fmtIxSig } from "./ixsig.mjs";
 import { IXQ, ixWeekly, X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
@@ -1304,7 +1304,7 @@ export async function main() {
       const t = newsTag(newsSentiment(await news(s.sym, 20).catch(() => []), Date.now() - 2 * 864e5));
       if (t) s.edgeTag = s.edgeTag ? `${s.edgeTag} · ${t}` : t;
     }
-    { const M = readMarket(), live = dropOff(vkLive(M.vk?.split), ruleOff(st)), earn = {}; for (const [d, l] of Object.entries(M.cal?.earn || {})) for (const x of l || []) if (x?.sym && !(earn[x.sym] <= d)) earn[x.sym] = d;
+    { const M = readMarket(), live = new Set(M.vk?.live || []) /* yayındaki canlı = kanıt + onay */, earn = {}; for (const [d, l] of Object.entries(M.cal?.earn || {})) for (const x of l || []) if (x?.sym && !(earn[x.sym] <= d)) earn[x.sym] = d;
       if (live.size) for (const s of fresh.filter(z => z.signal === "AL")) {       // 🎬 yalnız karnede kanıtlanmış video kuralları not düşer (fikir silinmez)
         const t = { sym: s.sym, d: today, entry: s.price }, tags = [...vkEntryTags(t, { book: st.tradeBook, earn, rs: readRS(), ordersDown: M.orders?.down }), ...vkBarTags(t, dailyCache.get(s.sym) || [], dailyCache.get("SPY") || [])];
         const n = vkNote(tags, live); if (n) s.vkN = n; } }
@@ -1376,7 +1376,7 @@ export async function main() {
   // --- ALPACA PAPER (isteğe bağlı, PAPER_TRADE=1): aynı AL'leri gerçek dolumla sanal hesapta uygula ---
   if (paperEnabled()) {
     const newAls = (fresh || []).filter(s => s.signal === "AL" && st.sent.map[s.sym] === "AL");
-    const tier = scaleTier((st.tradeBook || []).filter(t => t.src === "Hisse AL" && t.res && t.res !== "YOK" && t.ret != null).map(t => t.ret)); st.paperTier = tier;   // kanıtla → büyüt
+    const tier = tierOf(st); st.paperTier = tier;   // kanıtla → büyüt
     const lines = await runPaper(st, today, newAls, tradingDays, { risk: RISK_SPOT * tier.mult, maxPos: MAX_POS, hold: HOLD_DAYS });
     if (lines.length) await sendTG("💼 MODEL PORTFÖY (paper)\n" + lines.join("\n"));
   }

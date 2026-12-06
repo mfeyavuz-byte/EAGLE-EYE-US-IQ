@@ -69,7 +69,7 @@ test("🎬 sayı denetçisi + uzun endeks geçmişi + site sözlüğü bot ile a
   assert.ok(!/\b(sell|short|naked|credit)\b|açığa sat|opsiyon sat/i.test(src), "yalnız ALIM");
 });
 
-test("🔔 canlıya alma: yeni canlı kural bir kez sorulur, /kural kapat canlıdan düşürür, spread sabit", async () => {
+test("🔔 canlıya alma: kanıtlanan kural bir kez sorulur, yalnız onayla canlı, /kural kapat düşürür, spread sabit", async () => {
   const K = await import("../bot/kural.mjs");
   const st = {};
   assert.deepEqual(K.freshLive(st, new Set(["spread", "vrp"]), new Set(["spread"])), ["vrp"]);
@@ -80,6 +80,16 @@ test("🔔 canlıya alma: yeni canlı kural bir kez sorulur, /kural kapat canlı
   assert.match(K.ruleCmd(st, "", { vk: { live: ["rs80"] } }).msg, /⛔ uzama[\s\S]*✅ rs80/);
   assert.equal(K.ruleCmd(st, "uzama ac").changed, true); assert.equal(K.ruleOff(st).size, 0);
   assert.equal(K.ruleCmd(st, "spread kapat").changed, false);
+  // onaylı: kanıt tek başına canlıya ALMAZ — onay (/kural KOD ac) gerekir; spread sabit
+  const s2 = {}, raw = new Set(["spread", "vrp", "uzama"]);
+  assert.deepEqual([...K.gateLive(raw, s2, new Set(["spread"]))], ["spread"]);
+  assert.deepEqual(K.pending(raw, s2, new Set(["spread"])), ["vrp", "uzama"]);
+  assert.match(K.fmtRuleLive("vrp", {}), /onayın bekleniyor[\s\S]*\/kural vrp ac/);
+  K.ruleCmd(s2, "vrp ac"); K.ruleCmd(s2, "uzama kapat");
+  assert.deepEqual([...K.gateLive(raw, s2, new Set(["spread"]))], ["spread", "vrp"]);
+  assert.deepEqual(K.pending(raw, s2, new Set(["spread"])), []);
+  assert.deepEqual([...K.gateLive(new Set(["spread"]), s2, new Set(["spread"]))], ["spread"]);   // kanıt düşerse onay tek başına canlı tutmaz
+  assert.match(K.ruleCmd(s2, "", { vk: { pend: ["rs80"] } }).msg, /🔔 rs80/);
 });
 
 test("🔁 geriye dönük birleşim + vx + ATR iz süren stop + sektör RS + makro/ucuz IV etiketi", async () => {

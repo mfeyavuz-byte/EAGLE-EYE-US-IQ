@@ -32,7 +32,7 @@ yayinla: kontrol + test + duman testi → commit
 canli-durum: mesaj gelmedi, site güncellenmedi, bot durdu
 proje-hafizasi: dosya haritası + büyük dosya anahattı
 ozellik-ekle: yeni mesaj türü / özellik / komut (Telegram + site eşit)
-olc-sonra-ac: backtest, walk-forward, üç dönem ölçüm, canlıya alma kapısı
+olc-sonra-ac: backtest, walk-forward, üç dönem ölçüm, yeni etiket kuralı (zs/vk), onaylı canlıya alma (/kural)
 opsiyon-motoru: opsiyon fikri, kontrat, stop/hedef, Greek'ler, karne (yalnız ALIM)
 paper-denetim: Alpaca paper hesap, nakit, kayıp nedeni
 rejim: risk açık/kapalı, VIX, korku-açgözlülük, temkin notu
@@ -49,8 +49,6 @@ oneri: istek defterinden (ISTEKLER.md) geliştirme/skill önerisi
 logo: hisse/şirket logoları (FMP → Elbstream → baş harf), kapsam: node tools/logos.mjs
 sifir-toplam: spread/kayma, pahalı oynaklık, stop avı, gamma, pin, kalabalık, Kelly, aşınma, açılış, haber (yalnız ALIM)
 trade-motoru-egitimi: 12 eğitim kuralı, /egitim karnesi (başlıkta "video" yok)
-canliya-alma: kanıtlanan kural bir kez sorulur, /kural KOD kapat|ac
-etiket-kurali: yeni ölçülen kural ekleme tarifi (zs/vk, sözlük eşitliği, geriye dönük, test)
 kenar-haritasi: para nerede kazanılıyor/kaybediliyor (tools/kenar.mjs, kh)
 uzlastir: canlı ↔ geriye dönük karne aynı yönde mi (tools/uzlastir.mjs, uz)
 kar-atfi: kâr katkısı vade/kaynak, nakitten kötü kovalar, paper kaldıraç (tools/karne.mjs, ka)
