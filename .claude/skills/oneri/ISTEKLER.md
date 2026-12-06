@@ -56,6 +56,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-06 Sekme başlıkları = US IQ yazısı (Mona Sans 900, -0.2px, 🔒 sekme kilidi) · tüm evrene hisse logosu (%99.6, FMP → Elbstream → baş harf, skill `logo`).
 
 - ✅ 2026-12-06 kriptoIQ (panel/kripto, commit 14fa427) ayrı depoya taşındı: ~/Desktop/kriptopara-bot (docs/ + kendi skill/kanca/kilitleri); abd-bot'tan silindi.
+- 💤 2026-12-06 kriptoIQ şimdilik BAĞLANMAYACAK (GitHub/Pages yok) — kullanıcı açana kadar kripto önerisi verme.
 
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
