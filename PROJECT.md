@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — Aynı fikrin paper turu (gerçek dolum) ile karne sonucu yan yana: giriş kayması, çıkış farkı, geç kapanış. /portfoy, site paper kartı, tools/karne. İlk turda hesaplanır (günlük kapıya takılmaz).
+- **2026-12-07** — Karne ↔ paper uzlaştırma (`optRecon`/`fmtRecon`, optpaper.mjs): aynı fikrin paper turu ile karne sonucu kontrat bazında — giriş kayması, çıkış farkı, geç kapanış → market.paper.rec, /portfoy, site paper kartı, tools/karne.
 - **2026-12-07** — Karar, kapı, Kelly ve lig yalnız gerçek opsiyon fiyatıyla (rret). Vadede kesin içsel değer, süre çıkışında aynı günün zincir işareti; ertesi günün zinciri artık gerçek sayılmaz. Model ortalaması yalnız bilgi satırı. Bir kezlik geçmiş düzeltmesi (rretMig).
 - **2026-12-07** — Opsiyon karnesi gerçek fiyata bağlandı: `val = rret` (optStats, lig, zs kapısı, Kelly, sönüm, kâr alma ölçümü) · `realExit` (vadede içsel değer kesin, süre çıkışında aynı günün zincir işareti) · ertesi günün zinciri artık yazılmaz (optwatch late yalnız paper kapatır, günde bir) · bir kezlik `rretMig` (geç yazılmış değerler silinir, vadede kapananlar içsel değerle) · model ortalaması `all.est` yalnız bilgi.
 - **2026-12-07** — Canlıya yüklenen vkbf dosyası 12-06 eski kodundan (pl/t3 yok) → 6476 örneğe rağmen hiçbir kural kapıda değerlendirilemiyordu. vkbf/ixsig v2; checksetups v < 2 → tutuş testi yeniden; canlı yükleyici eski biçimi saatte bir yeniler.

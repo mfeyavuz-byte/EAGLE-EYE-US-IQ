@@ -4,7 +4,7 @@ import { dailyCache } from "../spot/scan.mjs";
 import { fetchDaily, valuationQuotes, optionChain, qualityStats, riskFreeRate } from "../data/yahoo.mjs";
 import { alpacaEnabled, liveQuotes } from "../data/alpaca.mjs";
 import { reportDates } from "../data/nasdaq.mjs";
-import { optPaperEnabled, paperBuy, paperClose, paperFill } from "./optpaper.mjs";
+import { optPaperEnabled, paperBuy, paperClose, paperFill, roundTrips, optRecon } from "./optpaper.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
@@ -166,9 +166,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
         if (!U.length || U.at(-1)[0] !== today) U.push([today, Math.max(0, +acc.long_market_value || 0)]); if (U.length > 130) U.splice(0, U.length - 130);
         const rf = await riskFreeRate().catch(() => 0.04), use = U.reduce((s, x) => s + x[1], 0) / U.length;
         if (h?.equity?.length) { st.paperM = perfMetrics(h.equity, rf, use); st.paperMD = today; } }
-      if (st.paperRD !== today) {                                              // 📒 gerçekleşen defter: günde bir (kendi bayrağı — metrik bayrağına bağlı değil)
+      if (st.paperRD !== today || st.optRec === undefined) {   /* yeni alan: ilk turda hesaplansın */                                              // 📒 gerçekleşen defter: günde bir (kendi bayrağı — metrik bayrağına bağlı değil)
         const od = await paperCall("GET", `/v2/orders?status=closed&limit=500&nested=true&direction=asc&after=${encodeURIComponent((st.paper?.start?.d || today) + "T00:00:00Z")}`).catch(() => null);
-        if (Array.isArray(od)) { st.paperR = modelLedger(od); st.paperRD = today; } }   // açık K/Z her turda aşağıda
+        if (Array.isArray(od)) { st.paperR = modelLedger(od); st.optRec = optRecon(roundTrips(od).trips, st.optKarne || []); st.paperRD = today; } }   // açık K/Z her turda aşağıda
       const aimS = new Set((st.aimPaper?.lots || []).map(l => l.sym)), U0 = modelLedger([], pos, aimS);
       st.paperL = Object.fromEntries([...new Set([...Object.keys(st.paperR || {}), ...Object.keys(U0)])].map(k => [k, { ...(st.paperR?.[k] || { n: 0, win: 0, pnl: 0, ret: null }), unreal: U0[k]?.unreal ?? 0 }]));
       { const ao = await paperCall("GET", `/v2/orders?status=all&limit=500&nested=true&after=${encodeURIComponent(new Date(Date.now() - 40 * 864e5).toISOString())}`).catch(() => null);   // 🧷 braket uyumu: ana emrin bacakları ('held' stop açık listede yok)
@@ -176,7 +176,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
           st.paperBk = { n: hs.length, ok: hs.filter(s => bracketOk(s, L(s))).length, st: hs.filter(s => L(s).some(o => +o.stop_price > 0)).length, tp: hs.filter(s => L(s).some(o => +o.limit_price > 0)).length }; } }   // tanı: stop / hedef ayrı
       const mu = (st.paperMu ||= { n: 0, ok: 0 });                                // ⚙️ dolum kayması: her Hisse AL paper pozisyonu bir kez
       for (const p of pos || []) { const q = st.paper?.pos?.[p.symbol]; if (q && q.mu == null) { q.mu = mechOk(q.px, +p.avg_entry_price) ? 1 : 0; mu.n++; mu.ok += q.mu; } }
-      paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity, m: st.paperM || null, mu, tier: (st.paperTier = tierOf(st)), led: st.paperL || null, bk: st.paperBk || null,
+      paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity, m: st.paperM || null, mu, tier: (st.paperTier = tierOf(st)), led: st.paperL || null, rec: st.optRec || null, bk: st.paperBk || null,
         pos: (pos || []).slice(0, 30).map(p => ({ sym: p.symbol, avg: +p.avg_entry_price, px: +p.current_price, plp: +p.unrealized_plpc, opt: p.asset_class === "us_option" })) };
       if (st.paperWk?.wk !== weekKey(today)) st.paperWk = { wk: weekKey(today), eq: paper.equity };
     }

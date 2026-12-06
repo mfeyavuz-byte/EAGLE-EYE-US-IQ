@@ -144,3 +144,13 @@ test("🧷 braket: canlı bacaklar dolmuş braket alımından okunur ('held' sto
   assert.equal(bracketOk("BBB", bracketLegs(ao, "BBB")), false);   // stop bacağı iptal → korumasız
   assert.deepEqual(bracketLegs(ao, "CCC"), []);                     // dolmamış alım sayılmaz
 });
+
+test("🔍 karne ↔ paper uzlaştırma: kontrat bazında giriş kayması, çıkış farkı, geç kapanış", async () => {
+  const { optRecon, fmtRecon, roundTrips } = await import("../bot/optpaper.mjs");
+  const f = (sym, side, px, t) => ({ asset_class: "us_option", status: "filled", symbol: sym, side, filled_qty: "1", filled_avg_price: String(px), filled_at: t });
+  const tr = roundTrips([f("A1", "buy", 2.2, "2026-12-01T15:00:00Z"), f("A1", "sell", 2.4, "2026-12-03T15:00:00Z"), f("Z9", "buy", 1, "2026-12-01T15:00:00Z"), f("Z9", "sell", 1, "2026-12-02T15:00:00Z")]).trips;
+  const r = optRecon(tr, [{ occ: "A1", pq: 1, d: "2026-12-01", prem: 2, rret: 0.5, end: "2026-12-02" }]);
+  assert.deepEqual([r.n, r.un, r.es, r.xg, r.gec, r.kr], [1, 1, 0.1, -0.2, 1, 0.5]);   // dolum 2.2 (+%10) · karne çıkışı 3.0, paper 2.4 (−%20) · bir gün geç
+  assert.equal(r.pr, +(2.4 / 2.2 - 1).toFixed(4));
+  assert.match(fmtRecon(r), /1 eşleşen opsiyon\): paper ort \+%9 ↔ karne \+%50 \(1 gerçek fiyatlı\) · giriş kayması \+%10 · çıkış farkı −%20 · 1 geç kapanış/);
+});
