@@ -42,6 +42,7 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Anahtar çakışması** (optBook ↔ optKarne): yeni st alanı eklerken `grep -n "st\.<ad>"` ile çakışma ara. Gölge (shadow) kayıtlar gerçek sayıya girmez.
 - **TDZ / gölgeleme** sitede: yerel `p1` globali gölgeledi → yeni yerel adları benzersiz seç.
 - **Günde bir kapılı adıma yeni hesap eklemek** (`st.tbDay`): o gün kapı geçildiyse yeni alan ertesi güne kalır → bağımsız hesabı kendi günlük bayrağıyla (`st.vkRegD`) yaz.
+- **Türkçe metinde `\b`** (route.mjs): JS `\b` ü/ş/ç/ğ/ı/ö'yü harf saymaz → "bugün" `\bbug\b`'a uyar · `(?![a-zçğıöşü])` kullan.
 - **Yahoo `range=max` aralığı küçültür**: `1wk` + `max` aylık döner → uzun geçmişte açık aralık ver (`15y`); yeni veri çekişinde nokta aralığını doğrula.
 - **Açılış çizimi sessiz düştü** (bant boş): ilk `render(c)` betikte AŞAĞIDA tanımlı `const` (NYSE_OFF/usState) kullandı → `catch {}` yuttu, veri aynı diye yeniden çizilmedi. Açılış/`load()` satırları betiğin EN SONUNDA kalır.
 - **Yeniden başlatmada boş site / çift mesaj**: `seedMarket`, `seedFeed`, `last_q`; runner bitmeden son mesajlar hemen yayınlanır.

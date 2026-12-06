@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — Hepsini kur: istek-denetimi (tools/istekler.py), trade-motoru-egitimi, metin-denetimi (+check 📝), grafik, icerik-kural, canliya-alma (bot/kural.mjs, st.ruleOff/liveSeen, site ⛔ + Backtest bloğu, bildirim türü kural), oturum-devri · route.mjs: eg/gr/md/id + 'bugün'ün 'bug' sayılması düzeltildi · CLAUDE.md izin kuralı
 - **2026-12-06** — Canlı doğrulandı: ixh.json 6/6 (784 hafta), 1H 6/6, sayı denetimi temiz, 3Y/10Y/15Y gerçek veriyle çiziliyor.
 - **2026-12-06** — Kripto işi artık kriptopara-bot deposunda; kardeş depo notu proje-hafizasi'nda.
 - **2026-12-06** — Kullanıcı isteği: video kuralları başlığı olmasın.

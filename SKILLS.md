@@ -15,6 +15,11 @@ pd    → paper hesap denetimi
 bt    → backtest / ölçüm
 /egitim → trade motoru eğitimi kuralları karnesi (uzama, RS, dağıtım günü, fincan-kulp, kademeli kâr)
 zs    → sıfır toplam kuralları (spread, VRP, gamma, pin, Kelly…)
+eg    → trade motoru eğitimi kuralları karnesi + canlıya alma
+gr    → grafik kontrolü (1G … 15Y, endeks/metal, hisse)
+md    → metin denetimi (başlık, tekrar, Türkçe)
+id    → istek denetimi (komutlarım eksiksiz yapıldı mı)
+/kural → canlı kurallar · /kural KOD kapat · /kural KOD ac
 ```
 
 ## Tüm skill'ler (prompta yapıştır)
@@ -42,6 +47,13 @@ bist-esitle: BIST projesinden özellik taşıma
 oneri: istek defterinden (ISTEKLER.md) geliştirme/skill önerisi
 logo: hisse/şirket logoları (FMP → Elbstream → baş harf), kapsam: node tools/logos.mjs
 sifir-toplam: spread/kayma, pahalı oynaklık, stop avı, gamma, pin, kalabalık, Kelly, aşınma, açılış, haber (yalnız ALIM)
+trade-motoru-egitimi: 12 eğitim kuralı, /egitim karnesi (başlıkta "video" yok)
+canliya-alma: kanıtlanan kural bir kez sorulur, /kural KOD kapat|ac
+grafik: grafik aralıkları ve veri (it, h1, dl, ixh)
+metin-denetimi: başlık/tekrar/Türkçe denetimi (check.mjs 📝)
+icerik-kural: video/transkript/strateji → ölçülen kural
+istek-denetimi: python3 tools/istekler.py [bugün|dün|son N] → defterle eşle
+oturum-devri: uzun konuşma → defter + yeni oturum tek satır
 ```
 
 ## 🔒 Kilitler (kullanıcı istemeden değişmez)

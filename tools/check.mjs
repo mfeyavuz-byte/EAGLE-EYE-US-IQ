@@ -42,6 +42,14 @@ if (existsSync(R + ".claude")) {
 // Kullanıcı AÇIKÇA istemeden değişmez; onaylı değişiklikte kilit.json da güncellenir.
 ok(/SEKME KİLİDİ[^\n]*\n\s*nav button, \.seg button \{ text-transform: uppercase; letter-spacing: -\.2px; font-weight: 900; \}/.test(html) && /header h1 b \{ font-weight: 900;/.test(html) && !/(nav|\.seg) button\.on \{[^}]*font-weight/.test(html) && !/nav button \{[^}]*letter-spacing: \.\d/.test(html), "🔒 sekme kilidi: sekme başlıkları US IQ yazısıyla aynı olmalı (Mona Sans 900, büyük harf, -0.2px)");
 ok(/BAŞLIK KİLİDİ[^\n]*\n\s*h2, \.hz b \{ font-weight: 900; letter-spacing: -\.2px; text-transform: capitalize; \}/.test(html) && /<html lang="tr">/.test(html), "🔒 başlık kilidi: sekme içi başlıklar US IQ yazısıyla aynı + Her Kelime Büyük (lang=tr)");
+{ // 📝 METİN DENETİMİ (kullanıcı 12-06): tekrar eden başlık yok · kaynakta TAMAMI BÜYÜK başlık yok (kısaltmalar hariç) · "video" başlıkta yok
+  const H = [...html.matchAll(/<h2[^>]*>([^<$]+)/g)].map(m => m[1].trim()).filter(Boolean).concat([...html.matchAll(/block\([^,]+, "[a-z0-9]+", "([^"]+)"/g)].map(m => m[1]));
+  const dup = H.filter((x, i) => H.indexOf(x) !== i), OKW = new Set(["NASDAQ", "RUSSELL", "XAUUSD", "XAGUSD", "COMEX", "CALL", "ALPACA"]);
+  const caps = H.filter(x => (x.match(/[A-ZÇĞİÖŞÜ]{4,}/g) || []).some(w => !OKW.has(w)));
+  ok(!dup.length, `📝 metin denetimi: tekrar eden başlık: ${dup.join(", ")}`);
+  ok(!caps.length, `📝 metin denetimi: tamamı büyük başlık (Her Kelime Büyük yaz): ${caps.join(", ")}`);
+  ok(!H.some(x => /video/i.test(x)), "📝 metin denetimi: başlıkta \"video\" olmaz (Trade Motoru Eğitimi Kuralları)");
+}
 if (existsSync(R + ".claude/kilit.json")) {
   const K = JSON.parse(readFileSync(R + ".claude/kilit.json", "utf8")), { createHash } = await import("node:crypto");
   ok(html.includes(K.font.link) && html.includes(K.font.body) && /YAZI TİPİ KİLİDİ/.test(html), "🔒 yazı tipi kilidi: Mona Sans (The New Money) bağlantısı/gövde yazı tipi değişmiş — kullanıcı istemeden değiştirme");

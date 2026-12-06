@@ -68,3 +68,16 @@ test("🎬 sayı denetçisi + uzun endeks geçmişi + site sözlüğü bot ile a
   const src = readFileSync(new URL("../bot/video.mjs", import.meta.url), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
   assert.ok(!/\b(sell|short|naked|credit)\b|açığa sat|opsiyon sat/i.test(src), "yalnız ALIM");
 });
+
+test("🔔 canlıya alma: yeni canlı kural bir kez sorulur, /kural kapat canlıdan düşürür, spread sabit", async () => {
+  const K = await import("../bot/kural.mjs");
+  const st = {};
+  assert.deepEqual(K.freshLive(st, new Set(["spread", "vrp"]), new Set(["spread"])), ["vrp"]);
+  assert.deepEqual(K.freshLive(st, new Set(["vrp"])), []);                     // ikinci kez sorulmaz
+  assert.match(K.fmtRuleLive("uzama", { y: { n: 22, avg: -0.03 }, n: { n: 30, avg: 0.01 } }), /\/kural uzama kapat/);
+  assert.equal(K.ruleCmd(st, "uzama kapat").changed, true);
+  assert.deepEqual([...K.dropOff(new Set(["uzama", "rs80"]), K.ruleOff(st))], ["rs80"]);
+  assert.match(K.ruleCmd(st, "", { vk: { live: ["rs80"] } }).msg, /⛔ uzama[\s\S]*✅ rs80/);
+  assert.equal(K.ruleCmd(st, "uzama ac").changed, true); assert.equal(K.ruleOff(st).size, 0);
+  assert.equal(K.ruleCmd(st, "spread kapat").changed, false);
+});

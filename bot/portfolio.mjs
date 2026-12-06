@@ -22,7 +22,8 @@ import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aim
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
 import { vkEntryTags, vkBarTags, scaleOut, vkSplit, vkLive, distRegime, upTo, readRS } from "./video.mjs";
-import { ZS, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
+import { ruleOff, dropOff, freshLive, fmtRuleLive } from "./kural.mjs";
+import { ZS, ZS_ALWAYS, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
 import { addOpt, settleOpt, optStats, variantChoice, VARS, badStop } from "./optbook.mjs";
 
 const FS = k => (process.env.FORCE_STEPS || "").split(",").includes(k);
@@ -135,13 +136,16 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   const mk = Object.fromEntries((st.optKarne || []).filter(o => !o.res && !o.shadow && o.mk).map(o => [o.sym + o.dir + o.hz, o.mk]));
   // ♟ SIFIR TOPLAM: kural karnesi (etiketli ↔ etiketsiz) → canlı kurallar · kaynak aşınması · kaynak Kelly · günlük GEX / P/C / çarpıklık günlüğü
   const fsplit = zsSplit((ideaBooks.fast?.ideas || []).filter(x => x.res && x.r != null && Date.now() - x.ts < 90 * 864e5).map(x => ({ zs: x.zs, v: x.r })));   // ani hareket: R cinsinden
-  const M0 = readMarket(), zsLiveSet = zsLive(fsplit, 0.2, zsLive(ok.zsb)), decay = {};
+  const M0 = readMarket(), rOff = ruleOff(st), zsRaw = zsLive(fsplit, 0.2, zsLive(ok.zsb)), zsLiveSet = dropOff(zsRaw, rOff), decay = {};   // ⛔ /kural KOD kapat → canlıdan düşer
   for (const src of new Set((st.optKarne || []).filter(o => o.res && !o.shadow).map(o => o.src))) { const w = decayW((st.optKarne || []).filter(o => o.src === src && o.res && !o.shadow).map(o => ({ ts: Date.parse(o.d), v: o.rret ?? o.ret }))); if (w < 1) decay[src] = w; }
   const kel = Object.fromEntries(Object.entries(ok.src || {}).map(([k, v]) => [k, kellyFrac(v)]).filter(([, f]) => f != null));
   if (M0.idxp?.SPY && mins >= 15 * 60 + 30) { const L = (st.zsLog ||= []), e = { d: today, gs: M0.idxp.SPY.gs ?? null, gq: M0.idxp.QQQ?.gs ?? null, pc: M0.idxp.SPY.pc ?? null, sk: M0.idxp.SPY.skew ?? null };
     if (L.at(-1)?.d === today) L[L.length - 1] = e; else L.push(e); if (L.length > 400) L.splice(0, L.length - 400); }
-  const vkK = vkSplit(st.tradeBook), vkPub = { ...vkK, live: [...vkLive(vkK.split)], reg: st.vkReg || null, ts: Date.now() };
-  const zsPub = { live: [...zsLiveSet], split: ok.zsb, fsplit, decay, kel, log: (st.zsLog || []).slice(-30), ts: Date.now() };
+  const vkK = vkSplit(st.tradeBook), vkRaw = vkLive(vkK.split), vkPub = { ...vkK, live: [...dropOff(vkRaw, rOff)], off: [...rOff], reg: st.vkReg || null, ts: Date.now() };
+  // 🔔 CANLIYA ALMA: ilk kez kanıtlanan kural bir kez sorulur (karar kullanıcıda: /kural KOD kapat)
+  for (const [k, s] of [...freshLive(st, zsRaw, ZS_ALWAYS).map(k => [k, ok.zsb?.[k] || fsplit?.[k]]), ...freshLive(st, vkRaw).map(k => [k, vkK.split[k]])])
+    await sendTG(fmtRuleLive(k, s), { panel: "kural" }).catch(e => console.error("[Kural]", e?.message || e));
+  const zsPub = { live: [...zsLiveSet], off: [...rOff], split: ok.zsb, fsplit, decay, kel, log: (st.zsLog || []).slice(-30), ts: Date.now() };
   if (perf) aimEqPoint(st, today, perf);
   const aimPaper = await aimPaperPerf(st, priceOf).catch(() => null);
   writeMarket({ ver: VER(), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),
