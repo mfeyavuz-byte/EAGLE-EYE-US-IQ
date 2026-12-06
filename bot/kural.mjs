@@ -6,6 +6,9 @@ export const RULE_LBL = { ...ZS_RULES, ...VK_RULES };
 export const ruleOff = st => new Set(st?.ruleOff || []);
 export const dropOff = (set, off) => new Set([...set].filter(k => !off.has(k)));
 
+// Site: kurala dokun → son 5 etiketli sonuç [sembol, gün, getiri]
+export const ruleEx = (items, keys, tagsOf, retOf = x => x.ret) => Object.fromEntries(keys.map(k => [k, items.filter(x => (tagsOf(x) || []).includes(k) && retOf(x) != null)
+  .slice(-5).reverse().map(x => [x.sym, x.d, +(+retOf(x)).toFixed(4)])]).filter(([, v]) => v.length));
 // İlk kez canlıya geçen kurallar (bir kez) → st.liveSeen'e işlenir
 export function freshLive(st, live, always = new Set()) {
   const seen = new Set(st.liveSeen || []), fresh = [...live].filter(k => !always.has(k) && !seen.has(k));
@@ -14,7 +17,7 @@ export function freshLive(st, live, always = new Set()) {
 }
 
 const pct = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-export const fmtRuleLive = (k, s) => `🔔 KURAL CANLIYA GEÇTİ\n${RULE_LBL[k] || k} — etiketli ${s?.y?.n ?? 0}: ${pct(s?.y?.avg)} ↔ etiketsiz ${s?.n?.n ?? 0}: ${pct(s?.n?.avg)}\nKarar senin · kapatmak için: /kural ${k} kapat`;
+export const fmtRuleLive = (k, s) => `🔔 KURAL CANLIYA GEÇTİ\n${RULE_LBL[k] || k} — etiketli ${s?.y?.n ?? 0}: ${pct(s?.y?.avg)} ↔ etiketsiz ${s?.n?.n ?? 0}: ${pct(s?.n?.avg)}\nKarar senin: ⛔ Kapat düğmesi ya da /kural ${k} kapat (karne ölçmeye devam eder)`;
 
 // /kural → liste · /kural KOD kapat · /kural KOD ac
 export function ruleCmd(st, args, M) {

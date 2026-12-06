@@ -1,6 +1,7 @@
 // CANLI DURUM (yalnız raw gist — API sınırı yok): node tools/live.mjs
 import { execSync } from "node:child_process";
 import { unseal } from "../bot/seal.mjs";
+import { histDue } from "../bot/history.mjs";
 const RAW = "https://gist.githubusercontent.com/mfeyavuz-byte/96ad8dc821abd7e50c12ececfba5f8f9/raw", now = Date.now(), dk = t => (t ? Math.round((now - t) / 60e3) + " dk" : "—");
 const j = async f => { try { return await (await fetch(`${RAW}/${f}?t=${now}`)).json(); } catch { return null; } };
 const sh = c => { try { return execSync(c, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "?"; } };
@@ -20,8 +21,8 @@ console.log(`Feed: ${p.feed?.length ?? 0} mesaj · son: ${dk(p.feed?.at(-1)?.ts)
 const M = p.market || {}, [hr, fu0] = await Promise.all([j("histref.json"), j("fund.json")]), fu = unseal(fu0);
 const ix = M.ixq || [], gun = d => (d ? Math.round((now - Date.parse(d)) / 864e5) + " gün" : "—");
 console.log(`Terminal: endeks kartı ${ix.length}/6${ix[0] ? ` (${dk(ix[0].ts)} önce, günlük ${ix[0].dly?.length ?? 0})` : ""} · ana sayfa ${M.home?.length ?? 0}/100 · 10X ${M.x10?.length ?? 0} · emtia ${M.emtia?.length ?? 0} · temel veri ${fu ? Object.keys(fu.s || fu).length + " hisse" : "—"}`);
-console.log(`Grafik geçmişi: ${hr?.d ?? "—"} (${gun(hr?.d)} önce, ${hr?.n ?? "?"} hisse)${hr?.d && now - Date.parse(hr.d) > 4 * 864e5 ? " ⚠ eski (hist.yml her iş günü 22:20 UTC)" : ""}`);
+console.log(`Grafik geçmişi: ${hr?.d ?? "—"} (${gun(hr?.d)} önce, ${hr?.n ?? "?"} hisse)${hr?.d && hr.d < histDue(now) ? ` ⚠ eski (son kapanış ${histDue(now)} yazılmadı)` : ""}`);
 // Yeni yayınlar (12-06): endeks uzun geçmişi · sayı denetçisi · trade motoru eğitimi kuralları · yeni siparişler · 1H saatlik
 const ixh = await j("ixh.json"), vk = M.vk, nv = vk?.split ? Math.max(...Object.values(vk.split).map(x => (x.y?.n || 0) + (x.n?.n || 0))) : 0;
 console.log(`Endeks geçmişi: ${ixh?.d ?? "—"} (${Object.keys(ixh?.s || {}).length}/6, ${ixh?.s?.SPX?.length ?? 0} hafta) · 1H ${ix.filter(x => x.h1?.length > 1).length}/6 · sayı denetimi ${p.audit ? (p.audit.length ? "⚠ " + p.audit.slice(0, 3).join(" · ") : "temiz") : "—"}`);
-console.log(`Eğitim kuralları: ${nv} sonuç · canlı ${vk?.live?.length ? vk.live.join(", ") : "yok (≥ 20 + 20 gerekir)"} · dağıtım günü ${vk?.reg?.dist ?? "—"}${vk?.reg?.off ? " temkin" : ""} · yeni siparişler ${M.orders ? (M.orders.down ? "düşüşte" : "artışta") : "—"}`);
+console.log(`Eğitim kuralları: ${nv} sonuç${vk?.bf ? ` (geriye dönük ${vk.bf.n}, ${vk.bf.d})` : " · geriye dönük ölçüm bekleniyor"} · canlı ${vk?.live?.length ? vk.live.join(", ") : "yok (≥ 20 + 20 gerekir)"} · dağıtım günü ${vk?.reg?.dist ?? "—"}${vk?.reg?.off ? " temkin" : ""} · yeni siparişler ${M.orders ? (M.orders.down ? "düşüşte" : "artışta") : "—"}`);

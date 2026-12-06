@@ -15,7 +15,7 @@ promptu yazan kişinin çok başarılı bir trader olduğunu, tüm grafikleri ve
 - "BIST'teki gibi", "bist tarafından" → bist-esitle
 - "öneri ver", "ne geliştirelim", "skill öner" → oneri (ISTEKLER.md); her oturum sonunda yeni istek/karar ISTEKLER.md'ye
 - Her tamamlanan iş sonunda (denmese de) → yayinla (`tools/yayinla.sh`)
-- Eğitim kuralı / canlıya geçen kural / /kural → trade-motoru-egitimi + canliya-alma · grafik → grafik · başlık/metin → metin-denetimi · video/transkript → icerik-kural · "komutlarım yapıldı mı" → istek-denetimi · uzun konuşma → oturum-devri
+- Eğitim kuralı / canlıya geçen kural / /kural → trade-motoru-egitimi + canliya-alma · grafik → grafik · başlık/metin → metin-denetimi · video/transkript → icerik-kural · "komutlarım yapıldı mı" → istek-denetimi · uzun konuşma → oturum-devri · yeni kural/etiket → etiket-kurali
 - İzin/onay istemeden ÖNCE kısa Türkçe: ne değişecek, neden, onaylamazsan ne olur (açıklamasız soru yok)
 Otomatik: `.claude/hooks/route.mjs` her prompttan skill ipucu ekler (↪ satırı) — ona uy. Kısa kodlar: fb (fix bugs+tarama) · cd (canlı durum) · on (öneri) · yay (commit) · tel (telefon görünümü) · bist · karne · pd (paper) · bt (backtest) · zs (sıfır toplam) · eg (eğitim karnesi) · gr (grafik) · md (metin denetimi) · id (istek denetimi).
 Kısa Türkçe, token tasarruflu; push'u kullanıcı yapar.

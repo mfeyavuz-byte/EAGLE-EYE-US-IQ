@@ -54,7 +54,7 @@ import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs";
 import { ruleCmd, ruleOff, dropOff } from "./kural.mjs";
-import { rsScore, rsRank, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
+import { rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
 import { IXQ, ixWeekly, X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
 import { tradeSummary, fmtTrades } from "./tradebook.mjs";
@@ -368,9 +368,10 @@ async function scanPublishStep(st, all, today) {
     taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prep(r), r.length - 1).map(x => x.name + x.dir))] : []),
   });
   // 🎬 RS sıralaması (1–99, 12 ay) + swing profili (W) → tarama satırı + RUNNER_TEMP (trade defteri etiketi)
-  const RS = rsRank(Object.fromEntries(rows.map(r => { const d = dailyCache.get(r.s); return [r.s, d ? rsScore(d, d.length - 1) : null]; }))), RSM = {};
+  const SC = Object.fromEntries(rows.map(r => { const d = dailyCache.get(r.s); return [r.s, d ? rsScore(d, d.length - 1) : null]; })), RS = rsRank(SC), RSM = {},
+    secOf = s => UNI.meta?.[s]?.sec || null, ST = secTop(SC, secOf);   // güçlü sektör (sektör RS ilk 3)
   for (const r of rows) { const d = dailyCache.get(r.s), sw = !!(d && swingProfile(d, d.length - 1, UNI.meta?.[r.s]?.mcapB ?? null));
-    if (RS[r.s] != null) r.rs = RS[r.s]; if (sw) r.f += "W"; RSM[r.s] = [RS[r.s] ?? null, sw ? 1 : 0]; }
+    if (RS[r.s] != null) r.rs = RS[r.s]; if (sw) r.f += "W"; RSM[r.s] = [RS[r.s] ?? null, sw ? 1 : 0, ST.has(secOf(r.s)) ? 1 : 0]; }
   writeRS(RSM);
   const sd = spy.slice(-22).map(r => new Date(r.ts).toISOString().slice(0, 10));
   if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, sd, rows }, SCAN_FILE)) st.scanPubTs = Date.now();

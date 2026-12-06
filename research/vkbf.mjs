@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// 🔁 TRADE MOTORU EĞİTİMİ KURALLARI — GERİYE DÖNÜK DOLDURMA (haftalık, tutuş testi iş akışında)
+// Son ~1 yılda motorun "Hisse AL" seçimini haftalık adımlarla yeniden üretir (aynı analyze + momentum sırası), canlıdaki
+// gibi aylık vadeyle (2.5 ATR stop · 5 ATR hedef · 25 gün) sonuçlandırır ve 11 kuralı İLERİYE BAKMADAN etiketler.
+// Ölçülemeyen: bilanço tarihi (geçmiş yok → "bilonce" vx). Sonuç: abd_vkbf.json (etiketli ↔ etiketsiz) → canlı karneyle birleşir.
+import { fetchHistory } from "../data/yahoo.mjs";
+import { loadUniverse, analyze, setMomCuts, CFG } from "../spot/scan.mjs";
+import { settleTrade } from "../bot/tradebook.mjs";
+import { VK_RULES, VKBF_FILE, vkEntryTags, vkBarTags, vkSplit, scaleOut, trailOut, rsScore, rsRank, secTop, swingProfile, ordersDown, upTo } from "../bot/video.mjs";
+import { saveFiles, gistEnabled } from "../bot/state.mjs";
+
+const DAY = 864e5, iso = ts => new Date(ts).toISOString().slice(0, 10), today = iso(Date.now());
+const U = loadUniverse(), syms = process.env.VKBF_SYMS ? process.env.VKBF_SYMS.split(",") : U.symbols, from = iso(Date.now() - 800 * DAY);
+const R = {};
+for (let i = 0; i < syms.length; i += 8) await Promise.all(syms.slice(i, i + 8).map(async s => {
+  const r = (await fetchHistory(s, from).catch(() => [])).filter(b => b.close > 0 && b.high > 0 && b.low > 0);
+  if (r.length >= 300) R[s] = r;
+}));
+const spy = (await fetchHistory("SPY", from).catch(() => [])).filter(b => b.close > 0);
+if (spy.length < 300) { console.log("SONUÇ\nSPY verisi yok → atlandı."); process.exit(0); }
+// Yeni siparişler (FRED AMTMNO, tarihli) — yayın gecikmesi ~35 gün: o gün bilinen veriyle
+const fred = (await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=AMTMNO", { signal: AbortSignal.timeout(20000) }).then(r => (r.ok ? r.text() : "")).catch(() => ""))
+  .trim().split("\n").slice(1).map(l => l.split(",")).map(([d, v]) => [d, +v]).filter(([d, v]) => d && isFinite(v));
+const ordersOn = d => { const lim = iso(Date.parse(d) - 35 * DAY), v = fred.filter(([x]) => x <= lim).map(([, y]) => y); return v.length >= 6 ? ordersDown(v) : null; };
+
+const secOf = s => U.meta?.[s]?.sec || null, mcapOf = s => U.meta?.[s]?.mcapB ?? null;
+const dates = spy.map(b => iso(b.ts)).filter((d, k) => k >= 260 && d < today), step = dates.filter((_, k) => k % 5 === 0);   // haftalık adım
+const book = [];
+for (const d of step) {
+  const idx = {}, mom = [], sc = {};
+  for (const [s, r] of Object.entries(R)) { const i = upTo(r, d); if (i < 260 || iso(r[i].ts) !== d) continue; idx[s] = i;
+    const n = i + 1, av = r.slice(i - 20, i).reduce((a, b) => a + (b.volume || 0), 0) / 20;
+    if (av * r[i].close >= CFG.MIN_DVOL && r[n - 253]?.close > 0) mom.push([s, r[n - 22].close / r[n - 253].close - 1]);
+    sc[s] = rsScore(r, i); }
+  if (mom.length < 20) continue;
+  mom.sort((a, b) => a[1] - b[1]); const at = p => mom[Math.min(mom.length - 1, Math.round(p * (mom.length - 1)))][1];
+  setMomCuts({ top: at(CFG.MOM_TOP), low: at(CFG.MOM_SAT_MAX) });                 // canlıdaki rankAndClassify eşikleri
+  const RS = rsRank(sc), ST = secTop(sc, secOf), od = ordersOn(d), closed = book.filter(b => b.end && b.end <= d);
+  for (const [s] of mom.filter(([, m]) => m >= at(CFG.MOM_TOP))) {
+    const r = R[s], i = idx[s], a = await analyze(s, { daily: r.slice(Math.max(0, i - 299), i + 1) }).catch(() => null);
+    if (a?.pick !== "AL" || !(a.stopLoss > 0)) continue;
+    const t = { hz: "m", src: "Hisse AL", sym: s, d, entry: a.price, target: a.target1, stop: a.stopLoss };
+    if (book.some(b => b.sym === s && !b.res)) continue;                         // canlıdaki gibi: aynı vadede açık olan tekrar girmez (600 sınırı yok)
+    const x = { dir: "C", ...t, res: null }; book.push(x);
+    x.vt = [...new Set([...vkEntryTags(x, { book: closed, rs: { [s]: [RS[s] ?? null, swingProfile(r, i, mcapOf(s)) ? 1 : 0, ST.has(secOf(s)) ? 1 : 0] }, ordersDown: od }), ...vkBarTags(x, r, spy)])];
+    x.vx = ["bilonce", ...(od == null ? ["pmi"] : [])];
+  }
+  for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) && x.res) { x.ret3 = scaleOut(x, R[x.sym]); x.ret4 = trailOut(x, R[x.sym]); }
+}
+for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) && x.res) { x.ret3 = scaleOut(x, R[x.sym]); x.ret4 = trailOut(x, R[x.sym]); }
+const done = book.filter(x => x.res && x.res !== "YOK" && x.ret != null), K = vkSplit(done, 9999, Date.now());
+const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, v: 1 };
+const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
+console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse`);
+for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)}`); }
+if (K.so) console.log(`Kademeli kâr: ${p(K.so.base)} ↔ ${p(K.so.alt)}`);
+if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
+if (gistEnabled() && done.length) console.log((await saveFiles({ [VKBF_FILE]: out })) ? "Gist'e yazıldı." : "⚠ Gist'e yazılamadı.");

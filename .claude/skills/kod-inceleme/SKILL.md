@@ -43,6 +43,10 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **TDZ / gölgeleme** sitede: yerel `p1` globali gölgeledi → yeni yerel adları benzersiz seç.
 - **Günde bir kapılı adıma yeni hesap eklemek** (`st.tbDay`): o gün kapı geçildiyse yeni alan ertesi güne kalır → bağımsız hesabı kendi günlük bayrağıyla (`st.vkRegD`) yaz.
 - **Türkçe metinde `\b`** (route.mjs): JS `\b` ü/ş/ç/ğ/ı/ö'yü harf saymaz → "bugün" `\bbug\b`'a uyar · `(?![a-zçğıöşü])` kullan.
+- **GitHub cron'a güvenme**: hist.yml zamanlı hiç çalışmadı → günlük işin yedeği `checksetups.mjs` STALE + yedek cron + tarihi `histDue` (çalışma günü değil, kapsadığı seans).
+- **Ortak alanı ezme**: `t.ret2` tradebook'un ölçülen çıkışı; gölgeler `ret3` (kademeli) / `ret4` (ATR iz). Yeni alan adı açmadan önce `grep -n "\.ret2"`.
+- **Karne etiketi kaynağı**: opsiyon karnesine giden her yol (`oi`, hacim, ani hareket) `zs` etiketi taşımalı; yoksa kural yalnız bir kaynaktan ölçülür.
+- **Yöntem eksik uygulama**: IBD dağıtım günü %5 yükselişle silinir — kural eklerken asıl tanımın tüm şartları.
 - **Yahoo `range=max` aralığı küçültür**: `1wk` + `max` aylık döner → uzun geçmişte açık aralık ver (`15y`); yeni veri çekişinde nokta aralığını doğrula.
 - **Açılış çizimi sessiz düştü** (bant boş): ilk `render(c)` betikte AŞAĞIDA tanımlı `const` (NYSE_OFF/usState) kullandı → `catch {}` yuttu, veri aynı diye yeniden çizilmedi. Açılış/`load()` satırları betiğin EN SONUNDA kalır.
 - **Yeniden başlatmada boş site / çift mesaj**: `seedMarket`, `seedFeed`, `last_q`; runner bitmeden son mesajlar hemen yayınlanır.

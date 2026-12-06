@@ -28,6 +28,7 @@ const KUR = [
   [/komutlar\S* (yapıldı|eksiksiz)|eksik iş|istek denet/, ["istek-denetimi"]],
   [/eğitim kural|trade motoru eğitim|\/egitim|uzama|dağıtım günü|fincan|\brs ?80\b|swing profil|kademeli kâr/, ["trade-motoru-egitimi"]],
   [/canlıya (geç|al)|\/kural|kural\S* (kapat|aç)/, ["canliya-alma"]],
+  [/kural ekle|etiket ekle|bu koşulu ölç|kural(ı|ını) koda/, ["etiket-kurali", "olc-sonra-ac"]],
   [/grafik\S* (çalışmıyor|açılmıyor|eski|yok|boş)|\b(1g|1h|ytd|15y)\b|aralık/, ["grafik"]],
   [/saçma başlık|aynı başlık|başlık tekrar|metin denet|açıklama istemiyorum|türkçe(si)? (yanlış|bozuk)/, ["metin-denetimi"]],
   [/video|transkript|strateji yapıştır|kitap özet|bunu inceleyerek/, ["icerik-kural"]],

@@ -7,11 +7,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
-  RS_MIN: 80, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005 };
+  RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005 };
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
   rs80: "RS ≥ 80 (12 ay)", swing: "Swing profili", utha: "Heikin-Ashi + UT Bot + EMA 8/21", fincan: "Fincan-kulp",
+  sektorrs: "Güçlü sektör (sektör RS ilk 3)",
 };
 export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
@@ -26,11 +27,12 @@ export const upTo = (rows, d) => { let i = -1; for (let k = 0; k < (rows || []).
 export function extended(r, i) { const m = sma(r, 50, i), a = atrArr(r.slice(0, i + 1), 14).at(-1); return m != null && a > 0 && (r[i].close - m) / a >= VK.EXT_ATR; }
 // 3 · son 3 seansta ≥ %5 aşağı açılış boşluğu
 export function gapDown(r, i) { for (let j = Math.max(1, i - VK.GAP_D + 1); j <= i; j++) if (r[j].open / r[j - 1].close - 1 <= VK.GAP) return true; return false; }
-// 5 · dağıtım günü (SPY ≥ %0.2 düşüş + hacim artışı, son 25 gün) ve takip günü (dipten 4.+ gün, ≥ %1.25 artış + hacim artışı)
+// 5 · dağıtım günü (SPY ≥ %0.2 düşüş + hacim artışı, son 25 gün; sonrasında %5 yükselişle silinir) ve takip günü (dipten 4.+ gün, ≥ %1.25 artış + hacim artışı)
 export function distRegime(spy, i) {
   if (!spy || i < VK.DIST_W) return null;
   let dist = 0, lastDist = -1;
-  for (let j = i - VK.DIST_W + 1; j <= i; j++) { const ch = spy[j].close / spy[j - 1].close - 1; if (ch <= VK.DIST_MIN && spy[j].volume > spy[j - 1].volume) { dist++; lastDist = j; } }
+  let mx = -Infinity;                                                       // IBD: dağıtım günü, endeks o günün kapanışından %5 yükselince silinir
+  for (let j = i; j > i - VK.DIST_W; j--) { const ch = spy[j].close / spy[j - 1].close - 1; if (ch <= VK.DIST_MIN && spy[j].volume > spy[j - 1].volume && !(mx >= spy[j].close * 1.05)) { dist++; if (lastDist < 0) lastDist = j; } mx = Math.max(mx, spy[j].close); }
   let lo = i - VK.DIST_W + 1; for (let j = lo; j <= i; j++) if (spy[j].close < spy[lo].close) lo = j;
   let ftd = false; for (let j = lo + 4; j <= i; j++) { const ch = spy[j].close / spy[j - 1].close - 1; if (ch >= VK.FTD && spy[j].volume > spy[j - 1].volume && j > lastDist) ftd = true; }
   return { dist, ftd, off: dist >= VK.DIST_N && !ftd };
@@ -83,7 +85,7 @@ export function vkEntryTags(t, ctx = {}) {
   if (e && e >= t.d && bdays(t.d, e) <= VK.EARN_BD) out.push("bilonce");
   const lim = new Date(Date.parse(t.d + "T12:00:00Z") - VK.RELOCK_D * 864e5).toISOString().slice(0, 10);
   if ((ctx.book || []).some(b => b !== t && b.sym === t.sym && b.res === "STOP" && b.end >= lim && b.stop > 0 && t.entry > b.stop)) out.push("yenigiris");
-  const rs = ctx.rs?.[t.sym]; if (rs?.[0] >= VK.RS_MIN) out.push("rs80"); if (rs?.[1]) out.push("swing");
+  const rs = ctx.rs?.[t.sym]; if (rs?.[0] >= VK.RS_MIN) out.push("rs80"); if (rs?.[1]) out.push("swing"); if (rs?.[2]) out.push("sektorrs");
   if (ctx.ordersDown) out.push("pmi");
   return out;
 }
@@ -112,13 +114,43 @@ export function scaleOut(t, rows) {
   if (left > 0) got += left * (rows[j1].close / t.entry - 1);
   return +got.toFixed(4);
 }
-// Karne: etiketli ↔ etiketsiz (% getiri) + kademeli çıkış gölgesi
-export function vkSplit(book, D = 180, now = Date.now()) {
-  const ok = (book || []).filter(t => t.vt && t.dir !== "P" && num(t.ret) != null && t.res && t.res !== "YOK" && Date.parse(t.d) >= now - D * 864e5);
+// ATR İZ SÜREN STOP (GÖLGE): girişteki ATR14 × 3 — en yüksekten geri çekilince çık (stop yalnız yukarı) · trade bitiminde kapanış
+export function trailOut(t, rows) {
+  if (t.dir === "P" || !(t.entry > 0) || !t.end) return null;
+  const i0 = upTo(rows, t.d), j1 = upTo(rows, t.end); if (i0 < 15 || j1 <= i0) return null;
+  const a = atrArr(rows.slice(0, i0 + 1), 14).at(-1); if (!(a > 0)) return null;
+  let hh = t.entry, st = Math.max(t.stop > 0 ? t.stop : 0, t.entry - VK.TRAIL_ATR * a);
+  for (let j = i0 + 1; j <= j1; j++) { const b = rows[j];
+    if (b.low <= st) return +((Math.min(b.open, st) / t.entry) - 1).toFixed(4);
+    hh = Math.max(hh, b.high); st = Math.max(st, hh - VK.TRAIL_ATR * a); }
+  return +(rows[j1].close / t.entry - 1).toFixed(4);
+}
+// Sektör RS: sektör medyan RS puanı → en güçlü SEC_TOP sektör (≥ 5 üye)
+export function secTop(scores, secOf, k = VK.SEC_TOP) {
+  const g = {}; for (const [s, v] of Object.entries(scores || {})) { const c = secOf(s); if (c && num(v) != null) (g[c] ||= []).push(v); }
+  const med = xs => { const a = [...xs].sort((x, y) => x - y); return a[a.length >> 1]; };
+  return new Set(Object.entries(g).filter(([, xs]) => xs.length >= 5).map(([c, xs]) => [c, med(xs)]).sort((a, b) => b[1] - a[1]).slice(0, k).map(([c]) => c));
+}
+// Karne: etiketli ↔ etiketsiz (% getiri) + çıkış gölgeleri (ret3 kademeli kâr · ret4 ATR iz süren stop) · vx: o kayıtta ölçülemeyen kural (geriye dönük)
+export function vkSplit(book, D = 180, now = Date.now(), from = "") {
+  const ok = (book || []).filter(t => t.vt && t.dir !== "P" && num(t.ret) != null && t.res && t.res !== "YOK" && Date.parse(t.d) >= now - D * 864e5 && t.d > from);
   const agg = xs => (xs.length ? { n: xs.length, avg: +(xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(4), win: +(xs.filter(x => x > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null });
-  const split = Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: agg(ok.filter(t => t.vt.includes(k)).map(t => t.ret)), n: agg(ok.filter(t => !t.vt.includes(k)).map(t => t.ret)) }]));
-  const so = ok.filter(t => num(t.ret2) != null);
-  return { split, so: so.length ? { n: so.length, base: agg(so.map(t => t.ret)).avg, alt: agg(so.map(t => t.ret2)).avg } : null };
+  const split = Object.fromEntries(Object.keys(VK_RULES).map(k => { const e = ok.filter(t => !(t.vx || []).includes(k));
+    return [k, { y: agg(e.filter(t => t.vt.includes(k)).map(t => t.ret)), n: agg(e.filter(t => !t.vt.includes(k)).map(t => t.ret)) }]; }));
+  const so = ok.filter(t => num(t.ret3) != null), tr = ok.filter(t => num(t.ret4) != null);
+  return { split, so: so.length ? { n: so.length, base: agg(so.map(t => t.ret)).avg, alt: agg(so.map(t => t.ret3)).avg } : null,
+    tr: tr.length ? { n: tr.length, base: agg(tr.map(t => t.ret)).avg, alt: agg(tr.map(t => t.ret4)).avg } : null };
+}
+// Geriye dönük ölçüm (research/vkbf.mjs, abd_vkbf.json) + canlı karne: n toplanır, ortalama/isabet ağırlıklı
+export const VKBF_FILE = "abd_vkbf.json";
+const mAgg = (a, b) => { const n = (a?.n || 0) + (b?.n || 0), w = (x, k) => (x?.n && num(x[k]) != null ? x[k] * x.n : 0);
+  return n ? { n, avg: +((w(a, "avg") + w(b, "avg")) / n).toFixed(4), win: +((w(a, "win") + w(b, "win")) / n).toFixed(3) } : { n: 0, avg: null, win: null }; };
+const mSh = (a, b) => { const n = (a?.n || 0) + (b?.n || 0), w = (x, k) => (x?.n && num(x[k]) != null ? x[k] * x.n : 0);
+  return n ? { n, base: +((w(a, "base") + w(b, "base")) / n).toFixed(4), alt: +((w(a, "alt") + w(b, "alt")) / n).toFixed(4) } : null; };
+export function vkMerge(K, bf) {
+  if (!bf?.split) return K;
+  return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n) }])),
+    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to } };
 }
 export function vkLive(split) {
   const L = new Set();
@@ -129,10 +161,11 @@ export function vkLive(split) {
 export const vkNote = (tags, live) => tags.filter(k => live.has(k)).map(k => `${VK_NEG.has(k) ? "ℹ️" : "✅"} ${VK_RULES[k]}`).join(" · ");
 export function fmtVkKarne(K, live = new Set()) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-  return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", ...Object.entries(VK_RULES).map(([k, lab]) => {
+  return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}`;
   }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
+  K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}` : null,
   K?.reg ? `📉 SPY dağıtım günü (25 gün): ${K.reg.dist}${K.reg.ftd ? " · takip günü geldi" : ""}${K.reg.off ? " · temkin" : ""}` : null,
   "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark) · yalnız ALIM"].filter(Boolean).join("\n");
 }

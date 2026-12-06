@@ -10,6 +10,7 @@
 // fiyatla değiştirilir), ES/NQ vadeli 10 dk (sabah mesajında ön piyasa SPY/QQQ canlı fiyatı tercih edilir).
 import { liveQuotes, intradayBars, alpacaEnabled } from "../data/alpaca.mjs";
 import { quoteNow, optionChain } from "../data/yahoo.mjs";
+import { histDue } from "./history.mjs";
 import { paritySpot } from "../options/chain.mjs";
 import { isRegularHours, fmtTR } from "../data/market.mjs";
 
@@ -41,6 +42,15 @@ export function judgeAudit(m, open = true) {
 }
 
 // Ölçüm (ağ) → metin
+// 🩺 VERİ BEKÇİSİ (aynı günlük denetimde): günlük/haftalık yazılan verinin yaşı — eskiyse ⚠ (GitHub cron'u bu depoda atlanabiliyor)
+export function staleLines({ histD, ixhD, bfD, scanTs, open } = {}, now = Date.now()) {
+  const L = [], ago = d => Math.round((now - Date.parse(d + "T12:00:00Z")) / 864e5);
+  if (!histD || histD < histDue(now - 864e5)) L.push(`⚠️ Grafik geçmişi geride: ${histD || "yok"} (son kapanış ${histDue(now)}) → hist.yml`);
+  if (!ixhD || ago(ixhD) > 3) L.push(`⚠️ Endeks uzun geçmişi eski: ${ixhD || "yok"}`);
+  if (!bfD || ago(bfD) > 9) L.push(`⚠️ Eğitim kuralları geriye dönük ölçümü eski: ${bfD || "yok"} → Tutuş testi iş akışı`);
+  if (open && scanTs && now - scanTs > 30 * 60e3) L.push(`⚠️ Tarama yayını ${Math.round((now - scanTs) / 60e3)} dk önce`);
+  return L.length ? ["", "🩺 Veri tazeliği", ...L] : ["", "🩺 Veri tazeliği: grafik geçmişi, endeks geçmişi, geriye dönük ölçüm güncel ✅"];
+}
 export async function liveAudit(st = {}, now = Date.now()) {
   const open = isRegularHours(new Date(now)), m = { alpaca: alpacaEnabled() };
   const live = m.alpaca ? await liveQuotes(["SPY", "QQQ", "VIXY"]).catch(() => ({})) : {};
@@ -64,6 +74,9 @@ export async function liveAudit(st = {}, now = Date.now()) {
   }
   if (st.data) m.scan = { live: st.data.live, of: st.data.of, med: st.data.medAgeMin };
   const { lines, bad } = judgeAudit(m, open);
+  const own = process.env.GITHUB_REPOSITORY_OWNER, pid = process.env.PANEL_GIST_ID;
+  const hr = own && pid ? await fetch(`https://gist.githubusercontent.com/${own}/${pid}/raw/histref.json?t=${now}`, { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).catch(() => null) : null;
+  lines.push(...staleLines({ histD: hr?.d, ixhD: st.ixhD, bfD: st.vkBf?.d, scanTs: st.scanPubTs, open }, now));
   const head = `🔎 CANLI VERİ DENETİMİ — ${fmtTR(new Date(now))} TR${open ? "" : " (seans KAPALI: yaşların eski olması normal)"}`;
   const verdict = !open ? "Seans dışında ölçüldü — seans içinde tekrar: /veri" : bad.length ? `⚠️ ${bad.length} sorun: fikirler bu kaynaklarda gecikmeli veriyle üretilmiş olabilir.` : "✅ SONUÇ: tüm fikirler anlık canlı veriyle üretiliyor.";
   return { text: [head, ...lines, "", verdict].join("\n"), bad, open };

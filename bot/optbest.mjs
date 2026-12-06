@@ -73,7 +73,7 @@ export function fmtOptBest(b) {
   for (const [k, lab] of Object.entries(OPT_HZ)) {
     const a = b[k] || []; if (!a.length) continue;
     L.push(`— ${lab}`, ...a.slice(0, 3).map(x => { const m = optMath(x);
-      return `${x.dir === "P" ? "🔴" : "🟢"} ${x.sym} ${x.dir === "P" ? "PUT" : "CALL"}${x.contract ? " · " + x.contract : ""}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}${m ? ` · başa baş ${m.be}` : ""}${fmtGreeks(x.g)} (${x.why})${x.kel != null ? ` · Kelly ¼ %${(x.kel * 100).toFixed(1)}` : ""}${fmtZs(x.zs, new Set(x.info || []))}`; }));
+      return `${x.dir === "P" ? "🔴" : "🟢"} ${x.sym} ${x.dir === "P" ? "PUT" : "CALL"}${x.contract ? " · " + x.contract : ""}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}${m ? ` · başa baş ${m.be}` : ""}${fmtGreeks(x.g)} (${x.why})${x.kel != null ? ` · Kelly ¼ %${(x.kel * 100).toFixed(1)}` : ""}${fmtZs(x.zs, new Set([...(x.info || []), ...(x.good || [])]))}`; }));
   }
   if (L.length === head) return "🎯 Şu an açık opsiyon fikri yok — fikirler seans içinde ve kapanışa yakın gelir." + (b.paused?.length ? `\n⏸️ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}` : "");
   if (b.paused?.length) L.push(`⏸️ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}`);

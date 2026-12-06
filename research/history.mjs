@@ -5,7 +5,7 @@
 // Biçim: { SYM: { t0: ilk gün (epoch gün), dt: [gün farkları], c: [kapanışlar] } }
 import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
-import { bucketOf, HIST_BUCKETS, encodeHist } from "../bot/history.mjs";
+import { bucketOf, HIST_BUCKETS, encodeHist, histDue } from "../bot/history.mjs";
 import { X10 } from "../bot/terminal.mjs";
 import { gzipSync } from "node:zlib";
 
@@ -14,6 +14,12 @@ if (!TOKEN || !PID) { console.log("SONUÇ\nGist anahtarı/panel kimliği yok →
 const H = { Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", "User-Agent": "eagle-eye-hist", "content-type": "application/json" };
 const api = async (path, opt = {}) => { const r = await fetch("https://api.github.com" + path, { headers: H, ...opt }); if (!r.ok) throw new Error(`${path} ${r.status}`); return r.json(); };
 
+// Zamanlı (yedek) tetik: bugünün kapanışı zaten yazıldıysa tekrar yazma (elle/otomatik tetik her zaman yazar)
+const due = histDue();
+if (process.env.GITHUB_EVENT_NAME === "schedule") {
+  const h = await api(`/gists/${PID}`).then(g => JSON.parse(g.files?.["histref.json"]?.content || "null")).catch(() => null);
+  if (h?.d >= due) { console.log(`SONUÇ\nGrafik geçmişi güncel (${h.d}) → atlandı.`); process.exit(0); }
+}
 const U = loadUniverse(), syms = process.env.HIST_SYMS ? process.env.HIST_SYMS.split(",") : [...new Set(["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", ...U.symbols, ...X10])];   // HIST_SYMS: yerel deneme
 const B = Array.from({ length: HIST_BUCKETS }, () => ({}));
 let ok = 0;
@@ -34,5 +40,5 @@ for (let k = 0; k < HIST_BUCKETS; k += 8) {                                // 8'
   await api(`/gists/${gid}`, { method: "PATCH", body: JSON.stringify({ files }) });
 }
 const owner = (await api(`/gists/${gid}`)).owner?.login;
-await api(`/gists/${PID}`, { method: "PATCH", body: JSON.stringify({ files: { "histref.json": { content: JSON.stringify({ id: gid, owner, d: new Date().toISOString().slice(0, 10), n: ok }) } } }) });
+await api(`/gists/${PID}`, { method: "PATCH", body: JSON.stringify({ files: { "histref.json": { content: JSON.stringify({ id: gid, owner, d: due, n: ok }) } } }) });
 console.log(`SONUÇ\nGrafik geçmişi: ${ok}/${syms.length} hisse · ${(bytes / 1048576).toFixed(1)} MB · ${HIST_BUCKETS} parça yazıldı.`);

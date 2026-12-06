@@ -21,7 +21,7 @@ import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./ideabook.mjs";
 import { riskOff } from "./ta.mjs";
 import { readMarket, seedMarket, writeMarket } from "./pazar.mjs";
-import { zsCtx, zsLiveOf, zsTags, huntStop, spreadOf, fmtZs } from "../options/zerosum.mjs";
+import { zsCtx, zsLiveOf, zsTags, huntStop, spreadOf, fmtZs, ZS_POS } from "../options/zerosum.mjs";
 import { IXQ } from "./terminal.mjs";
 import { tapeSyms, buildTape } from "./tape.mjs";
 import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
@@ -231,7 +231,7 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const spx = c.pick ? spreadOf(c.pick.bid, c.pick.ask) : null;
     if (spx && !spx.ok) { console.log(`[⚡] ${sym} spread %${(spx.sp * 100).toFixed(1)} > %8 → fikir yok (kesinti)`); st.cd[sym] = now; continue; }
     const zl = zt.filter(k => zlive.has(k));
-    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}${zl.length ? " · ℹ️ bilgi" : ""}`, ...c.lines,
+    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}${zl.some(k => !ZS_POS.has(k)) ? " · ℹ️ bilgi" : ""}`, ...c.lines,
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");

@@ -5,6 +5,9 @@ name: Grafik geçmişi (site)
 on:
   schedule:
     - cron: "20 22 * * 1-5"
+    - cron: "40 23 * * 1-5"     # yedekler: GitHub cron'u bu depoda atlanabiliyor; güncelse iş 10 sn'de biter
+    - cron: "15 3 * * 2-6"
+    - cron: "15 9 * * 2-6"
   workflow_dispatch:
 
 jobs:

@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — Kök: hist.yml zamanlı hiç çalışmadı (GitHub cron) + yedek 8 gün bekliyordu → histDue (son kapanış), checksetups STALE:hist, yedek cron, aynı gün atlama. research/vkbf.mjs: son ~1 yıl Hisse AL yeniden oynatılır, ileriye bakmadan etiketlenir (abd_vkbf.json, haftalık tutuş iş akışında) → canlı karneyle birleşir. Düzeltmeler: ret2 gölgeyle eziliyordu (ret3/ret4), oi opsiyon karnesi zs etiketsizdi, dağıtım günü IBD %5 silme şartı. Skill etiket-kurali, canli-durum eşikleri.
+- **2026-12-06** — Grafik geçmişi zamanlı hiç çalışmamıştı (GitHub cron) → son kapanış kuralı (histDue) + checksetups yedeği + yedek cron · eğitim kuralları geriye dönük ölçüm (research/vkbf.mjs, haftalık) · sektör RS, ATR iz süren stop, makro olay, ucuz IV etiketleri · veri bekçisi · /kural düğmeleri · Backtest katlanır + kural örnekleri · ret2 ezilmesi ve opsiyon karnesi etiket boşluğu düzeltildi.
 - **2026-12-06** — Öneriler deftere (karar bekliyor)
 - **2026-12-06** — Hepsini kur: istek-denetimi (tools/istekler.py), trade-motoru-egitimi, metin-denetimi (+check 📝), grafik, icerik-kural, canliya-alma (bot/kural.mjs, st.ruleOff/liveSeen, site ⛔ + Backtest bloğu, bildirim türü kural), oturum-devri · route.mjs: eg/gr/md/id + 'bugün'ün 'bug' sayılması düzeltildi · CLAUDE.md izin kuralı
 - **2026-12-06** — Canlı doğrulandı: ixh.json 6/6 (784 hafta), 1H 6/6, sayı denetimi temiz, 3Y/10Y/15Y gerçek veriyle çiziliyor.
@@ -33,5 +35,6 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - Daha önce: opsiyon karnesi, tutuş, dönüş, TA formasyonları, açılış öncesi, 15 dk plan, kayan şerit, bildirim kutusu, paper, Model 10.
 
 ## Bilinen açık konular
+- Dağıtım günü rejimi yükseliş yılında günlerin ~%73'ünde temkin (IBD tanımı, %5 silme dahil) — olumsuz kural yalnız karne kanıtlarsa canlı.
 - Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket yeni stopu canlı karnede izleniyor.
 - İndikatör farkı (TradingView): formüller Wilder/standart; fark çoğunlukla veri kaynağı (IEX tek borsa, düzeltilmiş mum) — örnekle doğrulanmalı.

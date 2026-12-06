@@ -50,7 +50,7 @@ test("🎬 giriş etiketleri, mum etiketi ileriye bakmaz, kademeli kâr alma gö
 
 test("🎬 karne bölmesi → canlı kural: olumsuz kötüyse, olumlu iyiyse; not yalnız canlı kural", () => {
   const now = Date.parse("2026-12-06");
-  const bk = [...Array(25)].map(() => ({ vt: ["uzama"], ret: -0.03, res: "STOP", d: "2026-11-20" })).concat([...Array(25)].map(() => ({ vt: ["rs80"], ret: 0.04, res: "HEDEF", d: "2026-11-20", ret2: 0.05 })));
+  const bk = [...Array(25)].map(() => ({ vt: ["uzama"], ret: -0.03, res: "STOP", d: "2026-11-20" })).concat([...Array(25)].map(() => ({ vt: ["rs80"], ret: 0.04, res: "HEDEF", d: "2026-11-20", ret3: 0.05 })));
   const K = V.vkSplit(bk, 180, now), L = V.vkLive(K.split);
   assert.ok(L.has("uzama") && L.has("rs80") && !L.has("fincan"));
   assert.equal(K.so.n, 25); assert.equal(K.so.alt, 0.05);
@@ -80,4 +80,24 @@ test("🔔 canlıya alma: yeni canlı kural bir kez sorulur, /kural kapat canlı
   assert.match(K.ruleCmd(st, "", { vk: { live: ["rs80"] } }).msg, /⛔ uzama[\s\S]*✅ rs80/);
   assert.equal(K.ruleCmd(st, "uzama ac").changed, true); assert.equal(K.ruleOff(st).size, 0);
   assert.equal(K.ruleCmd(st, "spread kapat").changed, false);
+});
+
+test("🔁 geriye dönük birleşim + vx + ATR iz süren stop + sektör RS + makro/ucuz IV etiketi", async () => {
+  const Z = await import("../options/zerosum.mjs");
+  const now = Date.parse("2026-12-06"), bk = [{ vt: ["rs80"], vx: ["bilonce"], ret: 0.02, res: "HEDEF", d: "2026-11-20" }, { vt: [], ret: -0.01, res: "STOP", d: "2026-11-21" }];
+  const K = V.vkSplit(bk, 180, now);
+  assert.equal(K.split.bilonce.n.n, 1); assert.equal(K.split.rs80.y.n, 1);
+  assert.equal(V.vkSplit(bk, 180, now, "2026-11-20").split.rs80.n.n, 1);                 // geriye dönük dönemle çakışan canlı kayıt sayılmaz
+  const M = V.vkMerge(K, { d: "2026-12-06", n: 3, from: "a", to: "b", split: { rs80: { y: { n: 3, avg: 0.04, win: 1 }, n: { n: 0 } } }, so: null, tr: { n: 2, base: 0.01, alt: 0.03 } });
+  assert.deepEqual(M.split.rs80.y, { n: 4, avg: 0.035, win: 1 }); assert.equal(M.tr.alt, 0.03); assert.equal(M.bf.n, 3);
+  const up = bars([...Array(30)].map(() => 100).concat([...Array(10)].map((_, i) => 101 + i * 2), [...Array(12)].map((_, i) => 118 - i * 2)));
+  const tr = V.trailOut({ sym: "X", d: d(29), end: d(51), entry: 100, stop: 95 }, up);
+  assert.ok(tr > 0 && tr < 0.2, "iz süren stop kârı korur: " + tr);
+  assert.deepEqual([...V.secTop({ A: 1, B: 1, C: 1, D: 1, E: 1, F: -1, G: -1, H: -1, I: -1, J: -1 }, s => ("ABCDE".includes(s) ? "Tek" : "Çift"), 1)], ["Tek"]);
+  const t0 = Date.parse("2026-12-09T13:30:00Z");
+  assert.ok(Z.zsTags({ sym: "X", ts: t0 - 20 * 3600e3, ivr: 0.1 }, { macro: [t0] }).includes("makro"));
+  assert.ok(Z.zsTags({ sym: "X", ts: t0 - 20 * 3600e3, ivr: 0.1 }, {}).includes("ucuziv"));
+  const sp = { ucuziv: { y: { n: 25, avg: 0.2 }, n: { n: 25, avg: 0.05 } }, makro: { y: { n: 25, avg: -0.2 }, n: { n: 25, avg: 0.05 } } };
+  const L = Z.zsLive(sp); assert.ok(L.has("ucuziv") && L.has("makro"));
+  const x = Z.zsApply({ score: 0 }, ["ucuziv", "makro"], L); assert.deepEqual([x.info, x.good, x.score], [["makro"], ["ucuziv"], 0]);
 });

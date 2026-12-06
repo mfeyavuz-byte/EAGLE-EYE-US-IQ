@@ -49,6 +49,7 @@ logo: hisse/şirket logoları (FMP → Elbstream → baş harf), kapsam: node to
 sifir-toplam: spread/kayma, pahalı oynaklık, stop avı, gamma, pin, kalabalık, Kelly, aşınma, açılış, haber (yalnız ALIM)
 trade-motoru-egitimi: 12 eğitim kuralı, /egitim karnesi (başlıkta "video" yok)
 canliya-alma: kanıtlanan kural bir kez sorulur, /kural KOD kapat|ac
+etiket-kurali: yeni ölçülen kural ekleme tarifi (zs/vk, sözlük eşitliği, geriye dönük, test)
 grafik: grafik aralıkları ve veri (it, h1, dl, ixh)
 metin-denetimi: başlık/tekrar/Türkçe denetimi (check.mjs 📝)
 icerik-kural: video/transkript/strateji → ölçülen kural

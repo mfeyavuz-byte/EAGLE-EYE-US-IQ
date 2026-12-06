@@ -1,5 +1,11 @@
 // Grafik geçmişi — ortak (araştırma yazar, site aynı kuralla okur). Site tarafı aynı bucketOf'u kullanır (panel/index.html).
 export const HIST_BUCKETS = 32;
+// Son tamamlanan seans günü (22:00 UTC sonrası; hafta sonu → Cuma). Grafik geçmişi bu günden eskiyse yeniden yazılır.
+export function histDue(now = Date.now()) {
+  let t = new Date(now - 22 * 3600e3);
+  while (t.getUTCDay() === 0 || t.getUTCDay() === 6) t = new Date(t - 864e5);
+  return t.toISOString().slice(0, 10);
+}
 // Sembol → parça (basit, kararlı karma; sitede birebir aynısı var)
 export function bucketOf(sym) { let h = 0; for (const ch of String(sym)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % HIST_BUCKETS; }
 const day = ts => Math.floor(ts / 864e5), r = x => (x >= 100 ? Math.round(x * 10) / 10 : x >= 1 ? Math.round(x * 100) / 100 : Math.round(x * 1e4) / 1e4);

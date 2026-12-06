@@ -2,7 +2,7 @@ name: Tutuş testi (1–2 ay)
 
 # 1–2 ay tutuş listesi varyantları (Stage-2, Stage-2 + zirve, 6 ay momentum) 2015 sonrası günlük veriyle walk-forward ölçülür.
 # Sonuç Gist'e (abd_hold.json) yazılır → canlı bot yalnız test geçtiyse haftalık liste gönderir.
-# Haftalık kendiliğinden (Pazar) + sonuç yoksa/8 günden eskiyse ana bot zinciri tetikler + elle.
+# Haftalık kendiliğinden (Pazar) + sonuç yoksa/8 günden eskiyse ana bot zinciri tetikler + elle. İkinci iş: eğitim kuralları geriye dönük (vkbf).
 on:
   schedule:
     - cron: "30 8 * * 0"
@@ -32,3 +32,21 @@ jobs:
           TG_CHAT: ${{ secrets.TG_CHAT }}
           BT_INFO: "Tutuş testi · commit ${{ github.sha }}"
         run: node options/send-report.mjs out.txt
+
+  vkbf:
+    # 🔁 Trade motoru eğitimi kuralları — geriye dönük doldurma (son ~1 yıl Hisse AL, ileriye bakmadan) → abd_vkbf.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Geriye dönük ölçüm
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: |
+          set -o pipefail
+          node research/vkbf.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

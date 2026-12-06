@@ -28,13 +28,16 @@ export const ZS = {
   KELLY_F: 0.25, KELLY_MAX: 0.05, KELLY_MIN_N: 20,
   DECAY: 0.5, DECAY_MIN_N: 10,
   LIVE_N: 20, LIVE_GAP: 0.05,
+  MACRO_H: 30, IVR_LOW: 0.2,
 };
 // Kural adları (karne ve site aynı sözlükten okur)
 export const ZS_RULES = {
   vrp: "Pahalı oynaklık (IV/HV ≥ 1.4)", spread: "Geniş spread (> %8)", av: "Stop bariz seviyede", gex: "Pozitif gamma + kırılım",
   bil: "Bilanço: fiyatlanan > medyan", kumar: "Kumar hacmi (kısa, uzak OTM)", kalaba: "Kalabalık yönde", pin: "Vade günü pini",
   asinma: "Sinyal aşınması", acilis: "09:45 öncesi giriş", haber: "Haber kovalamaca",
+  makro: "Makro olay öncesi (CPI · FOMC · istihdam ≤ 30 sa)", ucuziv: "Ucuz oynaklık (IV sırası ≤ %20)",
 };
+export const ZS_POS = new Set(["ucuziv"]);   // olumlu kural: etiketli daha İYİyse canlı (teyit) · gerisi olumsuz (uyarı)
 export const ZS_ALWAYS = new Set(["spread"]);
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);
@@ -144,6 +147,9 @@ export function zsTags(x, ctx = {}) {
   if ((ctx.decay?.[x.src] ?? 1) < 1) t.push("asinma");
   if (earlyEntry(x.nyMin ?? ctx.nyMin)) t.push("acilis");
   if (newsChase(x.sym, ctx.heads, x.ts ?? Date.now())) t.push("haber");
+  const t0 = x.ts ?? (x.d0 ? Date.parse(x.d0 + "T14:30:00Z") : Date.now());
+  if ((ctx.macro || []).some(ts => ts >= t0 - 6 * 3600e3 && ts <= t0 + ZS.MACRO_H * 3600e3)) t.push("makro");   // olay öncesi alım: IV olayda çöker
+  if (x.ivr != null && x.ivr <= ZS.IVR_LOW) t.push("ucuziv");
   return t;
 }
 
@@ -155,16 +161,16 @@ export function zsSplit(items) {
 }
 // Canlı kurallar: spread her zaman · diğerleri yalnız ölçülünce (etiketliler anlamlı biçimde kötü)
 export function zsLive(split, gap = ZS.LIVE_GAP, L = new Set(ZS_ALWAYS)) {
-  for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= ZS.LIVE_N && s?.n?.n >= ZS.LIVE_N && s.y.avg < s.n.avg - gap) L.add(k);
+  for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= ZS.LIVE_N && s?.n?.n >= ZS.LIVE_N && (ZS_POS.has(k) ? s.y.avg > s.n.avg + gap : s.y.avg < s.n.avg - gap)) L.add(k);
   return L;
 }
 // Fikre uygula: canlı kural tetiklendiyse bilgi + geri sıra (silinmez); spread → elenir
 export function zsApply(x, tags, live) {
-  const hit = tags.filter(k => live.has(k));
+  const hit = tags.filter(k => live.has(k)), neg = hit.filter(k => !ZS_POS.has(k)), pos = hit.filter(k => ZS_POS.has(k));
   if (hit.includes("spread")) return null;
-  return { ...x, zs: tags, ...(hit.length ? { info: hit, score: (x.score ?? 0) - 1 } : {}) };
+  return { ...x, zs: tags, ...(neg.length ? { info: neg } : {}), ...(pos.length ? { good: pos } : {}), ...(hit.length ? { score: (x.score ?? 0) - neg.length + pos.length } : {}) };
 }
-export const fmtZs = (tags, live = new Set()) => (tags?.length ? " · ♟ " + tags.map(k => (live.has(k) ? "ℹ️ " : "") + ZS_RULES[k]).join(", ") : "");
+export const fmtZs = (tags, live = new Set()) => (tags?.length ? " · ♟ " + tags.map(k => (live.has(k) ? (ZS_POS.has(k) ? "✅ " : "ℹ️ ") : "") + ZS_RULES[k]).join(", ") : "");
 // Telegram /sifir ve site: kural karnesi
 export function fmtZsKarne(split, live, fsplit = null) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
@@ -172,12 +178,12 @@ export function fmtZsKarne(split, live, fsplit = null) {
     const s = split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     const f = fsplit?.[k], r = v => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}R`);
     return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${f?.y?.n ? ` · ani hareket ${f.y.n} ${r(f.y.avg)} ↔ ${f.n.n} ${r(f.n.avg)}` : ""}`;
-  }), "✅ canlı (fikir bilgi olur, silinmez) · ℹ️ ölçülüyor (≥ 20 örnek ve ≥ 5 puan fark gerekir) · yalnız ALIM"].join("\n");
+  }), "✅ canlı (olumsuz kural bilgi olur · ucuz oynaklık teyit; fikir silinmez) · ℹ️ ölçülüyor (≥ 20 örnek ve ≥ 5 puan fark gerekir) · yalnız ALIM"].join("\n");
 }
 // Bağlam: yayındaki piyasa dosyasından (readMarket) — idxp: { SPY:{ S, pc, gs, skew, pinK, pinDte } } · news · zs.live
 export function zsCtx(M = {}, nyMin = null) {
   const ix = M.idxp || {}, one = k => (ix[k]?.S ? { S: ix[k].S, pinK: ix[k].pinK ?? null, pinDte: ix[k].pinDte ?? null } : null);
   return { gex: { SPY: ix.SPY?.gs ?? null, QQQ: ix.QQQ?.gs ?? null }, pc: ix.SPY?.pc ?? null, skew: ix.SPY?.skew ?? null,
-    pin: { SPY: one("SPY"), QQQ: one("QQQ") }, heads: M.news || [], nyMin, decay: M.zs?.decay || {} };
+    pin: { SPY: one("SPY"), QQQ: one("QQQ") }, heads: M.news || [], nyMin, decay: M.zs?.decay || {}, macro: (M.cal?.ev || []).map(e => e.ts).filter(Number.isFinite) };
 }
 export const zsLiveOf = M => new Set([...ZS_ALWAYS, ...(M?.zs?.live || [])]);
