@@ -133,10 +133,14 @@ test("🔍 ani hareket giriş farkı: canlı giriş (IEX) ↔ birleşik 1 dk mum
   assert.match(fmtIdeaReport({ fast: { ideas: [{ ...it, src: "fast" }] } }, t0 + 864e5), /Giriş farkı \(canlı IEX ↔ birleşik 1 dk\), 1 fikir: ort\. 0\.50R/);
 });
 
-test("🧷 braket: bacaklar iç içe gelince düzleştirilir (nested=true) → stop + hedef bulunur", async () => {
-  const { bracketOk } = await import("../bot/paper.mjs");
-  const par = [{ symbol: "AAA", side: "buy", status: "filled", legs: [{ symbol: "AAA", side: "sell", status: "new", limit_price: "120" }, { symbol: "AAA", side: "sell", status: "held", stop_price: "95" }] }];
-  assert.equal(bracketOk("AAA", par), false);   // düz liste bacakları görmez (eski 0/15 kökü)
-  const oo = par.flatMap(o => [o, ...(o.legs || [])]).filter(o => !/filled|canceled|expired|rejected/.test(o.status || ""));
-  assert.equal(bracketOk("AAA", oo), true);
+test("🧷 braket: canlı bacaklar dolmuş braket alımından okunur ('held' stop dahil; dolmuş/iptal bacak sayılmaz)", async () => {
+  const { bracketOk, bracketLegs } = await import("../bot/paper.mjs");
+  const ao = [
+    { symbol: "AAA", side: "buy", order_class: "bracket", filled_qty: "10", legs: [{ symbol: "AAA", side: "sell", status: "new", limit_price: "120" }, { symbol: "AAA", side: "sell", status: "held", stop_price: "95" }] },
+    { symbol: "BBB", side: "buy", order_class: "bracket", filled_qty: "5", legs: [{ symbol: "BBB", side: "sell", status: "new", limit_price: "50" }, { symbol: "BBB", side: "sell", status: "canceled", stop_price: "40" }] },
+    { symbol: "CCC", side: "buy", order_class: "bracket", filled_qty: "0", legs: [{ symbol: "CCC", side: "sell", status: "held", stop_price: "9" }] },
+  ];
+  assert.equal(bracketOk("AAA", bracketLegs(ao, "AAA")), true);
+  assert.equal(bracketOk("BBB", bracketLegs(ao, "BBB")), false);   // stop bacağı iptal → korumasız
+  assert.deepEqual(bracketLegs(ao, "CCC"), []);                     // dolmamış alım sayılmaz
 });

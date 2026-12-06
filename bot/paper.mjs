@@ -66,6 +66,8 @@ export function perfMetrics(eq, rf = 0.04, use = null) {
 export const mechOk = (px, fill) => px > 0 && fill > 0 && Math.abs(fill / px - 1) <= 0.01;
 // 🧷 BRAKET UYUMU: açık Hisse AL pozisyonunun stop (stop_price) ve hedef (limit_price) satış emirleri gerçekten açık mı
 export const bracketOk = (sym, orders) => { const s = (orders || []).filter(o => o.symbol === sym && o.side === "sell"); return s.some(o => +o.stop_price > 0) && s.some(o => +o.limit_price > 0); };
+// 🧷 braketin CANLI bacakları: dolmuş braket alımının bacakları (status=all&nested=true) — 'held' stop açık emir listesine gelmez, bacaktan okunur
+export const bracketLegs = (orders, sym) => (orders || []).filter(o => o.symbol === sym && o.side === "buy" && o.order_class === "bracket" && +o.filled_qty > 0).flatMap(o => (o.legs || []).filter(l => !/filled|canceled|expired|rejected|replaced/.test(l.status || "")));
 export const positions = async () => (await call("GET", "/v2/positions")) || [];
 export const closePosition = sym => call("DELETE", `/v2/positions/${encodeURIComponent(sym)}`);
 // 🚫 AÇIĞA SATIŞ YOK (ortak hesap): satış adedi = min(kendi adedimiz, pozisyonda serbest adet) — pozisyon yoksa / eksiyse 0

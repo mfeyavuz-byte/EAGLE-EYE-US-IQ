@@ -16,7 +16,7 @@ import { isOn } from "./prefs.mjs";
 import { aiPick, aiEnabled, aiState } from "./ai.mjs";
 import { sendTG } from "./telegram.mjs";
 import { readMarket, writeMarket } from "./pazar.mjs";
-import { paperEnabled, account as paperAccount, positions as paperPositions, paperState, call as paperCall, perfMetrics, mechOk, tierOf, modelLedger, bracketOk, openOrders } from "./paper.mjs";
+import { paperEnabled, account as paperAccount, positions as paperPositions, paperState, call as paperCall, perfMetrics, mechOk, tierOf, modelLedger, bracketOk, bracketLegs } from "./paper.mjs";
 import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
@@ -168,9 +168,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
         if (Array.isArray(od)) { st.paperR = modelLedger(od); st.paperRD = today; } }   // açık K/Z her turda aşağıda
       const aimS = new Set((st.aimPaper?.lots || []).map(l => l.sym)), U0 = modelLedger([], pos, aimS);
       st.paperL = Object.fromEntries([...new Set([...Object.keys(st.paperR || {}), ...Object.keys(U0)])].map(k => [k, { ...(st.paperR?.[k] || { n: 0, win: 0, pnl: 0, ret: null }), unreal: U0[k]?.unreal ?? 0 }]));
-      { const oo = (await openOrders(true)).flatMap(o => [o, ...(o.legs || [])]).filter(o => !/filled|canceled|expired|rejected/.test(o.status || "")), hs = Object.keys(st.paper?.pos || {}).filter(s => (pos || []).some(p => p.symbol === s));   // 🧷 braket uyumu (bacaklar iç içe)
-        const sl = s => oo.filter(o => o.symbol === s && o.side === "sell");
-        st.paperBk = { n: hs.length, ok: hs.filter(s => bracketOk(s, oo)).length, st: hs.filter(s => sl(s).some(o => +o.stop_price > 0)).length, tp: hs.filter(s => sl(s).some(o => +o.limit_price > 0)).length, so: oo.filter(o => o.side === "sell").length }; }   // tanı: stop / hedef ayrı
+      { const ao = await paperCall("GET", `/v2/orders?status=all&limit=500&nested=true&after=${encodeURIComponent(new Date(Date.now() - 40 * 864e5).toISOString())}`).catch(() => null);   // 🧷 braket uyumu: ana emrin bacakları ('held' stop açık listede yok)
+        if (Array.isArray(ao)) { const hs = Object.keys(st.paper?.pos || {}).filter(s => (pos || []).some(p => p.symbol === s)), L = s => bracketLegs(ao, s);
+          st.paperBk = { n: hs.length, ok: hs.filter(s => bracketOk(s, L(s))).length, st: hs.filter(s => L(s).some(o => +o.stop_price > 0)).length, tp: hs.filter(s => L(s).some(o => +o.limit_price > 0)).length }; } }   // tanı: stop / hedef ayrı
       const mu = (st.paperMu ||= { n: 0, ok: 0 });                                // ⚙️ dolum kayması: her Hisse AL paper pozisyonu bir kez
       for (const p of pos || []) { const q = st.paper?.pos?.[p.symbol]; if (q && q.mu == null) { q.mu = mechOk(q.px, +p.avg_entry_price) ? 1 : 0; mu.n++; mu.ok += q.mu; } }
       paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity, m: st.paperM || null, mu, tier: (st.paperTier = tierOf(st)), led: st.paperL || null, bk: st.paperBk || null,

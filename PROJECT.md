@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — Açık emir listesi 'held' stop bacağını getirmiyordu (canlıda stoplu 0/15 · hedefli 15/15). Artık status=all&nested=true ile dolmuş braket alımının canlı bacakları okunuyor (bracketLegs); okunamazsa önceki değer korunur.
 - **2026-12-07** — paper.bk 0/15 kökü: açık emir listesi bacakları iç içe döndürüyordu (nested=true + düzleştirme); stoplu/hedefli ayrımı Telegram + sitede. paperR artık paperMD'ye bağlı değil (paperRD).
 - **2026-12-07** — Codex denetimi → P0+P1+P2
 - **2026-12-07** — Codex denetimi: `gateOk` ölçülemeyen = geçmez, `circOf` tarih bloğu plasebosu (vkSplit/zsSplit), ixAgg plasebo zorunlu · `research/intraday.mjs` üç parça (eğitim/doğrulama/son test yalnız rapor, `trials`, setups v3) · vkbf dağıtım eşiği seçim ↔ son test · paper `safeSell`/`sellQty`/`cancelLegs` (açığa satış yok), `modelLedger` + `fmtLedger` (market.paper.led), `bracketOk` (paper.bk), Sharpe erken etiketi · `trialNote` (/egitim, /sifir, site) · `options/engine.mjs` LONG_ONLY sabit + koşulsuz red (check) · ideabook `dS` giriş farkı · AGENTS.md ortak katman · README yayına dahil.
