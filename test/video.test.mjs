@@ -101,3 +101,12 @@ test("🔁 geriye dönük birleşim + vx + ATR iz süren stop + sektör RS + mak
   const L = Z.zsLive(sp); assert.ok(L.has("ucuziv") && L.has("makro"));
   const x = Z.zsApply({ score: 0 }, ["ucuziv", "makro"], L); assert.deepEqual([x.info, x.good, x.score], [["makro"], ["ucuziv"], 0]);
 });
+
+test("🥇 vadeli son seans (5 dk, boşluk doldurma) + endeks sinyali karnesi pasif tutuşa karşı", async () => {
+  const { lastSession } = await import("../bot/terminal.mjs"), { ixAgg } = await import("../bot/ixsig.mjs");
+  const t = Date.UTC(2026, 11, 3, 22), b = [{ ts: t - 3600e3, close: 1 }, { ts: t, close: 2 }, { ts: t + 300e3, close: 3 }, { ts: t + 900e3, close: 4 }];
+  assert.deepEqual(lastSession(b).map(x => x.close), [2, 3, 3, 4]);                      // seans arası atlanır, eksik 5 dk önceki kapanışla dolar
+  const T = [...Array(12)].map((_, i) => ({ d: i < 6 ? "2015-01-01" : "2021-01-01", ret: 0.02 })).concat([...Array(12)].map((_, i) => ({ d: i < 6 ? "2015-01-02" : "2021-01-02", ret: 0.01 })));
+  const B = [{ d: "2015-01-01", f: 0.01 }, { d: "2021-01-01", f: 0.01 }];
+  assert.equal(ixAgg(T, B).pass, true); assert.equal(ixAgg(T, [{ d: "2015-01-01", f: 0.05 }, { d: "2021-01-01", f: 0.01 }]).pass, false);
+});

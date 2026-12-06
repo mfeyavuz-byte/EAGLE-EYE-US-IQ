@@ -8,3 +8,6 @@ Veri → aralık:
 - Opsiyon sekmesi SPY/QQQ: `drawIx` (aynı hisse verisi + gamma seviyeleri).
 Teşhis sırası: `node tools/live.mjs` (Grafik geçmişi · Endeks geçmişi · 1H satırları) → yaş eskiyse ilgili iş akışı/adım → sitede `drawChart` boş geliyorsa veri < 2 nokta ya da TDZ (açılış satırları betik sonunda).
 Çizim: `drawChart(box, head, pts, days, ov)` — `ov.intra` saat ekseni, `ov.rLab` aralık etiketi, `ov.levels` yatay çizgiler. Yeni aralık: dizi + veri kaynağı + test (`IX_R` testi video.test.mjs'de).
+
+- Açılış aralığı: kullanıcı seçmediyse HER grafik 1G (hisse `spD`, endeks `ixR`, SPY/QQQ `ixD` localStorage'da hatırlanır). 1G = 5 dk mum (hisse ii_*.json Alpaca 5Min · endeks/metal ixq.it Yahoo 5m; vadeli için 5d + lastSession).
+- Ana sayfa kartı: `ixSpark` (son seans 5 dk + kesikli önceki kapanış) + ▲/▼ % ve puan. Grafiğin altında `ixSigHtml` (bot sinyali + 2008 → geriye dönük karne, research/ixsig.mjs).

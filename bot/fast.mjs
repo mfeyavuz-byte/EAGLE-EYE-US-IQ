@@ -22,7 +22,7 @@ import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./idea
 import { riskOff } from "./ta.mjs";
 import { readMarket, seedMarket, writeMarket } from "./pazar.mjs";
 import { zsCtx, zsLiveOf, zsTags, huntStop, spreadOf, fmtZs, ZS_POS } from "../options/zerosum.mjs";
-import { IXQ } from "./terminal.mjs";
+import { IXQ, lastSession } from "./terminal.mjs";
 import { tapeSyms, buildTape } from "./tape.mjs";
 import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
 import { writeFileSync as wfs } from "node:fs";
@@ -382,7 +382,7 @@ async function ixStep() {
   const now = Date.now(); if (now - ixAt < 120e3) return; ixAt = now;
   const day = now - ixdAt > 3600e3, prev = readMarket().ixq || [];
   const ixq = await Promise.all(IXQ.map(async ([k, y, lab]) => {
-    const old = prev.find(x => x.k === k) || {}, it = await fetchChart(y, "5m", "1d").catch(() => []), dl = day ? await fetchChart(y, "1d", "1y").catch(() => []) : null, hr = day ? await fetchChart(y, "60m", "5d").catch(() => []) : null;
+    const old = prev.find(x => x.k === k) || {}, it = lastSession(await fetchChart(y, "5m", y.endsWith("=F") ? "5d" : "1d").catch(() => [])), dl = day ? await fetchChart(y, "1d", "1y").catch(() => []) : null, hr = day ? await fetchChart(y, "60m", "5d").catch(() => []) : null;
     const pts = it.filter(b => b.close > 0), dly = dl?.length ? dl.filter(b => b.close > 0).map(b => [Math.floor(b.ts / 864e5), +b.close.toFixed(2)]) : old.dly || [];
     const p = pts.at(-1)?.close ?? old.p, pc = dly.length > 1 ? (dly.at(-1)[0] === Math.floor((pts.at(-1)?.ts || 0) / 864e5) ? dly.at(-2)[1] : dly.at(-1)[1]) : old.pc;
     return { k, lab, p: p ? +p.toFixed(2) : null, pc, c: p && pc ? +(p / pc - 1).toFixed(4) : old.c ?? null, t0: pts[0]?.ts ?? old.t0, step: 300e3, it: pts.length ? pts.map(b => +b.close.toFixed(2)) : old.it || [], dly, h1: hr?.length ? hr.filter(b => b.close > 0).map(b => [Math.round(b.ts / 60e3), +b.close.toFixed(2)]) : old.h1 || [], ts: pts.at(-1)?.ts ?? old.ts };

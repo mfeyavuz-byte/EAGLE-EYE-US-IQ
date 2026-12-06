@@ -14,3 +14,5 @@ Kapsam ölçümü (az token, tek satır): `node tools/logos.mjs` → `🖼 Logo:
 - 2026-12-06: FMP 2969 · Elbstream 16 · baş harf 13 (Parqet 0 katkı → zincirden çıkarıldı).
 - Yeni kaynak denemek: `tools/logos.mjs` `SRC`'ye ekle → ölç → katkı > 0 ise sitede `LSRC`'ye aynı sırayla ekle. Ölçmeden ekleme (her başarısız deneme = boşa istek).
 Dosya okuma YOK: `grep -n "LSRC\|LOGO(" panel/index.html` yeterli.
+
+- Beyaz-şeffaf logolar (V, IBM, UNH, DIS, UBER, BA, BLK, LMT…): site `lgOk` ilk yüklemede pikselleri ölçer (≥ %80 beyaz + şeffaf zemin) → `.lgw.dk` koyu zemin; sonuç cihazda `lgDk` (localStorage). Kapsam ölçümü 'yüklendi mi' yetmez, görünürlüğe de bak.

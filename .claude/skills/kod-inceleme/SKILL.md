@@ -47,6 +47,9 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Ortak alanı ezme**: `t.ret2` tradebook'un ölçülen çıkışı; gölgeler `ret3` (kademeli) / `ret4` (ATR iz). Yeni alan adı açmadan önce `grep -n "\.ret2"`.
 - **Karne etiketi kaynağı**: opsiyon karnesine giden her yol (`oi`, hacim, ani hareket) `zs` etiketi taşımalı; yoksa kural yalnız bir kaynaktan ölçülür.
 - **Yöntem eksik uygulama**: IBD dağıtım günü %5 yükselişle silinir — kural eklerken asıl tanımın tüm şartları.
+- **Yahoo vadeli (GC=F, SI=F) `range=1d` gün içi BOŞ döner** → 5d çek + `lastSession` (≥ 45 dk boşluk = seans arası, 5 dk adıma oturt).
+- **`analyze` canlıda MOM_CUTS ile hisse seçimi uygular** (stop/hedef 2.5/5 ATR'ye döner) → endeks/metal için `setMomCuts(null)` + geri yükle; yoksa canlı ↔ geriye dönük seviyeler ayrışır.
+- **Logo "yüklendi" ≠ görünür**: FMP'nin bazı logoları şeffaf zeminde BEYAZ → `lgOk` piksel denetimi + `.lgw.dk` koyu zemin.
 - **Yahoo `range=max` aralığı küçültür**: `1wk` + `max` aylık döner → uzun geçmişte açık aralık ver (`15y`); yeni veri çekişinde nokta aralığını doğrula.
 - **Açılış çizimi sessiz düştü** (bant boş): ilk `render(c)` betikte AŞAĞIDA tanımlı `const` (NYSE_OFF/usState) kullandı → `catch {}` yuttu, veri aynı diye yeniden çizilmedi. Açılış/`load()` satırları betiğin EN SONUNDA kalır.
 - **Yeniden başlatmada boş site / çift mesaj**: `seedMarket`, `seedFeed`, `last_q`; runner bitmeden son mesajlar hemen yayınlanır.

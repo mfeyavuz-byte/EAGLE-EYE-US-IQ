@@ -47,7 +47,7 @@ chk.push([/Sistem sağlığı/.test(T("backtest")) && /Telefon bildirimleri/.tes
 chk.push([/kayıtlı/.test(T("pushSt")), "bildirim durumu satırı (bu cihaz kayıtlı mı)"]);
 chk.push([await until(() => d.querySelectorAll("#scanList .row, #scanList a, #scanList > div").length > 20), "Tara listesi (scan.json) doldu"]);
 chk.push([(d.getElementById("tapeIn")?.children.length || 0) > 10, "kayan şerit dolu"]);
-chk.push([/ilk 100/.test(T("home")), "Ana sayfa: S&P 500 ilk 100 başlığı"]);
+chk.push([/(i|İ)lk 100/.test(T("home")), "Ana sayfa: S&P 500 ilk 100 başlığı"]);
 chk.push([d.querySelectorAll("#market .dseg button").length >= 5 && /Emtia/.test(T("market")), "Piyasa iç sekmeleri (Genel/Temalar/Hareketliler/Emtia/Takvim/Mesajlar)"]);
 chk.push([/10X Adayları/.test(T("pX")), "Portföy → 10X Adayları"]);
 chk.push([!/Veri denetimi/.test(T("market")) && (!((w.eval("typeof last !== \"undefined\" && last") || {}).feed || []).some(x => x.cat === "veri") || /Veri denetimi/.test(T("backtest"))), "Veri denetimi Backtest'te (mesaj varsa)"]);

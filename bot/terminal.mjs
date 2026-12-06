@@ -9,6 +9,16 @@ export const IXQ = [["SPX", "^GSPC", "S&P 500"], ["NDX", "^NDX", "NASDAQ 100"], 
   ["XAU", "GC=F", "XAUUSD"], ["XAG", "SI=F", "XAGUSD"]];
 
 // Uzun geçmiş (ixh.json): haftalık kapanışlar [gün no, kapanış], son 15 yıl
+// Son seans (gün içi 5 dk): ≥ 45 dk boşluk = seans arası (vadeli altın/gümüş 23 sa açık; Yahoo "1d" aralığı vadelide boş döner)
+// → son seansın mumları, 5 dk adıma oturtulur, boşluk önceki kapanışla doldurulur (site t0 + i·step ile çizer)
+export function lastSession(bars, step = 300e3) {
+  const b = (bars || []).filter(x => x.close > 0); if (!b.length) return [];
+  let s = b.length - 1; while (s > 0 && b[s].ts - b[s - 1].ts < 45 * 60e3) s--;
+  const t0 = b[s].ts, n = Math.round((b.at(-1).ts - t0) / step) + 1, out = Array(n).fill(null);
+  for (const x of b.slice(s)) { const i = Math.round((x.ts - t0) / step); if (i >= 0 && i < n) out[i] = x; }
+  for (let i = 1; i < n; i++) if (!out[i]) out[i] = { ts: t0 + i * step, close: out[i - 1].close };
+  return out.map((x, i) => ({ ts: t0 + i * step, close: x.close }));
+}
 export const ixWeekly = (bars, now = Date.now(), yrs = 15.3) => (bars || []).filter(b => b.close > 0 && b.ts >= now - yrs * 365.25 * 864e5).map(b => [Math.floor(b.ts / 864e5), +b.close.toFixed(2)]);
 
 // Kullanıcının listesi (ekran görüntüleri, 2026-12-06)

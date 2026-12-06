@@ -50,3 +50,11 @@ jobs:
           set -o pipefail
           node research/vkbf.mjs | tee out.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Endeks / metal bot sinyali — geriye dönük eğitim
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: |
+          set -o pipefail
+          node research/ixsig.mjs | tee ix.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' ix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

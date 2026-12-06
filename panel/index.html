@@ -104,11 +104,13 @@
   .dsv { display: none; } .dsv.on { display: block; }
   .ixs { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 0 4px; scrollbar-width: none; } .ixs::-webkit-scrollbar { display: none; }
   .ixc { flex: 0 0 44%; scroll-snap-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--tx); text-decoration: none; }
+  .ixsp { display: block; width: 100%; height: 30px; margin-top: 6px; }
   .ixl { font-size: 11.5px; color: var(--mut); font-weight: 700; letter-spacing: .3px; } .ixp { font-size: 19px; font-weight: 700; margin: 2px 0; }
   .hrow { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); color: var(--tx); text-decoration: none; } .hrow:first-child { border-top: 0; }
   nav .bx { width: 22px; height: 22px; display: block; margin: 0 auto; border-radius: 5px; }
   .lgw { position: relative; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; background: #f2f4f2; border: 1px solid var(--line); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--mut); }
   .lgw::before { content: attr(data-l); } .lgw img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 4px; background: #fff; }
+  .lgw.dk img { background: #1d2733; } .lgw.dk { border-color: #1d2733; }   /* beyaz (şeffaf zeminli) logo → koyu zemin, açık temada görünür */
   .lgw.sm { width: 22px; height: 22px; flex: 0 0 22px; font-size: 10px; vertical-align: middle; margin: -3px 7px 0 0; } .lgw.sm img { padding: 2px; }
   .lgw.lx { width: 40px; height: 40px; flex: 0 0 40px; font-size: 15px; vertical-align: middle; margin-right: 8px; } .lgw.lx img { padding: 5px; }
   .hl { display: flex; align-items: center; gap: 10px; min-width: 0; } .hn { min-width: 0; } .hn .nm { color: var(--mut); font-size: 13px; margin-left: 5px; }
@@ -626,6 +628,7 @@ document.addEventListener("click", e => {
   document.querySelectorAll("#ixSeg button").forEach(z => z.classList.toggle("on", z.dataset.x === IX_SYM));
   document.querySelectorAll("#ixR button").forEach(z => z.classList.toggle("on", +z.dataset.d === IX_D)); drawIx();
 });
+const SP_D = () => { try { return +localStorage.getItem("spD") || 1; } catch { return 1; } };   // grafik açılış aralığı: kullanıcı seçmediyse 1G
 const RANGES = [["1G", 1], ["1H", 7], ["1A", 31], ["3A", 92], ["6A", 183], ["1Y", 366], ["5Y", 1827], ["Tümü", 1e6]];
 let OV = { spy: false, ma: false }; try { OV = { ...OV, ...JSON.parse(localStorage.getItem("ov") || "{}") }; } catch {}
 const maOf = (pts, t, w) => { let s = 0, n = 0; for (let i = pts.length - 1; i >= 0 && pts[i].t > t - w * 864e5; i--) if (pts[i].t <= t) { s += pts[i].c; n++; } return n ? s / n : null; };
@@ -672,7 +675,7 @@ async function openStock(sym) {
   const ops = Object.values(MK.opts || {}).filter(Array.isArray).flat().filter(z => z?.sym === sym);
   el.innerHTML = `<div class="sp-top"><button id="spBack">← Geri</button><div style="flex:1;min-width:0">${LOGO(sym, "lx")}<b style="font-size:20px">${esc(sym)}</b> <span id="spName" style="font-weight:600"></span><div class="t" style="margin:0;display:block">${x?.sec ? esc(x.sec) : ""}</div></div><button id="spFav">${FAV.has(sym) ? "⭐ İzleniyor" : "☆ İzle"}</button></div><div id="spFavNote"></div>
     <div id="spHead"><div class="sp-px">${x ? "$" + x.p : "—"}</div></div><div id="spChart" class="empty">Grafik yükleniyor…</div>
-    <div class="ranges">${RANGES.map(([k, d]) => `<button data-d="${d}" class="${k === "1Y" ? "on" : ""}">${k}</button>`).join("")}</div>
+    <div class="ranges">${RANGES.map(([k, d]) => `<button data-d="${d}" class="${d === SP_D() ? "on" : ""}">${k}</button>`).join("")}</div>
     <div class="ov">${sym === "SPY" ? "" : `<button data-o="spy" class="${OV.spy ? "on" : ""}">SPY ile karşılaştır</button>`}<button data-o="ma" class="${OV.ma ? "on" : ""}">50/200 gün ort.</button></div><div id="spLg"></div><div id="spFund"></div>
     ${x ? scanDetail(x) : `<div class="empty">Bu hisse botun tarama evreninde değil (S&P 500 + Nasdaq likit hisseler).</div>`}
     ${op.length ? `<h2>Açık fikir</h2><div class="card">${op.map(o => `<div class="row"><span class="sym ${o.dir}">${o.dir === "C" ? "CALL" : "PUT"}</span><span>${esc(o.contract || "")}</span><span class="sub" style="grid-column:auto">${ago(o.ts)}</span><span class="sub">Giriş ${o.S?.toFixed?.(2) ?? "—"} · Hedef ${o.target ?? "—"} · Stop ${o.stop ?? "—"}</span></div>`).join("")}</div>` : ""}
@@ -689,13 +692,12 @@ async function openStock(sym) {
     if (nm) $("#spName").textContent = nm;
     $("#spFund").innerHTML = `<div class="card" style="margin-top:10px"><div class="stats">${stat("F/K", n(pe))}${stat("İleri F/K", n(fpe))}${stat("PD/DD", n(pb))}${stat("Piyasa değeri", mc ? (mc >= 1000 ? (mc / 1000).toFixed(2) + " T$" : mc + " B$") : "—")}${stat("Gün aralığı", dlo && dhi ? `${dlo}–${dhi}` : "—")}${stat("52 hafta", lo52 && hi52 ? `${lo52}–${hi52}` : "—")}</div>${secVal(sym)}</div>`; });
   $("#spFav").onclick = () => { FAV.has(sym) ? FAV.delete(sym) : FAV.add(sym); saveFav(); $("#spFav").textContent = FAV.has(sym) ? "⭐ İzleniyor" : "☆ İzle"; favNote(); renderScan(); };
-  const pts = await histOf(sym);
-  if (location.hash !== "#/h/" + sym) return;                                     // bu arada başka sayfaya geçildi
-  if (pts.length < 2) { $("#spChart").innerHTML = x?.sp ? spark(x.sp) + `<div class="t">Geçmiş henüz yok — son 22 gün gösteriliyor.</div>` : "Grafik verisi yok."; return; }
   $("#spChart").className = "";
-  let days = 366, spyPts = null;
+  let days = SP_D(), spyPts = null, pts = null;                                   // kullanıcı seçmediyse 1G (5 dk mumlar); geçmiş yalnız gerekince
   const redraw = async () => {
     el.querySelector(".ov").style.display = days === 1 ? "none" : ""; $("#spLg").innerHTML = "";
+    if (days !== 1 && !pts) { pts = await histOf(sym); if (location.hash !== "#/h/" + sym) return;
+      if (pts.length < 2) { pts = null; $("#spChart").innerHTML = x?.sp ? spark(x.sp) + `<div class="t">Geçmiş henüz yok — son 22 gün gösteriliyor.</div>` : "Grafik verisi yok."; return; } }
     if (days === 1) {
       const it = await intraOf(sym); if (location.hash !== "#/h/" + sym || days !== 1) return;
       if (!it || it.pts.length < 2) { $("#spChart").innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar, ~10 dk'da bir).</div>`; return; }
@@ -705,7 +707,7 @@ async function openStock(sym) {
     if (OV.spy && !spyPts && sym !== "SPY") { spyPts = await histOf("SPY"); if (location.hash !== "#/h/" + sym) return; }
     drawChart($("#spChart"), $("#spHead"), pts, days, { spy: OV.spy && sym !== "SPY" ? spyPts : null, ma: OV.ma }); };
   redraw();
-  el.querySelector(".ranges").onclick = e => { const b = e.target.closest("button"); if (!b) return; days = +b.dataset.d;
+  el.querySelector(".ranges").onclick = e => { const b = e.target.closest("button"); if (!b) return; days = +b.dataset.d; try { localStorage.setItem("spD", days); } catch {}
     el.querySelectorAll(".ranges button").forEach(z => z.classList.toggle("on", z === b)); redraw(); };
   el.querySelector(".ov").onclick = e => { const b = e.target.closest("button"); if (!b) return; OV[b.dataset.o] = !OV[b.dataset.o]; b.classList.toggle("on", OV[b.dataset.o]);
     try { localStorage.setItem("ov", JSON.stringify(OV)); } catch {} redraw(); };
@@ -722,8 +724,19 @@ document.addEventListener("click", e => { const b = e.target.closest(".dseg butt
 // LOGO (Midas gibi yuvarlak; kaynak FMP herkese açık görsel, yüklenmezse baş harf) + şirket adı
 // zincir: FMP (%99) → Elbstream → baş harf · kapsam: node tools/logos.mjs · skill: logo
 const LSRC = [s => `https://financialmodelingprep.com/image-stock/${encodeURIComponent(s.replace(".", "-"))}.png`, s => `https://api.elbstream.com/logos/symbol/${encodeURIComponent(s)}`];
+// Beyaz-şeffaf logo denetimi (bir kez, cihazda saklanır): görünür piksellerin ≥ %80'i beyaz ve zemin şeffafsa → koyu zemin
+let LGDK = {}; try { LGDK = JSON.parse(localStorage.getItem("lgDk") || "{}"); } catch {}
+let lgSave = 0;
+function lgOk(i) {
+  const s = i.dataset.s + ":" + i.dataset.i; if (s in LGDK) return;
+  const x = new Image(); x.crossOrigin = "anonymous"; x.onload = () => { try {
+    const c = document.createElement("canvas"); c.width = c.height = 24; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(x, 0, 0, 24, 24);
+    const d = g.getImageData(0, 0, 24, 24).data; let op = 0, lt = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 40) { op++; if (d[k] > 225 && d[k + 1] > 225 && d[k + 2] > 225) lt++; }
+    LGDK[s] = op > 8 && op < 0.92 * 576 && lt / op > 0.8 ? 1 : 0; if (LGDK[s]) i.parentElement?.classList.add("dk");
+    clearTimeout(lgSave); lgSave = setTimeout(() => { try { localStorage.setItem("lgDk", JSON.stringify(LGDK)); } catch {} }, 1500);
+  } catch { LGDK[s] = 0; } }; x.src = i.src; }
 function lgErr(i) { const k = +i.dataset.i + 1; if (LSRC[k]) { i.dataset.i = k; i.src = LSRC[k](i.dataset.s); } else i.remove(); }
-const LOGO = (s, c = "") => { s = String(s); return `<span class="lgw${c ? " " + c : ""}" data-l="${esc(s[0])}"><img loading="lazy" alt="" data-s="${esc(s)}" data-i="0" src="${LSRC[0](s)}" onerror="lgErr(this)"></span>`; };
+const LOGO = (s, c = "") => { s = String(s); return `<span class="lgw${c ? " " + c : ""}${LGDK[s + ":0"] ? " dk" : ""}" data-l="${esc(s[0])}"><img loading="lazy" alt="" data-s="${esc(s)}" data-i="0" src="${LSRC[0](s)}" onload="lgOk(this)" onerror="lgErr(this)"></span>`; };
 const NAME = s => { const n = FUND?.s?.[s]?.[0]; return n ? String(n).replace(/,? (Inc|Corp|Corporation|Incorporated|Company|Co|Ltd|plc|N\.V|S\.A|Holdings?|Group)\.?$/i, "").replace(/,? (Inc|Corp|Corporation)\.?$/i, "") : ""; };
 const needFund = () => { if (!FUND && !FUND_P && RAW) fundOf("").then(() => { if (FUND) { renderHome(); renderSig(); } }); };
 const sRow = (r, right) => `<a class="hrow" href="#/h/${esc(r.s)}"><span class="hl">${LOGO(r.s)}<span class="hn"><div class="l1"><b>${esc(r.s)}</b><span class="nm">${esc(NAME(r.s))}</span></div><div class="l2">${right}</div></span></span><span class="${r.c >= 0 ? "C" : "P"}" style="font-weight:700;white-space:nowrap;padding-left:8px">${r.c != null ? pct(r.c) : "—"}</span></a>`;
@@ -739,14 +752,30 @@ function renderSig() {
 }
 document.addEventListener("click", e => { const a = e.target.closest("[data-sigall]"); if (!a) return; e.preventDefault(); scanF = "sig" + a.dataset.sigall;
   document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("on", x.dataset.f === scanF)); segTo("hisse", "scan"); renderScan(); scrollTo(0, 0); });
+// Endeks kartı önizlemesi: son seansın 5 dk çizgisi + önceki kapanış (kesikli taban)
+const ixSpark = x => { const v = (x.it || []).filter(c => c > 0); if (v.length < 2) return ""; const b = x.pc > 0 ? x.pc : v[0], lo = Math.min(b, ...v), hi = Math.max(b, ...v), w = 120, h = 30,
+  Y = c => (h - 1 - (hi > lo ? (c - lo) / (hi - lo) : 0.5) * (h - 2)).toFixed(1);
+  return `<svg class="ixsp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="0" x2="${w}" y1="${Y(b)}" y2="${Y(b)}" stroke="#c9cfc9" stroke-dasharray="2 3" stroke-width="1" vector-effect="non-scaling-stroke"/><polyline points="${v.map((c, i) => `${(i / (v.length - 1) * w).toFixed(1)},${Y(c)}`).join(" ")}" fill="none" stroke="${v.at(-1) >= b ? "#387744" : "#d54d4d"}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`; };
+// Endeks / metal bot sinyali (grafiğin altında): canlı sinyal + geriye dönük karne (2008 →, eğitim/test, pasif tutuşa karşı)
+const SIGL = { AL: "AL", SAT: "SAT", "NÖTR": "Nötr" }, HTFL = { YUKARI: "yukarı", ASAGI: "aşağı", YAN: "yatay" };
+function ixSigHtml(k) {
+  const S = last?.market?.ixsig, s = S?.s?.[k]; if (k === "VIX") return "";
+  const H = `<h2>🦾 Bot Sinyali</h2>`;
+  if (!s) return H + `<div class="empty">Bot sinyali günde bir hesaplanır — botun bir sonraki çalışmasında gelir.</div>`;
+  const nf = v => (v == null ? "—" : (+v).toLocaleString("en-US", { maximumFractionDigits: 2 })), b = S.bt?.s?.[k], side = s.sig === "AL" ? b?.AL : s.sig === "SAT" ? b?.SAT : null;
+  const f = x => (x?.n ? `${x.n} işlem · isabet %${Math.round((x.win ?? 0) * 100)} · ort ${pct(x.avg)} · son dönem ${pct(x.te.avg)} ↔ pasif ${pct(x.te.base)}${x.pass ? " ✅" : ""}` : "—");
+  return H + `<div class="card"><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span><b class="${s.sig === "AL" ? "C" : s.sig === "SAT" ? "P" : ""}" style="font-size:16px">${SIGL[s.sig] || esc(s.sig)}</b>${s.conf ? ` · güven ${s.conf}` : ""} · haftalık trend ${HTFL[s.htf] || "—"}</span><span class="${side?.pass ? "C" : ""}">${s.sig === "NÖTR" ? "" : side?.pass ? "✅ ölçülmüş" : "ℹ bilgi"}</span></div>` +
+    (s.sig !== "NÖTR" ? `<div class="t" style="margin:6px 0 0"><span>${s.sig === "AL" ? "CALL alımı yönü" : "PUT alımı yönü"} · stop ${nf(s.st)} · hedef ${nf(s.tg)} · 25 iş günü</span></div>` : "") +
+    (b ? `<div class="t" style="margin:6px 0 0"><span>Geçmiş AL: ${f(b.AL)}</span></div><div class="t" style="margin:2px 0 0"><span>Geçmiş SAT: ${f(b.SAT)}</span></div><div class="t" style="margin:2px 0 0"><span>Ölçülmüş = 2008–2019 ve 2020 sonrası ikisinde de kârlı ve pasif tutuştan iyi</span></div>` : "") + `</div>`;
+}
 // ANA SAYFA: endeks kartları (kaydır · dokun → canlı grafik) + S&P 500 ilk 100
 function renderHome() {
   const el = $("#home"); if (!el) return;
   const MK = last?.market || {}, IX = MK.ixq || [], R = new Map((SCAN?.rows || []).map(r => [r.s, r])), nf = v => (+v).toLocaleString("en-US", { maximumFractionDigits: 2 });
-  const cards = IX.length ? `<div class="ixs">${IX.map(x => `<a class="ixc" href="#/i/${x.k}"><div class="ixl">${esc(x.lab)}</div><div class="ixp">${x.p != null ? nf(x.p) : "—"}</div><div class="${x.c >= 0 ? "C" : "P"}" style="font-weight:700;font-size:13px">${x.c != null ? pct(x.c) : ""}</div></a>`).join("")}</div>`
+  const cards = IX.length ? `<div class="ixs">${IX.map(x => `<a class="ixc" href="#/i/${x.k}"><div class="ixl">${esc(x.lab)}</div><div class="ixp">${x.p != null ? nf(x.p) : "—"}</div><div class="${x.c >= 0 ? "C" : "P"}" style="font-weight:700;font-size:12.5px">${x.c != null ? `${x.c >= 0 ? "▲" : "▼"} ${pct(x.c)}${x.p > 0 && x.pc > 0 ? ` · ${x.p >= x.pc ? "+" : "−"}${nf(Math.abs(x.p - x.pc))}` : ""}` : ""}</div>${ixSpark(x)}</a>`).join("")}</div>`
     : `<div class="empty">Endeks kartları botun bir sonraki yayınında gelir.</div>`;
   const H = (MK.home || []).map(s => R.get(s) || { s }); needFund();
-  el.innerHTML = cards + `<h2>S&P 500 · ilk 100</h2><div class="card">` + (H.length ? H.map(r => sRow(r, `${r.p ? "$" + (+r.p).toFixed(2) : ""}${r.sec ? " · " + esc(r.sec) : ""}`)).join("") : `<div class="empty">Liste botun bir sonraki taramasında gelir.</div>`) + `</div>`;
+  el.innerHTML = cards + `<h2>S&P 500 · İlk 100</h2><div class="card">` + (H.length ? H.map(r => sRow(r, `${r.p ? "$" + (+r.p).toFixed(2) : ""}${r.sec ? " · " + esc(r.sec) : ""}`)).join("") : `<div class="empty">Liste botun bir sonraki taramasında gelir.</div>`) + `</div>`;
 }
 // Endeks/metal aralıkları: 1G gün içi 5 dk · 1H saatlik (5 gün) · 1A–1Y günlük · 3Y–15Y haftalık (ixh.json, günde bir, yalnız açılınca iner)
 const IX_R = [["1G", 1], ["1H", 7], ["1A", 31], ["3A", 92], ["YTD", "ytd"], ["1Y", 366], ["3Y", 1096], ["5Y", 1827], ["10Y", 3653], ["15Y", 5480]];
@@ -760,10 +789,10 @@ function openIx(k) {
   const x = (last?.market?.ixq || []).find(z => z.k === k), el = $("#stock"), cur = document.querySelector("section.on");
   if (cur && cur.id !== "stock" && cur.id !== "inbox") prevTab = cur.id;
   document.querySelectorAll("section").forEach(s => s.classList.remove("on")); el.classList.add("on"); scrollTo(0, 0);
-  const it = (x?.it || []).map((c, i) => ({ t: x.t0 + i * x.step, c })), dl = (x?.dly || []).map(([d, c]) => ({ t: d * 864e5, c })), h1 = (x?.h1 || []).map(([m, c]) => ({ t: m * 60e3, c })), d0 = it.length > 1 ? 1 : 31;
+  const it = (x?.it || []).map((c, i) => ({ t: x.t0 + i * x.step, c })), dl = (x?.dly || []).map(([d, c]) => ({ t: d * 864e5, c })), h1 = (x?.h1 || []).map(([m, c]) => ({ t: m * 60e3, c })), d0 = (v => (v === "ytd" ? v : +v || 1))((() => { try { return localStorage.getItem("ixR"); } catch { return null; } })());
   if (x?.p > 0 && x.ts && dl.length) { const t = Math.floor(x.ts / 864e5) * 864e5; if (t > dl.at(-1).t) dl.push({ t, c: x.p }); else if (t === dl.at(-1).t) dl[dl.length - 1] = { t, c: x.p }; }   // günlük grafikte bugün canlı
   el.innerHTML = `<div class="sp-top"><button id="spBack">← Geri</button><div style="flex:1;min-width:0"><b style="font-size:20px">${esc(x?.lab || k)}</b><div class="t" style="margin:0;display:block">${k === "XAU" || k === "XAG" ? "COMEX vadeli (spot'a çok yakın)" : "Endeks"}${x?.ts ? " · son veri " + new Date(x.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</div></div></div>
-    <div id="spHead"></div><div id="spChart"></div><div class="ranges">${IX_R.map(([a, d]) => `<button data-d="${d}" class="${d === d0 ? "on" : ""}">${a}</button>`).join("")}</div><div id="spLg"></div>`;
+    <div id="spHead"></div><div id="spChart"></div><div class="ranges">${IX_R.map(([a, d]) => `<button data-d="${d}" class="${d === d0 ? "on" : ""}">${a}</button>`).join("")}</div><div id="spLg"></div><div id="ixSig">${ixSigHtml(k)}</div>`;
   $("#spBack").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
   let want = null;
   const draw = async d => {
@@ -772,9 +801,9 @@ function openIx(k) {
     if (d > 366) { const w0 = want; $("#spChart").innerHTML = `<div class="empty">Grafik yükleniyor…</div>`; const H = await ixhGet(); if (want !== w0 || !$("#spChart")) return;
       const w = (H?.s?.[k] || []).map(([a, c]) => ({ t: a * 864e5, c })); if (!w.length) { $("#spChart").innerHTML = `<div class="empty">Uzun geçmiş günde bir yüklenir — bot ilk çalışmasında gelir.</div>`; return; } pts = [...w, ...dl.filter(z => z.t > w.at(-1).t)]; }
     if (pts.length < 2) { $("#spChart").innerHTML = `<div class="empty">Grafik verisi yok (seans dışı olabilir).</div>`; return; }
-    drawChart($("#spChart"), $("#spHead"), pts, d, { nocur: true, rLab: want === "ytd" ? "YTD" : null, ...(d === 1 ? { intra: true, base: x.pc, dayLab: "bugün" } : {}) }); };
+    drawChart($("#spChart"), $("#spHead"), pts, d, { nocur: true, rLab: want === "ytd" ? "YTD" : null, ...(d === 1 ? { intra: true, base: x.pc, dayLab: (q => (q === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${q.slice(8, 10)}.${q.slice(5, 7)}`))(new Date(it.at(-1).t).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) } : {}) }); };
   draw(d0);
-  el.querySelector(".ranges").onclick = e => { const b = e.target.closest("button"); if (!b) return; el.querySelectorAll(".ranges button").forEach(z => z.classList.toggle("on", z === b)); draw(b.dataset.d === "ytd" ? "ytd" : +b.dataset.d); };
+  el.querySelector(".ranges").onclick = e => { const b = e.target.closest("button"); if (!b) return; try { localStorage.setItem("ixR", b.dataset.d); } catch {} el.querySelectorAll(".ranges button").forEach(z => z.classList.toggle("on", z === b)); draw(b.dataset.d === "ytd" ? "ytd" : +b.dataset.d); };
 }
 // PORTFÖY → 10X ADAYLARI
 function renderX10(MK, feed) {
@@ -1053,7 +1082,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v49";
+const SITE_V = "v50";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

@@ -55,6 +55,7 @@ import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs";
 import { ruleCmd, ruleOff, dropOff } from "./kural.mjs";
 import { rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
+import { ixSignals, IXSIG_FILE } from "./ixsig.mjs";
 import { IXQ, ixWeekly, X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
 import { tradeSummary, fmtTrades } from "./tradebook.mjs";
@@ -436,6 +437,15 @@ async function ordersStep(st, today) {
   const v = parseFredCsv(await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=AMTMNO", { signal: AbortSignal.timeout(15000) }).then(r => (r.ok ? r.text() : "")).catch(() => ""));
   const down = ordersDown(v); if (down == null) return;
   writeMarket({ orders: { down, last: v.at(-1), d: today } }); st.ordD = today;
+}
+// 🦾 Endeks / metal bot sinyali (günde bir; seans içinde 2 saatte bir tazelenir) + geriye dönük karne (abd_ixsig.json, haftalık) → market.ixsig
+async function ixSigStep(st, today) {
+  if (st.ixSig?.d === today && Date.now() - (st.ixSig.ts || 0) < (isRegularHours() ? 2 * 3600e3 : 864e5)) return;
+  const live = await ixSignals(); if (!Object.keys(live).length) return;
+  let bt = st.ixSig?.bt || null;
+  if (st.ixSig?.btD !== today) { const f = await loadFiles([IXSIG_FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED && f[IXSIG_FILE]?.s) bt = { d: f[IXSIG_FILE].d, s: f[IXSIG_FILE].s }; }
+  st.ixSig = { d: today, ts: Date.now(), btD: today, s: live, bt };
+  writeMarket({ ixsig: { d: today, ts: st.ixSig.ts, s: live, bt } });
 }
 async function ixhStep(st, today) {
   if (!panelEnabled() || st.ixhD === today) return;
@@ -1198,7 +1208,7 @@ export async function main() {
     { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e));
       await researchSummary(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Araştırma özeti]", e?.message || e));
       await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e));
-      await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
+      await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ixSigStep(st, nyDate()).catch(e => console.error("[Endeks sinyali]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
       if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d; }
     await saveFiles({ [STATE_FILE]: st });
@@ -1241,6 +1251,7 @@ export async function main() {
   await pedStep(st, today, mins, nyParts().wd).catch(e => console.error("[Kayma]", e?.message || e));
   await fundStep(st, today, mins).catch(e => console.error("[Temel veri]", e?.message || e));
   await ixhStep(st, today).catch(e => console.error("[Endeks geçmişi]", e?.message || e));
+  await ixSigStep(st, today).catch(e => console.error("[Endeks sinyali]", e?.message || e));
   await ordersStep(st, today).catch(() => {});
 
   // --- AŞIRI SATIM → HIZLI DÖNÜŞ (15:30–15:50 NY, günde 1): kaliteli + 200g üstü + RSI(2) < 5 + 20g ort. − 2 ATR ---
