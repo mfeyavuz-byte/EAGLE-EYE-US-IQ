@@ -1,0 +1,32 @@
+// 🎲 PLASEBO + 3 DÖNEM KAPISI (BIST ölçüm kuralı) — bir kural canlıya geçmeden önce:
+//  pl: etiketler rastgele karıştırılınca beklenen yöndeki farkın %95'lik değeri → gerçek fark bunu AŞMALI (şans değil)
+//  t3: örnek zaman sırasıyla üçe bölünür, üçünde de aynı yön (her parçada iki taraf ≥ 3) → false ise canlı olmaz
+export const GATE = { R: 400, MIN: 5, T3_MIN: 3 };
+export const rng = (s = 7) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const p95 = xs => { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(0.95 * a.length))]; };
+const mean = xs => xs.reduce((s, x) => s + x, 0) / xs.length;
+// rows: [{ tag, v }] zaman sırasıyla · sg: +1 olumlu kural (etiketli daha iyi beklenir) · −1 olumsuz
+// circ: günlük ve örtüşen getiriler (ör. her gün → 25 gün sonrası) — etiket dizisi bloğuyla döndürülür (dairesel kaydırma ≥ circ gün),
+//       böylece kümelenme korunur; düz karıştırma bu durumda şansı küçük gösterir
+export function gate(rows, sg = 1, R = GATE.R, seed = 7, circ = 0) {
+  const N = rows.length, y = rows.filter(x => x.tag).length;
+  if (y < GATE.MIN || N - y < GATE.MIN || (circ && N < 4 * circ)) return { pl: null, t3: null };
+  const v = rows.map(x => x.v), tg = rows.map(x => !!x.tag), tot = v.reduce((s, x) => s + x, 0), rnd = rng(seed), G = [];
+  for (let i = 0; i < R; i++) { let sy = 0;
+    if (circ) { const off = circ + Math.floor(rnd() * (N - 2 * circ)); for (let j = 0; j < N; j++) if (tg[(j + off) % N]) sy += v[j]; }
+    else { const a = v.slice(); for (let j = 0; j < y; j++) { const m = j + Math.floor(rnd() * (N - j)), t = a[j]; a[j] = a[m]; a[m] = t; sy += a[j]; } }
+    G.push(sg * (sy / y - (tot - sy) / (N - y))); }
+  const q = Math.ceil(N / 3), d = [0, 1, 2].map(i => { const p = rows.slice(i * q, (i + 1) * q), a = p.filter(x => x.tag).map(x => x.v), b = p.filter(x => !x.tag).map(x => x.v);
+    return a.length >= GATE.T3_MIN && b.length >= GATE.T3_MIN ? sg * (mean(a) - mean(b)) > 0 : null; });
+  return { pl: +p95(G).toFixed(4), t3: d.includes(null) ? null : d.every(Boolean) };
+}
+// Kapı: beklenen yöndeki fark plasebonun üstünde ve üç dönemde ters yön yok (ölçülemiyorsa yalnız eski eşik)
+export const gateOk = (s, diff) => s?.t3 !== false && (s?.pl == null || diff > s.pl);
+// Rastgele n'lik örnek ortalamalarının %95'i (endeks karnesi: sinyal ↔ rastgele gün)
+export function sampleP95(xs, n, R = GATE.R, seed = 7) {
+  if (!(n >= GATE.MIN) || xs.length < n * 2) return null;
+  const rnd = rng(seed), G = [];
+  for (let i = 0; i < R; i++) { const a = xs.slice(); let s = 0;
+    for (let j = 0; j < n; j++) { const m = j + Math.floor(rnd() * (a.length - j)), t = a[j]; a[j] = a[m]; a[m] = t; s += a[j]; } G.push(s / n); }
+  return +p95(G).toFixed(4);
+}

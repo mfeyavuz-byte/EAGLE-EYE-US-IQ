@@ -124,7 +124,8 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
       else if (done && t.ret4 === undefined) { const r = await rowsOf(t.sym); if (!r) continue; const keep = { ...t };
         t.res = null; if (!settleTrade(t, r, today)) Object.assign(t, keep); t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }
     st.vkMig = 2; }
-  if (st.vkBfD !== today) { const f = await loadFiles([VKBF_FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED && f[VKBF_FILE]?.split) st.vkBf = f[VKBF_FILE]; st.vkBfD = today; }   // geriye dönük ölçüm (haftalık)
+  if (st.vkBfD !== today && Date.now() - (st.vkBfTry || 0) > 3600e3) { st.vkBfTry = Date.now();                    // geriye dönük ölçüm (haftalık) · yoksa saatte bir yeniden dener
+    const f = await loadFiles([VKBF_FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED && f[VKBF_FILE]?.split) { st.vkBf = f[VKBF_FILE]; st.vkBfD = today; } }
   if (st.vkRegD !== today) { const s = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => null); if (s?.length > 30) { st.vkReg = distRegime(s, s.length - 1); st.vkRegD = today; } }   // 🎓 SPY dağıtım günü rejimi (günde bir)
   await aimAlerts(st, priceOf, today).catch(e => console.error("[Model uyarı]", e?.message || e));
   if (open) await optionsLive(st, today, mins).catch(e => console.error("[Opsiyon izleme]", e?.message || e));
@@ -155,7 +156,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   const kel = Object.fromEntries(Object.entries(ok.src || {}).map(([k, v]) => [k, kellyFrac(v)]).filter(([, f]) => f != null));
   if (M0.idxp?.SPY && mins >= 15 * 60 + 30) { const L = (st.zsLog ||= []), e = { d: today, gs: M0.idxp.SPY.gs ?? null, gq: M0.idxp.QQQ?.gs ?? null, pc: M0.idxp.SPY.pc ?? null, sk: M0.idxp.SPY.skew ?? null };
     if (L.at(-1)?.d === today) L[L.length - 1] = e; else L.push(e); if (L.length > 400) L.splice(0, L.length - 400); }
-  const vkK = vkMerge(vkSplit(st.tradeBook, 180, Date.now(), st.vkBf?.to || ""), st.vkBf), vkRaw = vkLive(vkK.split), vkPub = { ...vkK, live: [...dropOff(vkRaw, rOff)], off: [...rOff], ex: ruleEx((st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.vt), Object.keys(VK_RULES), t => t.vt), reg: st.vkReg || null, ts: Date.now() };
+  const vkL = vkSplit(st.tradeBook, 180, Date.now(), st.vkBf?.to || ""), vkK = vkMerge(vkL, st.vkBf), vkRaw = vkLive(vkK.split), vkPub = { ...vkK, lv: Object.fromEntries(Object.entries(vkL.split).map(([k, s]) => [k, [s.y.n, s.y.avg, s.n.n, s.n.avg]])), live: [...dropOff(vkRaw, rOff)], off: [...rOff], ex: ruleEx((st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.vt), Object.keys(VK_RULES), t => t.vt), reg: st.vkReg || null, ts: Date.now() };
   // 🔔 CANLIYA ALMA: ilk kez kanıtlanan kural bir kez sorulur (karar kullanıcıda: /kural KOD kapat)
   for (const [k, s] of [...freshLive(st, zsRaw, ZS_ALWAYS).map(k => [k, ok.zsb?.[k] || fsplit?.[k]]), ...freshLive(st, vkRaw).map(k => [k, vkK.split[k]])])
     await sendTG(fmtRuleLive(k, s), { panel: "kural", buttons: [[{ text: "⛔ Kapat", data: `/kural ${k} kapat` }, { text: "✅ Açık kalsın", data: "/kural" }]] }).catch(e => console.error("[Kural]", e?.message || e));

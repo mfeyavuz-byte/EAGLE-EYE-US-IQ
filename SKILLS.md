@@ -51,6 +51,9 @@ sifir-toplam: spread/kayma, pahalı oynaklık, stop avı, gamma, pin, kalabalık
 trade-motoru-egitimi: 12 eğitim kuralı, /egitim karnesi (başlıkta "video" yok)
 canliya-alma: kanıtlanan kural bir kez sorulur, /kural KOD kapat|ac
 etiket-kurali: yeni ölçülen kural ekleme tarifi (zs/vk, sözlük eşitliği, geriye dönük, test)
+kenar-haritasi: para nerede kazanılıyor/kaybediliyor (tools/kenar.mjs, kh)
+uzlastir: canlı ↔ geriye dönük karne aynı yönde mi (tools/uzlastir.mjs, uz)
+kar-atfi: kâr katkısı vade/kaynak, nakitten kötü kovalar, paper kaldıraç (tools/karne.mjs, ka)
 grafik: grafik aralıkları ve veri (it, h1, dl, ixh)
 metin-denetimi: başlık/tekrar/Türkçe denetimi (check.mjs 📝)
 icerik-kural: video/transkript/strateji → ölçülen kural

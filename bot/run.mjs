@@ -54,7 +54,7 @@ import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs";
 import { ruleCmd, ruleOff, dropOff } from "./kural.mjs";
-import { rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
+import { breadthAt, rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
 import { ixSignals, IXSIG_FILE, fmtIxSig } from "./ixsig.mjs";
 import { IXQ, ixWeekly, X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
@@ -374,6 +374,8 @@ async function scanPublishStep(st, all, today) {
   for (const r of rows) { const d = dailyCache.get(r.s), sw = !!(d && swingProfile(d, d.length - 1, UNI.meta?.[r.s]?.mcapB ?? null));
     if (RS[r.s] != null) r.rs = RS[r.s]; if (sw) r.f += "W"; RSM[r.s] = [RS[r.s] ?? null, sw ? 1 : 0, ST.has(secOf(r.s)) ? 1 : 0]; }
   writeRS(RSM);
+  { const b = breadthAt(rows.filter(r => !IDX_ETF[r.s]).map(r => { const d = dailyCache.get(r.s); return d?.length ? [d, d.length - 1] : null; }).filter(Boolean), spy, spy.length - 1);
+    if (b?.n >= 20) writeMarket({ breadth: { ...b, d: today } }); }                // ⚠ erken uyarı: genişlik (yalnız bilgi)
   const sd = spy.slice(-22).map(r => new Date(r.ts).toISOString().slice(0, 10));
   if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, sd, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
   { const CS = new Set(commodSyms()); st.scanSig = Object.fromEntries(rows.filter(r => r.sig && CS.has(r.s)).map(r => [r.s, r.sig])); }
@@ -440,11 +442,11 @@ async function ordersStep(st, today) {
 }
 // 🦾 Endeks / metal bot sinyali (günde bir; seans içinde 2 saatte bir tazelenir) + geriye dönük karne (abd_ixsig.json, haftalık) → market.ixsig
 async function ixSigStep(st, today) {
-  if (st.ixSig?.d === today && Date.now() - (st.ixSig.ts || 0) < (isRegularHours() ? 2 * 3600e3 : 864e5)) return;
+  if (st.ixSig?.d === today && Date.now() - (st.ixSig.ts || 0) < (isRegularHours() || !st.ixSig.bt ? (st.ixSig.bt ? 2 : 1) * 3600e3 : 864e5)) return;   // karne yoksa saatte bir
   const live = await ixSignals(); if (!Object.keys(live).length) return;
   let bt = st.ixSig?.bt || null;
   if (st.ixSig?.btD !== today) { const f = await loadFiles([IXSIG_FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED && f[IXSIG_FILE]?.s) bt = { d: f[IXSIG_FILE].d, s: f[IXSIG_FILE].s }; }
-  st.ixSig = { d: today, ts: Date.now(), btD: today, s: live, bt };
+  st.ixSig = { d: today, ts: Date.now(), btD: bt && bt !== st.ixSig?.bt ? today : st.ixSig?.btD || null, s: live, bt };
   writeMarket({ ixsig: { d: today, ts: st.ixSig.ts, s: live, bt } });
 }
 async function ixhStep(st, today) {

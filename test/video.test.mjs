@@ -119,3 +119,40 @@ test("🦾 /endeks metni: trend yukarıda AL → trend filtreli karne, SAT bilgi
   assert.match(fmtIxSig(M), /NASDAQ 100: AL.*CALL alımı yönü.*5 işlem.*✅/);
   assert.doesNotMatch(fmtIxSig(M, true), /CALL alımı/);
 });
+
+test("🎲 plasebo + 3 dönem kapısı: şans farkı canlı olmaz, gerçek ve tutarlı fark olur", async () => {
+  const { gate, gateOk, sampleP95 } = await import("../bot/gate.mjs");
+  const real = Array.from({ length: 120 }, (_, i) => ({ tag: i % 3 === 0, v: (i % 3 === 0 ? 0.05 : 0) + ((i * 7) % 11 - 5) / 1000 }));
+  const g = gate(real, 1); assert.ok(g.pl > 0 && g.t3 === true && gateOk(g, 0.05));
+  assert.equal(gateOk(g, g.pl / 2), false);                                   // plasebonun altında → kapı kapalı
+  const flip = real.map((x, i) => ({ ...x, v: i < 80 ? x.v : x.tag ? -0.05 : x.v }));
+  assert.equal(gate(flip, 1).t3, false);                                         // son dönemde ters yön → canlı olmaz
+  assert.deepEqual(gate(real.slice(0, 8), 1), { pl: null, t3: null });
+  assert.equal(sampleP95([1, 2], 5), null); assert.ok(sampleP95(Array.from({ length: 200 }, (_, i) => i / 1000), 10) > 0.099);
+  const s = { y: { n: 30, avg: 0.02 }, n: { n: 30, avg: 0.0 }, pl: 0.05, t3: true };
+  assert.equal(V.vkLive({ rs80: s }).has("rs80"), false); assert.equal(V.vkLive({ rs80: { ...s, pl: 0.01 } }).has("rs80"), true);
+  assert.equal(V.vkLive({ rs80: { ...s, pl: 0.01, t3: false } }).has("rs80"), false);
+  const m = V.vkMerge({ split: { rs80: { y: { n: 1, avg: 0 }, n: { n: 1, avg: 0 }, pl: 0.9, t3: null } } }, { split: { rs80: { y: { n: 30, avg: 0.02 }, n: { n: 30, avg: 0 }, pl: 0.01, t3: true } }, ew: { live: false } });
+  assert.equal(m.split.rs80.pl, 0.01); assert.equal(m.split.rs80.t3, true); assert.equal(m.bf.ew.live, false);
+});
+
+test("🗜️ TTM sıkışma çözülümü + ORB etiketi + erken uyarı genişliği", async () => {
+  const { zsTags, ZS_POS } = await import("../options/zerosum.mjs");
+  const c = [...Array.from({ length: 60 }, (_, i) => 100 + Math.sin(i) * 3), ...Array.from({ length: 30 }, (_, i) => 100 + (i % 2 ? 0.1 : -0.1)), 110];
+  const r = c.map((x, i) => ({ ts: day(i), open: x, high: x + 1, low: x - 1, close: x, volume: 1e6 }));
+  assert.equal(V.squeezeFire(r, r.length - 1), true); assert.equal(V.squeezeFire(r, r.length - 2), false);
+  assert.ok(zsTags({ orb: true }).includes("orb") && ZS_POS.has("orb") && !zsTags({}).includes("orb"));
+  const up = Array.from({ length: 300 }, (_, i) => ({ ts: day(i), open: 100 + i, high: 101 + i, low: 99 + i, close: 100 + i }));
+  const dn = up.map((b, i) => ({ ...b, close: 400 - i, high: 401 - i }));
+  const b = V.breadthAt([[up, 299], [dn, 299], [dn, 299]], up, 299);
+  assert.equal(b.near, true); assert.equal(b.p, 0.333); assert.equal(b.ew, true);
+  assert.equal(V.breadthAt([[up, 299]], up, 299).ew, false);
+});
+
+test("🎲 dairesel plasebo: kümelenmiş (örtüşen) günlerde şans eşiği yükselir", async () => {
+  const { gate } = await import("../bot/gate.mjs");
+  const rows = Array.from({ length: 300 }, (_, i) => ({ tag: Math.sin(i / 13) > 0.6, v: 0.03 * Math.sin(i / 9) + ((i * 7) % 11 - 5) / 2000 }));
+  const a = gate(rows, 1), b = gate(rows, 1, 400, 7, 25);
+  assert.ok(b.pl > a.pl);
+  assert.deepEqual(gate(rows.slice(0, 60), 1, 400, 7, 25), { pl: null, t3: null });
+});

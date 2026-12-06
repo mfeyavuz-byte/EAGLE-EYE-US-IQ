@@ -205,7 +205,10 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     sig.data = `Veri: ${lp ? `Alpaca IEX canlı · fiyat ${ageTxt(now - live[sym].ts)} önce` : alpacaEnabled() ? "son 1 dk mum" : "Yahoo 1 dk (Nasdaq gerçek zamanlı)"} · son mum ${ageTxt(Math.max(0, barAge))} önce kapandı`;
     if (now - (st.cd[sym] || 0) < FAST.COOL_MS) { console.log(`[⚡] ${sym} ${sig.dir} beklemede`); continue; }
     const k14 = b.slice(-14), atr1 = k14.length ? k14.reduce((a, x) => a + x.high - x.low, 0) / k14.length : null;   // 1 dk ATR (stop avı ölçümü)
-    cand.push({ sym, sig, atr1 });
+    // ORB (BIST): 09:30–10:00 açılış aralığı · 10:00 sonrası fiyat sinyal yönünde aralığın dışında → ölçülen olumlu etiket
+    const or = b.filter(x => x.ts < sessStart + 30 * 60e3), px = lp ?? b.at(-1)?.close;
+    const orb = mins >= 600 && or.length >= 20 && px > 0 && (sig.dir === "C" ? px > Math.max(...or.map(x => x.high)) : px < Math.min(...or.map(x => x.low)));
+    cand.push({ sym, sig, atr1, orb });
   }
   if (!cand.length) return 0;
   cand.sort((a, b) => Math.abs(b.sig.z) - Math.abs(a.sig.z));
@@ -214,10 +217,10 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
   const hh = String(Math.floor(mins / 60)).padStart(2, "0"), mm = String(mins % 60).padStart(2, "0");
   let sent = 0;
   const M = readMarket(), zctx = zsCtx(M, mins), zlive = zsLiveOf(M);
-  for (const [i, { sym, sig, atr1 }] of top.entries()) {
+  for (const [i, { sym, sig, atr1, orb }] of top.entries()) {
     // ♟ SIFIR TOPLAM: stop bariz seviyede mi (önceki gün tepe/dip, yuvarlak sayı) · açılış penceresi · haber kovalamaca · gamma · pin · kalabalık
     const hs = huntStop({ dir: sig.dir, stop: sig.stop, atr: atr1, pdh: st.lv?.[sym]?.pdh, pdl: st.lv?.[sym]?.pdl });
-    const zt = zsTags({ sym, dir: sig.dir, kind: sig.kind, av: hs.near != null, ts: now, nyMin: mins, hz: ETFS.has(sym) ? "idx" : "intra" }, zctx);
+    const zt = zsTags({ sym, dir: sig.dir, kind: sig.kind, av: hs.near != null, orb, ts: now, nyMin: mins, hz: ETFS.has(sym) ? "idx" : "intra" }, zctx);
     if (hs.near != null && zlive.has("av")) sig.stop = hs.stop;                // kural karnede canlıysa stop seviyenin 1 ATR ötesine
     // A/B: 0DTE'ye izin varken fikirler sırayla 0DTE / sonraki vade → sanal hesapta hangisi daha iyi, ölçülür
     const allow0 = ETFS.has(sym) && (toCloseMin ?? 960 - mins) > 90 && (st.ab = !st.ab);

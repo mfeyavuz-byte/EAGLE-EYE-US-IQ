@@ -17,6 +17,7 @@
 // ve sıralamada geri iter ("temkinli ol ama kaldırma"). Yalnız spread kuralı kesintidir → baştan canlı ve fikri eler.
 // YALNIZ ALIM: hiçbir kural opsiyon satışı / yazma / spread kurma önermez.
 
+import { gate, gateOk } from "../bot/gate.mjs";
 export const ZS = {
   VRP_HI: 1.4, ITM_DELTA: 0.7,
   SPREAD_MAX: 0.08,
@@ -36,8 +37,9 @@ export const ZS_RULES = {
   bil: "Bilanço: fiyatlanan > medyan", kumar: "Kumar hacmi (kısa, uzak OTM)", kalaba: "Kalabalık yönde", pin: "Vade günü pini",
   asinma: "Sinyal aşınması", acilis: "09:45 öncesi giriş", haber: "Haber kovalamaca",
   makro: "Makro olay öncesi (CPI · FOMC · istihdam ≤ 30 sa)", ucuziv: "Ucuz oynaklık (IV sırası ≤ %20)",
+  orb: "Açılış aralığı kırılımı (ilk 30 dk)",
 };
-export const ZS_POS = new Set(["ucuziv"]);   // olumlu kural: etiketli daha İYİyse canlı (teyit) · gerisi olumsuz (uyarı)
+export const ZS_POS = new Set(["ucuziv", "orb"]);   // olumlu kural: etiketli daha İYİyse canlı (teyit) · gerisi olumsuz (uyarı)
 export const ZS_ALWAYS = new Set(["spread"]);
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);
@@ -150,6 +152,7 @@ export function zsTags(x, ctx = {}) {
   const t0 = x.ts ?? (x.d0 ? Date.parse(x.d0 + "T14:30:00Z") : Date.now());
   if ((ctx.macro || []).some(ts => ts >= t0 - 6 * 3600e3 && ts <= t0 + ZS.MACRO_H * 3600e3)) t.push("makro");   // olay öncesi alım: IV olayda çöker
   if (x.ivr != null && x.ivr <= ZS.IVR_LOW) t.push("ucuziv");
+  if (x.orb) t.push("orb");                                                  // ani hareket: fiyat 09:30–10:00 aralığını sinyal yönünde kırmış (10:00 sonrası)
   return t;
 }
 
@@ -157,11 +160,12 @@ export function zsTags(x, ctx = {}) {
 export function zsSplit(items) {
   const agg = xs => (xs.length ? { n: xs.length, avg: +(xs.reduce((s, x) => s + x.v, 0) / xs.length).toFixed(4), win: +(xs.filter(x => x.v > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null });
   const ok = (items || []).filter(x => num(x?.v) != null);
-  return Object.fromEntries(Object.keys(ZS_RULES).map(k => [k, { y: agg(ok.filter(x => (x.zs || []).includes(k))), n: agg(ok.filter(x => !(x.zs || []).includes(k))) }]));
+  return Object.fromEntries(Object.keys(ZS_RULES).map(k => [k, { y: agg(ok.filter(x => (x.zs || []).includes(k))), n: agg(ok.filter(x => !(x.zs || []).includes(k))),
+    ...gate(ok.map(x => ({ tag: (x.zs || []).includes(k), v: x.v })), ZS_POS.has(k) ? 1 : -1) }]));
 }
 // Canlı kurallar: spread her zaman · diğerleri yalnız ölçülünce (etiketliler anlamlı biçimde kötü)
 export function zsLive(split, gap = ZS.LIVE_GAP, L = new Set(ZS_ALWAYS)) {
-  for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= ZS.LIVE_N && s?.n?.n >= ZS.LIVE_N && (ZS_POS.has(k) ? s.y.avg > s.n.avg + gap : s.y.avg < s.n.avg - gap)) L.add(k);
+  for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= ZS.LIVE_N && s?.n?.n >= ZS.LIVE_N && (ZS_POS.has(k) ? s.y.avg > s.n.avg + gap : s.y.avg < s.n.avg - gap) && gateOk(s, ZS_POS.has(k) ? s.y.avg - s.n.avg : s.n.avg - s.y.avg)) L.add(k);
   return L;
 }
 // Fikre uygula: canlı kural tetiklendiyse bilgi + geri sıra (silinmez); spread → elenir
@@ -178,7 +182,7 @@ export function fmtZsKarne(split, live, fsplit = null) {
     const s = split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     const f = fsplit?.[k], r = v => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}R`);
     return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${f?.y?.n ? ` · ani hareket ${f.y.n} ${r(f.y.avg)} ↔ ${f.n.n} ${r(f.n.avg)}` : ""}`;
-  }), "✅ canlı (olumsuz kural bilgi olur · ucuz oynaklık teyit; fikir silinmez) · ℹ️ ölçülüyor (≥ 20 örnek ve ≥ 5 puan fark gerekir) · yalnız ALIM"].join("\n");
+  }), "✅ canlı (olumsuz kural bilgi olur · ucuz oynaklık teyit; fikir silinmez) · ℹ️ ölçülüyor (≥ 20 örnek, ≥ 5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · yalnız ALIM"].join("\n");
 }
 // Bağlam: yayındaki piyasa dosyasından (readMarket) — idxp: { SPY:{ S, pc, gs, skew, pinK, pinDte } } · news · zs.live
 export function zsCtx(M = {}, nyMin = null) {

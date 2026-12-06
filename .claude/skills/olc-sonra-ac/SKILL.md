@@ -11,6 +11,7 @@ Kalıp (örnek: research/ped.mjs + ped-research.yml):
 
 ## Backtest / üç dönem (★ BIST olcum'dan)
 - Hızlı kontrol: dönemi 3'e böl; her dönemde isabet %, ortalama getiri (maliyet ≈ %0.1–0.2 gidiş-dönüş düş), SPY'a göre fazla getiri. Üçü aynı yönde ✓ + örneklem dışı test geçti → canlıya aday. Biri ters → "ℹ bilgi".
+- **Plasebo kapısı (zorunlu):** `bot/gate.mjs` — `gate(rows,sg)` → pl (etiket karıştırılınca farkın %95'i; gerçek fark aşmalı) + t3 (3 dönem aynı yön); örtüşen günlük getiride `circ=ufuk` (dairesel). Endeks: `sampleP95` (rastgele gün). vkLive/zsLive/ixAgg zaten uygular.
 - Hazır ölçümler: research/{etf,ta,ta-opt,hold,rebound,ped,radar,vix,themes,feargreed,news,intraday,premarket,emtia}.mjs + options/backtest.mjs, etf-backtest, research/earnings.mjs. Yenisini yazmadan önce bunlardan birini kopyala.
 - Canlı sonuç: `bot/league.mjs` (strateji ligi, 90 gün gerçek) · `bot/verdict.mjs` (ort. R + %90 güven aralığı) · `bot/tune.mjs` (≥40 sonuçta eşik) · `bot/guard.mjs` (son 10 fikir zarardaysa durdur). Site Backtest sekmesi.
 - Rapor biçimi: kural · dönem · n · test ort. fazla getiri · kazanan % · karar (canlı / bilgi / kapalı). Canlıya alma kararı kullanıcınındır.

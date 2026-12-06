@@ -207,8 +207,8 @@ const LAB = { x10: "10x adayı · sinyal değişimi", emtia: "Emtia yönü", pla
 
 // Mesajı CANLI kartta gösterilen türler (eski mesaj kopyası ayrıca basılmaz → tekrar başlık yok): tür → kart verisi
 // ♟ SIFIR TOPLAM kural adları (options/zerosum.mjs ZS_RULES ile birebir)
-const VKL = { uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün", bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte", rs80: "RS ≥ 80 (12 ay)", swing: "Swing profili", utha: "Heikin-Ashi + UT Bot + EMA 8/21", fincan: "Fincan-kulp", sektorrs: "Güçlü sektör (sektör RS ilk 3)" };
-const ZSL = { vrp: "Pahalı oynaklık (IV/HV ≥ 1.4)", spread: "Geniş spread (> %8)", av: "Stop bariz seviyede", gex: "Pozitif gamma + kırılım", bil: "Bilanço: fiyatlanan > medyan", kumar: "Kumar hacmi (kısa, uzak OTM)", kalaba: "Kalabalık yönde", pin: "Vade günü pini", asinma: "Sinyal aşınması", acilis: "09:45 öncesi giriş", haber: "Haber kovalamaca", makro: "Makro olay öncesi (CPI · FOMC · istihdam ≤ 30 sa)", ucuziv: "Ucuz oynaklık (IV sırası ≤ %20)" };
+const VKL = { uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün", bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte", rs80: "RS ≥ 80 (12 ay)", swing: "Swing profili", utha: "Heikin-Ashi + UT Bot + EMA 8/21", fincan: "Fincan-kulp", sektorrs: "Güçlü sektör (sektör RS ilk 3)", squeeze: "TTM sıkışma yukarı çözüldü" };
+const ZSL = { vrp: "Pahalı oynaklık (IV/HV ≥ 1.4)", spread: "Geniş spread (> %8)", av: "Stop bariz seviyede", gex: "Pozitif gamma + kırılım", bil: "Bilanço: fiyatlanan > medyan", kumar: "Kumar hacmi (kısa, uzak OTM)", kalaba: "Kalabalık yönde", pin: "Vade günü pini", asinma: "Sinyal aşınması", acilis: "09:45 öncesi giriş", haber: "Haber kovalamaca", makro: "Makro olay öncesi (CPI · FOMC · istihdam ≤ 30 sa)", ucuziv: "Ucuz oynaklık (IV sırası ≤ %20)", orb: "Açılış aralığı kırılımı (ilk 30 dk)" };
 const zsTag = x => (x.zs?.length ? `<span class="why">♟ ${x.zs.map(k => ((x.info || []).includes(k) ? "ℹ️ " : (x.good || []).includes(k) ? "✅ " : "") + esc(ZSL[k] || k)).join(" · ")}</span>` : "");
 const LIVE = { oakis: "oflow", bilhafta: "earnw", opsiyon: "opts", hisse: "sigLive" };
 // NY saatinin bugünkü karşılığı (yaz/kış saati farkı otomatik)
@@ -509,6 +509,8 @@ let SCAN = null, scanF = "all";
 const FLAG = { M: "momentum lideri", O: "aşırı satılmış", V: "olağandışı hacim", E: "bu hafta bilanço", Y: "200g ort. yakın", L: "lider sektör", W: "swing profili" };
 const TAL = { EW2: "Elliott 2. dalga", EW4: "Elliott 4. dalga", ABC: "Zikzak ABC", FLAT: "Flat", TRI: "Üçgen", DIAG: "Bitiş diyagonali", TLB: "Trend kırılımı", DIP: "Dipten dönüş", MA20: "MA20 geri çekilme", DIV: "RSI uyumsuzluk" };
 const CHIPS = [["all", "Tümü"], ["fav", "⭐ İzlediklerim"], ["idx", "📊 Endeksler"], ["sigAL", "🟢 Bot AL"], ["sigSAT", "🔴 Bot SAT"], ["W", "Swing profili"], ["rs80", "RS ≥ 80"], ["M", "Momentum"], ["O", "Aşırı satılmış"], ["ta", "Formasyon"], ["V", "Hacim"], ["L", "Lider sektör"], ["E", "Bilanço"], ["Y", "200g yakın"], ["up", "Yükselenler"], ["dn", "Düşenler"]];
+const sparkMini = a => { const v = (a || []).filter(x => x > 0); if (v.length < 2) return "<span></span>"; const lo = Math.min(...v), hi = Math.max(...v), w = 64, h = 22;
+  return `<svg viewBox="0 0 ${w} ${h}" width="64" height="22"><polyline points="${v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - 1 - (hi > lo ? (x - lo) / (hi - lo) : 0.5) * (h - 2)).toFixed(1)}`).join(" ")}" fill="none" stroke="${v.at(-1) >= v[0] ? "#387744" : "#d54d4d"}" stroke-width="1.6"/></svg>`; };
 const spark = a => { const v = (a || []).filter(x => x > 0); if (v.length < 2) return ""; const lo = Math.min(...v), hi = Math.max(...v), w = 220, h = 44;
   const pts = v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - (hi > lo ? (x - lo) / (hi - lo) : 0.5) * h).toFixed(1)}`).join(" ");
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${v.at(-1) >= v[0] ? "#387744" : "#d54d4d"}" stroke-width="2"/></svg>`; };
@@ -535,8 +537,9 @@ function renderScan() {
   let rows = SCAN.rows.filter(x => (q ? x.s.startsWith(q) : scanMatch(x)));          // arama varken filtre uygulanmaz
   rows.sort((a, b) => (k === "r" ? (a.r ?? 99) - (b.r ?? 99) : (b[k] ?? -9) - (a[k] ?? -9)));
   $("#scanInfo").innerHTML = `<span>${scanF.startsWith("sec:") ? `🗺️ ${esc(scanF.slice(4))} · <a href="#" id="secX">✕ filtreyi kaldır</a> · ` : ""}${rows.length} / ${SCAN.rows.length} hisse · ${ago(SCAN.ts)} güncellendi</span><span>${k === "r" ? "RSI düşükten" : "büyükten"} sıralı</span>`;
-  el.innerHTML = rows.slice(0, 120).map(x => `<div class="srow" data-s="${esc(x.s)}"><span>${LOGO(x.s, "sm")}<b>${star(x.s)}${esc(x.s)}</b>${x.rs >= 80 ? `<span class="tg">RS ${x.rs}</span>` : ""}${x.sig ? `<span class="tg">${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</span>` : ""}${x.ta?.length ? `<span class="tg">📐</span>` : ""}${(x.f || "").includes("M") ? `<span class="tg">M</span>` : ""}${(x.f || "").includes("O") ? `<span class="tg">O</span>` : ""}</span>
-    <span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}" style="min-width:58px;text-align:right">${pct(x.c)}</span></div>`).join("") +
+  const fv = scanF === "fav";                                                    // ⭐ İzlediklerim: son ~30 gün (22 seans) mini grafik
+  el.innerHTML = rows.slice(0, 120).map(x => `<div class="srow" data-s="${esc(x.s)}"${fv ? ` style="grid-template-columns:minmax(0,1fr) 64px auto auto"` : ""}><span>${LOGO(x.s, "sm")}<b>${star(x.s)}${esc(x.s)}</b>${x.rs >= 80 ? `<span class="tg">RS ${x.rs}</span>` : ""}${x.sig ? `<span class="tg">${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</span>` : ""}${x.ta?.length ? `<span class="tg">📐</span>` : ""}${(x.f || "").includes("M") ? `<span class="tg">M</span>` : ""}${(x.f || "").includes("O") ? `<span class="tg">O</span>` : ""}</span>
+    ${fv ? sparkMini(x.sp) : ""}<span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}" style="min-width:58px;text-align:right">${pct(x.c)}</span></div>`).join("") +
     (scanF === "fav" && rows.length && favLink() ? `<div class="t" style="margin:8px 2px"><a class="sym-l" href="${favLink()}" target="_blank" rel="noopener">📲 İzleme listeni Telegram'a bağla</a> — bu hisselerde mesaj gelince telefonuna ayrıca bildirim</div>` : "") +
     (!rows.length ? `<div class="empty">${q ? `"${esc(q)}" bulunamadı — botun evreni S&P 500 + Nasdaq'ın likit hisseleri.` : scanF === "fav" ? "Henüz izlediğin hisse yok — hisse sayfasında ☆'a dokun." : "Bu filtrede hisse yok."}</div>` : "") +
     (rows.length > 120 ? `<div class="empty">İlk 120 gösteriliyor — aramayı ya da filtreyi daralt.</div>` : "");
@@ -761,9 +764,13 @@ const ixSpark = x => { const v = (x.it || []).filter(c => c > 0); if (v.length <
   return `<svg class="ixsp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="0" x2="${w}" y1="${Y(b)}" y2="${Y(b)}" stroke="#c9cfc9" stroke-dasharray="2 3" stroke-width="1" vector-effect="non-scaling-stroke"/><polyline points="${v.map((c, i) => `${(i / (v.length - 1) * w).toFixed(1)},${Y(c)}`).join(" ")}" fill="none" stroke="${v.at(-1) >= b ? "#387744" : "#d54d4d"}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`; };
 // Endeks / metal bot sinyali (grafiğin altında): canlı sinyal + geriye dönük karne (2008 →, eğitim/test, pasif tutuşa karşı)
 const SIGL = { AL: "AL", SAT: "SAT", "NÖTR": "Nötr" }, HTFL = { YUKARI: "yukarı", ASAGI: "aşağı", YAN: "yatay" };
+// ⚠ Erken uyarı: piyasa genişliği (bot/video.mjs breadthAt) · ölçüm vkbf ew — bot/ixsig.mjs fmtIxSig ile aynı
+const ewHtml = () => { const W = last?.market?.breadth, E = last?.market?.vk?.bf?.ew; if (W?.p == null) return "";
+  return `<div class="t" style="margin:6px 0 0"><span>Piyasa genişliği: hisselerin yüzde ${Math.round(W.p * 100)} kadarı 50g ortalama üstünde${W.near ? " · SPY tepeye yakın" : ""}${W.ew ? ` · <b class="P">⚠ erken uyarı (uyumsuzluk)</b> ${E?.live ? "✅ ölçülmüş" : "ℹ bilgi"}` : ""}</span></div>` +
+    (E?.y?.n ? `<div class="t" style="margin:2px 0 0"><span>Geçmiş: uyarılı ${E.y.n} gün SPY 25g ${pct(E.y.avg)} ↔ uyarısız ${pct(E.n.avg)}</span></div>` : ""); };
 function ixSigHtml(k) {
   const S = last?.market?.ixsig, s = S?.s?.[k], RG = last?.market?.reg;
-  if (k === "VIX") return RG ? `<h2>🛡️ Piyasa Rejimi</h2><div class="card"><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span>Risk ${RG.off ? "kapalı — temkin (fikirler silinmez, not düşer)" : "açık"}</span><b class="${RG.off ? "P" : "C"}">VIX ${RG.vix != null ? (+RG.vix).toFixed(1) : "—"}</b></div></div>` : "";
+  if (k === "VIX") return RG ? `<h2>🛡️ Piyasa Rejimi</h2><div class="card"><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span>Risk ${RG.off ? "kapalı — temkin (fikirler silinmez, not düşer)" : "açık"}</span><b class="${RG.off ? "P" : "C"}">VIX ${RG.vix != null ? (+RG.vix).toFixed(1) : "—"}</b></div>${ewHtml()}</div>` : "";
   const H = `<h2>🦾 Bot Sinyali</h2>`;
   if (!s) return H + `<div class="empty">Bot sinyali günde bir hesaplanır — botun bir sonraki çalışmasında gelir.</div>`;
   const nf = v => (v == null ? "—" : (+v).toLocaleString("en-US", { maximumFractionDigits: 2 })), b = S.bt?.s?.[k], side = s.sig === "AL" ? (s.htf === "YUKARI" && b?.ALt ? b.ALt : b?.AL) : s.sig === "SAT" ? b?.SAT : null;   // bot/ixsig.mjs ixSide ile aynı
@@ -1086,7 +1093,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v51";
+const SITE_V = "v52";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

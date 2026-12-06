@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — BIST'ten 8 madde; geriye dönük dosyalar artık saatte bir yeniden okunur
+- **2026-12-06** — BIST'ten: plasebo + 3 dönem kapısı (`bot/gate.mjs` gate/gateOk/sampleP95 → vkLive, zsLive, ixAgg), squeeze (vk), orb (zs, fast cand), erken uyarı `breadthAt` (run scanPublishStep → market.breadth; vkbf out.ew, dairesel plasebo), vk.lv (canlı pay), tools/pano.mjs + kenar/uzlastir/karne, favori mini grafik. Kök: vkBf/ixsig bt günlük tek deneme → saatlik.
 - **2026-12-06** — Öneri seti 3: /endeks (site = Telegram), ALt varyantı (ölçüldü, pasifi geçmiyor → ℹ), dağıtım günü 5/6/7 geriye dönük seçim → VK.DIST_N, ana sayfa kart rozeti AL/SAT + VIX temkin, VIX altında rejim, haftalık özet satırları.
 - **2026-12-06** — Kök: Yahoo vadeli range=1d boş → 5d + lastSession. Endeks sinyali: canlı (ixSigStep, MOM_CUTS kapalı) + research/ixsig.mjs (2008 →, eğitim/test, pasif tutuşa karşı; tutuş iş akışında). Kartlar BIST gibi ▲▼ % + puan + 5 dk çizgi. Hisse/endeks grafikleri varsayılan 1G (5 dk), seçim hatırlanır, geçmiş yalnız gerekince iner. FMP beyaz-şeffaf logolar → lgOk piksel denetimi + koyu zemin.
 - **2026-12-06** — XAU/XAG gün içi (vadeli 5d + lastSession) · endeks/metal bot sinyali + geriye dönük eğitim (bot/ixsig.mjs, research/ixsig.mjs, haftalık) · ana sayfa kartı gün içi çizgi · grafikler 1G açılır · beyaz logolar koyu zemin.

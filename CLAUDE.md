@@ -6,7 +6,7 @@ promptu yazan kişinin çok başarılı bir trader olduğunu, tüm grafikleri ve
 - "mesaj gelmedi", "çalışıyor mu", "site güncellenmedi", "push ettim", "bot durdu" → canli-durum (önce `node tools/live.mjs`)
 - Kod işine başlarken dosya aramadan önce → proje-hafizasi
 - Yeni özellik / mesaj türü / komut → ozellik-ekle (+ telegram, bildirim-politikasi)
-- Yeni sinyal / strateji / "işe yarar mı" / backtest → olc-sonra-ac
+- Yeni sinyal / strateji / "işe yarar mı" / backtest → olc-sonra-ac (plasebo %95 + 3 dönem kapısı: bot/gate.mjs) · para nerede → kenar-haritasi (kh) · canlı↔backtest → uzlastir (uz) · kâr nereden → kar-atfi (ka)
 - Sıfır toplam / spread / kayma / VRP / gamma / pin / kalabalık / Kelly / /sifir → sifir-toplam (yalnız ALIM, önce ölç)
 - 🔒 KİLİTLER (kullanıcı AÇIKÇA istemedikçe DEĞİŞMEZ): yazı tipi The New Money ile aynı (Mona Sans) · uygulama/site simgesi ve üst başlık = kartallı ABD bayraklı logo (borsa binası yalnız Ana Sayfa sekmesinde) · robot emojisi yasak (yerine 🦾). `.claude/kilit.json` + `hooks/kilit.mjs` + check.mjs
 - Opsiyon fikri/stop/kontrat → opsiyon-motoru · paper → paper-denetim · rejim/VIX/temkin → rejim · TradingView farkı → indikator-esitle

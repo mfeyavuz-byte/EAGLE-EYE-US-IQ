@@ -2,6 +2,7 @@
 // Site: endeks grafiğinin altında. Ölçülmemiş yön "ℹ bilgi" olarak gösterilir (önce ölç sonra aç). Yalnız ALIM: SAT = PUT alımı yönü.
 import { fetchDaily } from "../data/yahoo.mjs";
 import { analyze, getMomCuts, setMomCuts } from "../spot/scan.mjs";
+import { sampleP95 } from "./gate.mjs";
 
 export const IXSIG_FILE = "abd_ixsig.json";
 export const IXSIG = { SPLIT: "2020-01-01", MIN_N: 10,
@@ -9,12 +10,14 @@ export const IXSIG = { SPLIT: "2020-01-01", MIN_N: 10,
 
 const avg = xs => (xs.length ? +(xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(4) : null);
 // Karne: hepsi + eğitim/test · taban = aynı dönemde her gün pasif tutuş (25 iş günü) · ölçülmüş = iki dönemde de ≥ MIN_N işlem, ortalama > 0 ve > taban
+// + plasebo: aynı sayıda RASTGELE günün pasif getirisinin %95'lik değerini aşmalı (pl)
 export function ixAgg(T, B = [], split = IXSIG.SPLIT) {
   const r = T.map(t => t.ret), tr = T.filter(t => t.d < split).map(t => t.ret), te = T.filter(t => t.d >= split).map(t => t.ret);
   const btr = avg(B.filter(x => x.d < split).map(x => x.f)), bte = avg(B.filter(x => x.d >= split).map(x => x.f));
-  return { n: r.length, win: r.length ? +(r.filter(x => x > 0).length / r.length).toFixed(3) : null, avg: avg(r),
+  const pl = sampleP95(B.map(x => x.f), r.length);
+  return { n: r.length, win: r.length ? +(r.filter(x => x > 0).length / r.length).toFixed(3) : null, avg: avg(r), pl,
     tr: { n: tr.length, avg: avg(tr), base: btr }, te: { n: te.length, avg: avg(te), base: bte },
-    pass: tr.length >= IXSIG.MIN_N && te.length >= IXSIG.MIN_N && avg(tr) > 0 && avg(te) > 0 && avg(tr) > (btr ?? 0) && avg(te) > (bte ?? 0) };
+    pass: tr.length >= IXSIG.MIN_N && te.length >= IXSIG.MIN_N && avg(tr) > 0 && avg(te) > 0 && avg(tr) > (btr ?? 0) && avg(te) > (bte ?? 0) && (pl == null || avg(r) > pl) };
 }
 // Canlı sinyal (günlük mum): AL / SAT / NÖTR + güven, stop, hedef, haftalık trend
 export async function ixSignals() {
@@ -36,6 +39,7 @@ export function fmtIxSig(M, short = false) {
     return `${s.sig === "AL" ? "🟢" : s.sig === "SAT" ? "🔴" : "⚪"} ${lab}: ${s.sig === "NÖTR" ? "Nötr" : s.sig}${s.conf ? ` (güven ${s.conf})` : ""} · trend ${H[s.htf] || "—"}` +
       (s.sig !== "NÖTR" && !short ? ` · ${s.sig === "AL" ? "CALL" : "PUT"} alımı yönü · stop ${s.st} · hedef ${s.tg}` : "") +
       (sd?.n ? ` · geçmiş ${sd.n} işlem ort ${p(sd.avg)} ↔ pasif ${p(sd.te?.base)} ${sd.pass ? "✅" : "ℹ"}` : ""); }).filter(Boolean);
-  return [short ? "🦾 Endeks / metal sinyalleri" : "🦾 ENDEKS / METAL BOT SİNYALİ (günlük · 25 iş günü · yalnız ALIM)", ...L,
-    ...(short ? [] : ["✅ ölçülmüş (2008–2019 ve 2020 sonrası kârlı + pasif tutuştan iyi) · ℹ bilgi"])].join("\n");
+  const W = M?.breadth, E = M?.vk?.bf?.ew, ew = W?.p != null && !short ? `🛡️ Piyasa genişliği: hisselerin yüzde ${Math.round(W.p * 100)} kadarı 50g ortalama üstünde${W.near ? " · SPY tepeye yakın" : ""}${W.ew ? ` · ⚠ erken uyarı (uyumsuzluk) ${E?.live ? "✅ ölçülmüş" : "ℹ bilgi"}` : ""}` : null;
+  return [short ? "🦾 Endeks / metal sinyalleri" : "🦾 ENDEKS / METAL BOT SİNYALİ (günlük · 25 iş günü · yalnız ALIM)", ...L, ...(ew ? [ew] : []),
+    ...(short ? [] : ["✅ ölçülmüş (2008–2019 ve 2020 sonrası kârlı + pasif tutuştan iyi + rastgele günlerin %95'inden iyi) · ℹ bilgi"])].join("\n");
 }

@@ -1,10 +1,11 @@
 // 🎓 TRADE MOTORU EĞİTİMİ KURALLARI (kaynak 2026-12-06: Çağkan Yapıcı–İlker yayını · Cuma Çevik · Bora Özkent) — yalnız hisse ALIMI (uzun), opsiyon satışı / açığa satış YOK.
 // Hepsi ÖNCE ETİKET: her trade defteri fikrine (portfolio.mjs `tb`) etiket düşer, karne etiketli ↔ etiketsiz % getiriyi ayırır.
-// Canlı (vkLive): ≥ 20 + 20 sonuç ve ≥ 0.5 puan fark. Olumsuz kural canlıysa sinyal "ℹ️ bilgi" notu alır, olumlu kural "✅" notu — fikir SİLİNMEZ.
+// Canlı (vkLive): ≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü ve 3 dönemde aynı yön (gate.mjs). Olumsuz kural canlıysa sinyal "ℹ️ bilgi" notu alır, olumlu kural "✅" notu — fikir SİLİNMEZ.
 // Saf fonksiyonlar; mumlar artan sırada { ts, open, high, low, close, volume }.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { gate, gateOk } from "./gate.mjs";
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005 };
@@ -12,7 +13,7 @@ export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
   rs80: "RS ≥ 80 (12 ay)", swing: "Swing profili", utha: "Heikin-Ashi + UT Bot + EMA 8/21", fincan: "Fincan-kulp",
-  sektorrs: "Güçlü sektör (sektör RS ilk 3)",
+  sektorrs: "Güçlü sektör (sektör RS ilk 3)", squeeze: "TTM sıkışma yukarı çözüldü",
 };
 export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
@@ -60,6 +61,23 @@ export function utBull(r, i, key = 1, n = 10) {
   const h = heikin(s).at(-1), c = s.map(b => b.close);
   return ha.at(-1) > st && h.close > h.open && emaArr(c, 8).at(-1) > emaArr(c, 21).at(-1);
 }
+// 12 · TTM sıkışma (BIST): BB(20,2) son 5 günde KC(20, 1.5 ATR) içindeydi → bugün dışarı çıktı ve kapanış 20g ortalamanın üstünde (yukarı çözülme)
+export function squeezeFire(r, i, look = 5) {
+  if (i < 40) return false;
+  const at = atrArr(r.slice(0, i + 1), 20), inside = j => { const m = sma(r, 20, j); let v = 0; for (let k = j - 19; k <= j; k++) v += (r[k].close - m) ** 2; return 2 * Math.sqrt(v / 20) < 1.5 * at[j]; };
+  if (inside(i)) return false;
+  for (let j = i - look; j < i; j++) if (inside(j)) return r[i].close > sma(r, 20, i);
+  return false;
+}
+// ERKEN UYARI (BIST erken-uyari): piyasa genişliği = evrenin 50g ortalama üstündeki payı · SPY 52 hafta tepesine %3 yakınken
+// genişlik < %50 → negatif uyumsuzluk. Yalnız BİLGİ (trade mantığına girmez, yeni mesaj yok) — research/vkbf.mjs SPY 25 gün sonrasıyla ölçer.
+export const EW = { NEAR: 0.03, MIN: 0.5, FWD: 25 };
+export function breadthAt(list, spy, j) {
+  let up = 0, n = 0; for (const [r, i] of list) { const m = sma(r, 50, i); if (m == null) continue; n++; if (r[i].close > m) up++; }
+  if (!(j >= 0) || !spy?.[j]) return null;
+  const hi = Math.max(...spy.slice(Math.max(0, j - 251), j + 1).map(b => b.high || b.close)), near = spy[j].close >= hi * (1 - EW.NEAR), p = n ? +(up / n).toFixed(3) : null;
+  return { p, n, near, ew: near && p != null && p < EW.MIN };
+}
 // 11 · fincan-kulp: sol dudak → %12–35 derin fincan (≥ 35 gün) → sağ dudak sol dudağın %5 yakınında → 5–25 günlük kulp (≤ %12 geri çekilme, fincanın üst yarısında) → fiyat kulp tepesine %3 yakın
 export function cupHandle(r, i) {
   if (i < 120) return false;
@@ -99,6 +117,7 @@ export function vkBarTags(t, rows, spy) {
   if (distRegime(spy, upTo(spy, t.d))?.off) out.push("dagitim");
   if (utBull(rows, i)) out.push("utha");
   if (cupHandle(rows, i)) out.push("fincan");
+  if (squeezeFire(rows, i)) out.push("squeeze");
   return out;
 }
 // 8 · kademeli kâr alma (GÖLGE): %25 +1R'de (stop başa baş) · %25 +2R'de · kalan EMA21 altı kapanışta ya da trade bitiminde
@@ -135,8 +154,10 @@ export function secTop(scores, secOf, k = VK.SEC_TOP) {
 export function vkSplit(book, D = 180, now = Date.now(), from = "") {
   const ok = (book || []).filter(t => t.vt && t.dir !== "P" && num(t.ret) != null && t.res && t.res !== "YOK" && Date.parse(t.d) >= now - D * 864e5 && t.d > from);
   const agg = xs => (xs.length ? { n: xs.length, avg: +(xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(4), win: +(xs.filter(x => x > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null });
+  const byD = [...ok].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   const split = Object.fromEntries(Object.keys(VK_RULES).map(k => { const e = ok.filter(t => !(t.vx || []).includes(k));
-    return [k, { y: agg(e.filter(t => t.vt.includes(k)).map(t => t.ret)), n: agg(e.filter(t => !t.vt.includes(k)).map(t => t.ret)) }]; }));
+    return [k, { y: agg(e.filter(t => t.vt.includes(k)).map(t => t.ret)), n: agg(e.filter(t => !t.vt.includes(k)).map(t => t.ret)),
+      ...gate(byD.filter(t => !(t.vx || []).includes(k)).map(t => ({ tag: t.vt.includes(k), v: t.ret })), VK_NEG.has(k) ? -1 : 1) }]; }));
   const so = ok.filter(t => num(t.ret3) != null), tr = ok.filter(t => num(t.ret4) != null);
   return { split, so: so.length ? { n: so.length, base: agg(so.map(t => t.ret)).avg, alt: agg(so.map(t => t.ret3)).avg } : null,
     tr: tr.length ? { n: tr.length, base: agg(tr.map(t => t.ret)).avg, alt: agg(tr.map(t => t.ret4)).avg } : null };
@@ -149,12 +170,13 @@ const mSh = (a, b) => { const n = (a?.n || 0) + (b?.n || 0), w = (x, k) => (x?.n
   return n ? { n, base: +((w(a, "base") + w(b, "base")) / n).toFixed(4), alt: +((w(a, "alt") + w(b, "alt")) / n).toFixed(4) } : null; };
 export function vkMerge(K, bf) {
   if (!bf?.split) return K;
-  return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n) }])),
-    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to } };
+  const g = (k, f) => bf.split[k]?.[f] ?? K.split?.[k]?.[f] ?? null;                  // plasebo / 3 dönem: büyük örnek (geriye dönük) öncelikli
+  return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n), pl: g(k, "pl"), t3: g(k, "t3") }])),
+    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}) } };
 }
 export function vkLive(split) {
   const L = new Set();
-  for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= VK.LIVE_N && s?.n?.n >= VK.LIVE_N && (VK_NEG.has(k) ? s.y.avg < s.n.avg - VK.LIVE_GAP : s.y.avg > s.n.avg + VK.LIVE_GAP)) L.add(k);
+  for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= VK.LIVE_N && s?.n?.n >= VK.LIVE_N && (VK_NEG.has(k) ? s.y.avg < s.n.avg - VK.LIVE_GAP : s.y.avg > s.n.avg + VK.LIVE_GAP) && gateOk(s, VK_NEG.has(k) ? s.n.avg - s.y.avg : s.y.avg - s.n.avg)) L.add(k);
   return L;
 }
 // Canlı kural notu (sinyal mesajına): ℹ️ uyarı / ✅ teyit — yalnız karnede kanıtlanmış kurallar
@@ -167,7 +189,7 @@ export function fmtVkKarne(K, live = new Set()) {
   }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
   K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}` : null,
   K?.reg ? `📉 SPY dağıtım günü (25 gün): ${K.reg.dist}${K.reg.ftd ? " · takip günü geldi" : ""}${K.reg.off ? " · temkin" : ""}` : null,
-  "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark) · yalnız ALIM"].filter(Boolean).join("\n");
+  "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · yalnız ALIM"].filter(Boolean).join("\n");
 }
 // RS + swing haritası süreçler arası (RUNNER_TEMP) — tarama yazar, tb okur
 const RS_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_rs.json");
