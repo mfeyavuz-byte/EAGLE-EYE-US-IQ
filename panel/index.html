@@ -239,7 +239,7 @@ function render(p) {
       (Object.keys(OK.ivhvb || {}).length ? `<div class="t" style="margin:6px 0 0"><span>IV/HV'ye göre: ${Object.entries(OK.ivhvb).map(([k, v]) => `${k} ${pct(v.avg)} (${v.n})`).join(" · ")}</span></div>` : "") +
       (OK.src?.["Piyango (uzak, ucuz, ≤1 gün)"]?.n ? `<div class="t" style="margin:6px 0 0"><span>Piyango opsiyonları (önerilmez, yalnız ölçülür): ${OK.src["Piyango (uzak, ucuz, ≤1 gün)"].n} · ort ${pct(OK.src["Piyango (uzak, ucuz, ≤1 gün)"].avg)}</span></div>` : "") +
       (OK.tp ? `<div class="t" style="margin:6px 0 0"><span>Kâr alma ölçümü (${OK.tp.n} fikir): tutsaydın ${pct(OK.tp.hold)} · +%50'de çıksaydın ${pct(OK.tp.tp50)} · +%50'de yarısı ${pct(OK.tp.half50)} · +%100'de ${pct(OK.tp.tp100)}</span></div>` : "") +
-      (OK.slip?.n ? `<div class="t" style="margin:6px 0 0"><span>♟ Kayma (dolum ↔ orta fiyat): ${pct(OK.slip.avg)} · ${OK.slip.n} emir</span></div>` : "") + `<div class="t" style="margin:8px 0 0"><span>Opsiyon üzerinden · ${OK.all.real || 0} fikir gerçek zincir fiyatıyla, kalanı tahmini · açık ${OK.open}</span></div></div>`
+      (OK.slip?.n ? `<div class="t" style="margin:6px 0 0"><span>♟ Kayma (dolum ↔ orta fiyat): ${pct(OK.slip.avg)} · ${OK.slip.n} emir</span></div>` : "") + `<div class="t" style="margin:8px 0 0"><span>Gerçek opsiyon fiyatıyla · ${OK.all.n || 0} fikir${OK.all.est?.n ? ` · ℹ ${OK.all.est.n} fikir yalnız model tahmini (karara girmez) ort ${pct(OK.all.est.avg)}` : ""} · açık ${OK.open}</span></div></div>`
     : `<div class="empty">Henüz kapanan opsiyon fikri yok${OK ? ` (açık ${OK.open})` : ""} — fikirler hissede stop/hedef ya da süre sonunda gerçek zincir fiyatıyla kapanır.</div>`);
   // SPY/QQQ paneli · bilanço haftası
   const IX = MK.idxp, idxHtml = IX && (IX.SPY || IX.QQQ) ? `<h2>📊 SPY / QQQ gamma seviyeleri</h2><div class="card">${["SPY", "QQQ"].filter(k => IX[k]).map(k => { const v = IX[k];
@@ -1098,7 +1098,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v56";
+const SITE_V = "v57";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

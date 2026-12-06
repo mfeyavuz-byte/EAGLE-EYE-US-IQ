@@ -27,7 +27,7 @@ import { ruleOff, gateLive, pending, freshLive, fmtRuleLive, ruleEx, RULE_LBL } 
 import { fmtIxSig } from "./ixsig.mjs";
 import { VK_RULES } from "./video.mjs";
 import { ZS, ZS_ALWAYS, zsBars, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
-import { addOpt, settleOpt, optStats, variantChoice, VARS, badStop } from "./optbook.mjs";
+import { addOpt, settleOpt, realExit, optStats, variantChoice, VARS, badStop } from "./optbook.mjs";
 
 const FS = k => (process.env.FORCE_STEPS || "").split(",").includes(k);
 const P = x => (x == null ? "—" : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(1)}`);
@@ -125,6 +125,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
       if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR, vixR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
       if (settleTrade(t, r, today) && t.res && t.res !== "YOK" && t.vt) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }   // gölgeler: kademeli kâr (ret3) · ATR iz süren stop (ret4) — ret2 tradebook'un ölçülen çıkışıdır
     for (const o of (st.optKarne || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
+    if (st.rretMig !== 1) { for (const o of st.optKarne || []) if (o.res) { const late = o.rret != null && o.ret !== o.rret && !o.rk;   // 🎯 BİR KEZ: sonraki günün zincirinden yazılmış 'gerçek' değer geçersiz · vadede kapananlar kesin içsel değerle
+        if (late) { o.rret = null; o.pc = 1; } const g = o.rret == null && o.Sx > 0 && o.end ? realExit({ ...o, mk: null }, o.res, o.end >= o.exp ? o.exp : o.end, o.Sx) : null; if (g) { o.rret = g.r; o.rk = g.k; } }
+      st.rretMig = 1; }
     let nx = 0; for (const t of (st.tradeBook || []).filter(x => x.res && x.res !== "YOK" && x.vt && x.dir !== "P" && x.sx === undefined)) {   // gölge çıkışlar (25 iş günü dolunca bir kez)
       if (++nx > 60) break; const r = await rowsOf(t.sym); if (!r) continue; const s = shadowExits(t, r); if (s) t.sx = s; }
     for (const e of (st.elen || []).filter(x => !x.res)) { const r = await rowsOf(e.sym); if (r) settleTrade(e, r, today); }   // elenen fikirler: sonradan ne yaptı
@@ -183,7 +186,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   // ♟ SIFIR TOPLAM: kural karnesi (etiketli ↔ etiketsiz) → canlı kurallar · kaynak aşınması · kaynak Kelly · günlük GEX / P/C / çarpıklık günlüğü
   const fsplit = zsSplit((ideaBooks.fast?.ideas || []).filter(x => x.res && x.r != null && Date.now() - x.ts < 90 * 864e5).map(x => ({ zs: x.zs, v: x.r, t: x.ts })), 1);   // ani hareket: R cinsinden
   const M0 = readMarket(), rOff = ruleOff(st), zsRaw = zsLive(fsplit, 0.2, zsLive(ok.zsb)), zsLiveSet = gateLive(zsRaw, st, ZS_ALWAYS), zsPend = pending(zsRaw, st, ZS_ALWAYS), vkPendOf = r => pending(r, st), decay = {};   // canlı = kanıt + onayın (/kural KOD ac) · ⛔ kapat düşürür
-  for (const src of new Set((st.optKarne || []).filter(o => o.res && !o.shadow).map(o => o.src))) { const w = decayW((st.optKarne || []).filter(o => o.src === src && o.res && !o.shadow).map(o => ({ ts: Date.parse(o.d), v: o.rret ?? o.ret }))); if (w < 1) decay[src] = w; }
+  for (const src of new Set((st.optKarne || []).filter(o => o.res && !o.shadow).map(o => o.src))) { const w = decayW((st.optKarne || []).filter(o => o.src === src && o.res && !o.shadow).map(o => ({ ts: Date.parse(o.d), v: o.rret }))); if (w < 1) decay[src] = w; }
   const kel = Object.fromEntries(Object.entries(ok.src || {}).map(([k, v]) => [k, kellyFrac(v)]).filter(([, f]) => f != null));
   if (M0.idxp?.SPY && mins >= 15 * 60 + 30) { const L = (st.zsLog ||= []), e = { d: today, gs: M0.idxp.SPY.gs ?? null, gq: M0.idxp.QQQ?.gs ?? null, pc: M0.idxp.SPY.pc ?? null, sk: M0.idxp.SPY.skew ?? null };
     if (L.at(-1)?.d === today) L[L.length - 1] = e; else L.push(e); if (L.length > 400) L.splice(0, L.length - 400); }
@@ -191,7 +194,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   // 🔔 CANLIYA ALMA: ilk kez kanıtlanan kural bir kez SORULUR — canlıya yalnız onayınla (/kural KOD ac)
   for (const [k, s] of [...freshLive(st, new Set(zsPend)).map(k => [k, ok.zsb?.[k] || fsplit?.[k]]), ...freshLive(st, new Set(vkPub.pend)).map(k => [k, vkK.split[k]])])
     await sendTG(fmtRuleLive(k, s), { panel: "kural", buttons: [[{ text: "✅ Canlıya al", data: `/kural ${k} ac` }, { text: "⛔ Alma", data: `/kural ${k} kapat` }]] }).catch(e => console.error("[Kural]", e?.message || e));
-  const zsPub = { live: [...zsLiveSet], pend: zsPend, off: [...rOff], ex: ruleEx((st.optKarne || []).filter(o => o.res && !o.shadow && o.zs), Object.keys(ok.zsb || {}), o => o.zs, o => o.rret ?? o.ret), split: ok.zsb, fsplit, decay, kel, log: (st.zsLog || []).slice(-30), ts: Date.now() };
+  const zsPub = { live: [...zsLiveSet], pend: zsPend, off: [...rOff], ex: ruleEx((st.optKarne || []).filter(o => o.res && !o.shadow && o.zs), Object.keys(ok.zsb || {}), o => o.zs, o => o.rret), split: ok.zsb, fsplit, decay, kel, log: (st.zsLog || []).slice(-30), ts: Date.now() };
   if (perf) aimEqPoint(st, today, perf);
   const aimPaper = await aimPaperPerf(st, priceOf).catch(() => null);
   writeMarket({ ver: VER(), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),

@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — Karar, kapı, Kelly ve lig yalnız gerçek opsiyon fiyatıyla (rret). Vadede kesin içsel değer, süre çıkışında aynı günün zincir işareti; ertesi günün zinciri artık gerçek sayılmaz. Model ortalaması yalnız bilgi satırı. Bir kezlik geçmiş düzeltmesi (rretMig).
+- **2026-12-07** — Opsiyon karnesi gerçek fiyata bağlandı: `val = rret` (optStats, lig, zs kapısı, Kelly, sönüm, kâr alma ölçümü) · `realExit` (vadede içsel değer kesin, süre çıkışında aynı günün zincir işareti) · ertesi günün zinciri artık yazılmaz (optwatch late yalnız paper kapatır, günde bir) · bir kezlik `rretMig` (geç yazılmış değerler silinir, vadede kapananlar içsel değerle) · model ortalaması `all.est` yalnız bilgi.
 - **2026-12-07** — Canlıya yüklenen vkbf dosyası 12-06 eski kodundan (pl/t3 yok) → 6476 örneğe rağmen hiçbir kural kapıda değerlendirilemiyordu. vkbf/ixsig v2; checksetups v < 2 → tutuş testi yeniden; canlı yükleyici eski biçimi saatte bir yeniler.
 - **2026-12-07** — Geriye dönük ölçüm canlıya yüklendi (6476 fikir) ama v1 biçiminde (pl/t3 yok → kapı ölçemez): vkbf/ixsig çıktısı v2, checksetups v < 2 → STALE:hold (yeniden koşar), `vkBfDue` eski biçimde saatte bir yeniler.
 - **2026-12-07** — Kök: 12-06 eski kodu dosya yokken yüklemeyi denedi, başarısız olsa da günü işaretledi; saatlik yeniden deneme işaretin arkasındaydı → NY günü bitene kadar hiç denenmedi. vkBfDue: yüklü değilse saatte bir, yüklüyse günde bir.

@@ -82,6 +82,7 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Başarısızlıkta gün işareti** (2026-12-07): yükleme başarısızken `xD = today` yazılırsa yeniden deneme o gün hiç çalışmaz (vkbf 12-06'dan beri yüklenmedi) → işaret yalnız başarıda; deneme koşulu 'yüklü değil VEYA yeni gün' (`vkBfDue`). Durum kaydı da aynı kapının ARKASINA konmaz.
 - **Açık emir ≠ braket bacağı** (2026-12-07): Alpaca 'held' stop bacağını `status=open` listesinde vermez → braket uyumu ana alımın bacaklarından (`status=all&nested=true`, `bracketLegs`).
 - **Eski biçim sonuç dosyası** (2026-12-07): kapı/şema değişince eski araştırma dosyası (vkbf v1: pl/t3 yok) yüklenir ama hiçbir kural değerlendirilemez → şema değişikliğinde çıktı `v` artar, `checksetups` `v <` yeni ise STALE ile yeniden koşturur, canlı yükleyici eski biçimde saatte bir yeniler (`vkBfDue`).
+- **Model fiyatı karar verdi** (2026-12-07): opsiyon karnesi `rret ?? ret` ile gerçek fiyat yoksa Black-Scholes'a (sabit IV, günlük mumun tepesinde hedef) düşüyordu → karne +2.27× ↔ paper 19 işlemde 1 isabet. Üstelik 'gerçek' değer çıkıştan 1–5 gün SONRAKİ zincirden yazılıyordu. Kural: karar/kapı/Kelly/lig yalnız `rret`; gerçek = optwatch anlık kapanış · vadede kesin içsel değer · vade öncesi süre çıkışında aynı günün işareti (`realExit`); model yalnız `est` bilgi satırı.
 
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").

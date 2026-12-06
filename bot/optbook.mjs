@@ -42,8 +42,15 @@ export function addOpt(book, o) {
 }
 // Opsiyon değeri (çıkış günü, hisse fiyatı Sx): kalan vadeyle BS; vade geçtiyse içsel değer
 export const optVal = (o, Sx, day, r = 0.04) => bs(o.dir, Sx, o.K, yrs(day, o.exp), r, 0, o.iv).price;
+// 🎯 GERÇEK FİYAT: vadede içsel değer KESİN (model değil) · vade öncesi çıkışta yalnız o günün canlı zincir işareti (optwatch o.mk) · yoksa bilinmiyor (null → karara girmez)
+export const intrinsic = (o, S) => Math.max(0, o.dir === "P" ? o.K - S : S - o.K);
+export function realExit(o, res, day, S) {
+  if (res === "SÜRE" && day >= o.exp && S > 0) return { r: +(intrinsic(o, S) / o.prem - 1).toFixed(4), k: "vade" };
+  if (res === "SÜRE" && o.mk?.ts && dayOf(o.mk.ts) === day) return { r: o.mk.r, k: "an" };
+  return null;
+}
 
-// rows: günlük mumlar. Bugünün (bitmemiş) mumu sayılmaz. Çıkış kararı + tahmini değer; gerçek değer optwatch'ta eklenir.
+// rows: günlük mumlar. Bugünün (bitmemiş) mumu sayılmaz. Çıkış kararı + tahmini (model) değer `ret` + bilinen gerçek değer `rret` (realExit).
 export function settleOpt(o, rows, today, r = 0.04) {
   if (o.res) return false;
   const j = rows.findIndex(x => dayOf(x.ts) >= o.d);
@@ -53,22 +60,24 @@ export function settleOpt(o, rows, today, r = 0.04) {
     const x = rows[k], day = dayOf(x.ts);
     if (day >= today) break;
     const hs = o.stop && (up ? x.low <= o.stop : x.high >= o.stop), ht = o.target && (up ? x.high >= o.target : x.low <= o.target);
-    const done = (res, Sx) => { o.res = res; o.end = day; o.Sx = +Sx.toFixed(2); o.ret = +(optVal(o, Sx, day, r) / o.prem - 1).toFixed(4); return true; };
+    const done = (res, Sx) => { o.res = res; o.end = day; o.Sx = +Sx.toFixed(2); o.ret = +(optVal(o, Sx, day, r) / o.prem - 1).toFixed(4); const g = realExit(o, res, day, Sx); if (g) { o.rret = g.r; o.rk = g.k; } return true; };
     if (hs) return done("STOP", o.stop);
     if (ht) return done("HEDEF", o.target);
+    if (day > o.exp && k > j + 1 && dayOf(rows[k - 1].ts) <= o.exp) { const p = rows[k - 1]; o.res = "SÜRE"; o.end = dayOf(p.ts); o.Sx = +p.close.toFixed(2); o.ret = +(optVal(o, p.close, o.end, r) / o.prem - 1).toFixed(4); const g = realExit(o, "SÜRE", o.exp, p.close); if (g) { o.rret = g.r; o.rk = g.k; } return true; }   // vade tatile denk: son seans kapanışı
     if (n >= lim || day >= o.exp) return done("SÜRE", x.close);
   }
   return false;
 }
-const val = o => o.rret ?? o.ret;
-// Son 90 gün: tümü / vade / kaynak / IV dilimi / kontrat türü — { n, real, win, avg }
+const val = o => o.rret;                                                     // 🎯 karar/kapı/Kelly yalnız GERÇEK fiyatla (model tahmini ayrı: est)
+// Son 90 gün: tümü / vade / kaynak / IV dilimi / kontrat türü — { n, real, win, avg } · est: gerçek fiyatı bilinmeyenlerin model tahmini (yalnız bilgi)
 export function optStats(book, now = Date.now()) {
   const done = book.filter(o => o.res && val(o) != null && Date.parse(o.d) >= now - 90 * 864e5), main = done.filter(o => !o.shadow);
+  const est = book.filter(o => o.res && !o.shadow && o.rret == null && o.ret != null && Date.parse(o.d) >= now - 90 * 864e5);
   const mean = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null);
   const agg = xs => (xs.length ? { n: xs.length, real: xs.filter(o => o.rret != null).length, win: +(xs.filter(o => val(o) > 0).length / xs.length).toFixed(3), avg: +(xs.reduce((s, o) => s + val(o), 0) / xs.length).toFixed(4),
     aw: mean(xs.map(val).filter(v => v > 0)), al: mean(xs.map(val).filter(v => v <= 0)) } : { n: 0, real: 0, win: null, avg: null });
   const by = (xs, f) => { const g = {}; for (const o of xs) { const k = f(o); if (k != null) (g[k] ||= []).push(o); } return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, agg(v)])); };
-  return { all: agg(main), hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)), ivhvb: by(main, o => ivhvBucket(o.ivhv)), zsb: zsSplit(main.map(o => ({ zs: o.zs, v: val(o), t: o.d }))), slip: (s => (s.length ? { n: s.length, avg: +(s.reduce((a, v) => a + v, 0) / s.length).toFixed(4) } : null))(book.filter(o => o.slip != null && Date.parse(o.d) >= now - 90 * 864e5).map(o => o.slip)),
+  return { all: { ...agg(main), est: { n: est.length, avg: est.length ? +(est.reduce((s, o) => s + o.ret, 0) / est.length).toFixed(4) : null } }, hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)), ivhvb: by(main, o => ivhvBucket(o.ivhv)), zsb: zsSplit(main.map(o => ({ zs: o.zs, v: val(o), t: o.d }))), slip: (s => (s.length ? { n: s.length, avg: +(s.reduce((a, v) => a + v, 0) / s.length).toFixed(4) } : null))(book.filter(o => o.slip != null && Date.parse(o.d) >= now - 90 * 864e5).map(o => o.slip)),
     open: book.filter(o => !o.res && !o.shadow).length, last: main.slice(-6).reverse().map(o => ({ sym: o.sym, dir: o.dir, src: o.src, res: o.res, ret: val(o), real: o.rret != null })) };
 }
 // Öğrenme: kaynağın ölçülmüş sonucu → puan katkısı (yeterli örnek yoksa 0) · çok kötüyse "durdur"
@@ -87,13 +96,14 @@ export function variantChoice(srcStats, base) {
 }
 export function fmtOptKarne(s) {
   const P = x => `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(0)}`;
-  if (!s.all.n) return `🎯 OPSİYON KARNESİ (opsiyon üzerinden, son 90 gün): henüz kapanan yok · açık ${s.open}`;
-  const L = [`🎯 OPSİYON KARNESİ (opsiyon üzerinden, son 90 gün) · ${s.all.n} fikir (${s.all.real} gerçek fiyatla) · kazanan %${Math.round(s.all.win * 100)} · ort ${P(s.all.avg)} · açık ${s.open}`,
+  const E = s.all?.est?.n ? `\nℹ Tahmini (model fiyatı, karara girmez): ${s.all.est.n} fikir · ort ${P(s.all.est.avg)}` : "";
+  if (!s.all.n) return `🎯 OPSİYON KARNESİ (gerçek opsiyon fiyatıyla, son 90 gün): henüz kapanan yok · açık ${s.open}${E}`;
+  const L = [`🎯 OPSİYON KARNESİ (gerçek opsiyon fiyatıyla, son 90 gün) · ${s.all.n} fikir · kazanan %${Math.round(s.all.win * 100)} · ort ${P(s.all.avg)} · açık ${s.open}`,
     ...Object.entries(s.src).filter(([k]) => !Object.values(VARS).some(v => k.endsWith(v))).sort((a, b) => b[1].n - a[1].n)
       .map(([k, v]) => `${k}: ${v.n} · kazanan %${Math.round(v.win * 100)} · ort ${P(v.avg)}${learnAdj(v).pause ? " · ⏸️ durduruldu" : ""}` +
         Object.entries(VARS).map(([lab, suf]) => (s.src[k + suf]?.n ? ` · ${lab} ${P(s.src[k + suf].avg)} (${s.src[k + suf].n})` : "")).join(""))];
   const iv = Object.entries(s.ivb || {}); if (iv.length) L.push("IV sırasına göre: " + iv.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));
   const ih = Object.entries(s.ivhvb || {}); if (ih.length) L.push("IV/HV'ye göre: " + ih.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));
   if (s.tp) L.push(`Kâr alma ölçümü (${s.tp.n}): tutsaydın ${P(s.tp.hold)} · +%50'de ${P(s.tp.tp50)} · +%50'de yarısı ${P(s.tp.half50)} · +%100'de ${P(s.tp.tp100)}`);
-  return L.join("\n");
+  return L.join("\n") + E;
 }

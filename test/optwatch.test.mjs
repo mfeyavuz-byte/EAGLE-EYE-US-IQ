@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ivRank, ivBucket, addOpt, optStats, variantChoice, OB } from "../bot/optbook.mjs";
+import { ivRank, ivBucket, addOpt, optStats, variantChoice, OB, fmtOptKarne } from "../bot/optbook.mjs";
 import { judge, exitValue, watchIdeas, tpStudy, chainSnap, fmtEarnWeek } from "../bot/optwatch.mjs";
 import { oi } from "../bot/portfolio.mjs";
 
@@ -10,14 +10,17 @@ test("IV sırası ve dilimi", () => {
   assert.equal(ivBucket(0.1), "ucuz"); assert.equal(ivBucket(0.5), "orta"); assert.equal(ivBucket(0.9), "pahalı"); assert.equal(ivBucket(null), null);
 });
 
-test("karne: gerçek fiyat önce; gölge kayıtlar ana istatistiğe girmez; daha iyi kontrat türü seçilir", () => {
+test("karne: YALNIZ gerçek fiyat (model tahmini ayrı, karara girmez); gölge ana istatistiğe girmez; daha iyi kontrat türü seçilir", () => {
   const b = [], d = "2026-11-20", base = { hz: "swing", dir: "C", d, S: 100, K: 100, exp: "2026-12-30", prem: 4, iv: 0.3 };
   for (let i = 0; i < 10; i++) {
     addOpt(b, { ...base, src: "F", sym: "A" + i }); Object.assign(b.at(-1), { res: "SÜRE", ret: 0.5, rret: -0.1 });
-    addOpt(b, { ...base, src: "F · OTM", sym: "A" + i, shadow: true }); Object.assign(b.at(-1), { res: "SÜRE", ret: 0.3 });
+    addOpt(b, { ...base, src: "F · OTM", sym: "A" + i, shadow: true }); Object.assign(b.at(-1), { res: "SÜRE", ret: 0.3, rret: 0.3 });
+    addOpt(b, { ...base, src: "M", sym: "B" + i }); Object.assign(b.at(-1), { res: "HEDEF", ret: 2 });   // yalnız model (gerçek bilinmiyor)
   }
   const s = optStats(b, Date.parse("2026-11-25"));
   assert.equal(s.all.n, 10); assert.equal(s.all.real, 10); assert.equal(s.all.avg, -0.1);              // gerçek (rret) kullanıldı
+  assert.equal(s.src.M, undefined); assert.deepEqual(s.all.est, { n: 10, avg: 2 });                    // model +200% karara/kaynağa girmez, yalnız bilgi
+  assert.match(fmtOptKarne(s), /Tahmini \(model fiyatı, karara girmez\): 10 fikir/);
   assert.equal(s.src["F · OTM"].n, 10);
   assert.equal(variantChoice(s.src, "F"), "OTM");                                                        // OTM %30 > ana −%10
   assert.equal(variantChoice({ F: { n: 3, avg: 0 } }, "F"), null);
@@ -35,16 +38,18 @@ test("çıkış asistanı: hedef/stop kapatır; +%50 / +%100 / −%50 / vade / b
   assert.equal(exitValue(o, { calls: [{ strike: 100, bid: 4, ask: 5 }] }), 4.2);                          // orta − %30 spread
 });
 
-test("izleme: gerçek fiyatla kapanış, paper satış, gölgeye uyarı yok, gece kapananın gerçek sonucu", async () => {
+test("izleme: gerçek fiyatla kapanış, paper satış, gölgeye uyarı yok; kapanmış fikre SONRAKİ günün zinciri yazılmaz, paper günde bir kapatılır", async () => {
   const book = [{ src: "F", hz: "swing", sym: "A", dir: "C", d: "2026-11-20", K: 100, exp: "2026-12-30", prem: 4, iv: 0.3, target: 110, stop: 95, occ: "A1", pq: 1, res: null },
     { src: "F · OTM", hz: "swing", sym: "A", dir: "C", d: "2026-11-20", K: 105, exp: "2026-12-30", prem: 2, iv: 0.3, target: 110, stop: 95, shadow: true, res: null },
-    { src: "G", hz: "swing", sym: "B", dir: "C", d: "2026-11-10", K: 50, exp: "2026-12-30", prem: 1, iv: 0.3, res: "SÜRE", ret: 0.2, end: "2026-11-28" }];
+    { src: "G", hz: "swing", sym: "B", dir: "C", d: "2026-11-10", K: 50, exp: "2026-12-30", prem: 1, iv: 0.3, res: "SÜRE", ret: 0.2, end: "2026-11-28", occ: "B1", pq: 1 }];
   const closed = [];
   const lines = await watchIdeas(book, "2026-11-30", { now: 1, live: async () => ({ A: 112 }), paperClose: async occ => closed.push(occ),
     chain: async sym => (sym === "A" ? { calls: [{ strike: 100, bid: 11, ask: 12, sym: "A1" }, { strike: 105, bid: 7, ask: 8 }] } : { calls: [{ strike: 50, bid: 1.5, ask: 1.7 }] }) });
-  assert.equal(book[0].res, "HEDEF"); assert.equal(book[0].rret, 1.8); assert.deepEqual(closed, ["A1"]);
+  assert.equal(book[0].res, "HEDEF"); assert.equal(book[0].rret, 1.8); assert.equal(book[0].rk, "an"); assert.deepEqual(closed.sort(), ["A1", "B1"]);
   assert.equal(book[1].res, "HEDEF"); assert.equal(lines.length, 1);                                    // gölge de kapanır ama uyarı yok
-  assert.equal(book[2].rret, 0.54);
+  assert.equal(book[2].rret, undefined); assert.equal(book[2].pcD, "2026-11-30");                     // eski: 2 gün sonraki zincir "gerçek" sayılıyordu
+  await watchIdeas(book, "2026-11-30", { now: 2, live: async () => ({}), paperClose: async occ => closed.push(occ), chain: async () => null });
+  assert.equal(closed.filter(x => x === "B1").length, 1);                                               // aynı gün tekrar denemez
 });
 
 test("kâr alma eşiği ölçümü, zincir özeti, bilanço haftası metni", () => {

@@ -11,8 +11,8 @@ export function league({ tradeBook = [], optKarne = [], fast = [], morning = [] 
     let c = 0; const curve = [...xs].sort((a, b) => (a.end < b.end ? -1 : 1)).map(t => [t.end, +(c += t.ret).toFixed(4)]);
     return { src, ...agg(xs.map(t => t.ret)), curve: curve.slice(-60) };
   });
-  const ok = optKarne.filter(o => o.res && !o.shadow && (o.rret ?? o.ret) != null && recent(o.d));
-  const opt = Object.entries(by(ok, o => o.src, o => o.rret ?? o.ret)).map(([src, xs]) => ({ src, ...agg(xs.map(o => o.rret ?? o.ret)), real: xs.filter(o => o.rret != null).length }));
+  const ok = optKarne.filter(o => o.res && !o.shadow && o.rret != null && recent(o.d));   // yalnız gerçek fiyat
+  const opt = Object.entries(by(ok, o => o.src, o => o.rret)).map(([src, xs]) => ({ src, ...agg(xs.map(o => o.rret)), real: xs.filter(o => o.rret != null).length }));
   const fr = fast.filter(i => i.res && i.res !== "geçersiz" && i.r != null && now - i.ts <= D90);
   const r = Object.entries(by(fr, i => (i.src === "setup" ? "Kurulum " + (i.setup || "") : i.kind === "burst" ? "Ani hareket" : "Dönüş (gün içi)").trim(), i => i.r)).map(([src, xs]) => ({ src, ...agg(xs.map(i => i.r)) }));
   const mo = morning.filter(m => m.res?.oc != null && recent(m.d));          // sabah çağrısı: dayanakta açılış → kapanış

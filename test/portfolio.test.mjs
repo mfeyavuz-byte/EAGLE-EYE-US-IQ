@@ -100,7 +100,20 @@ test("opsiyon karnesi: opsiyon değeri BS ile; hedefte kazanç, stopta kayıp; e
   const p = { src: "X", hz: "swing", sym: "A", dir: "P", d: "2026-11-02", S: 100, K: 100, exp: "2026-12-18", prem: 4, iv: 0.3, stop: 103, res: null };
   settleOpt(p, bars, "2026-11-30"); assert.equal(p.res, "STOP"); assert.ok(p.ret < -0.2);
   const s = optStats([...b, p], Date.parse("2026-11-10"));
-  assert.equal(s.all.n, 2); assert.equal(s.src["Dönüş"].win, 1);
+  assert.equal(s.all.n, 0); assert.equal(s.all.est.n, 2);                                       // günlük mumdan hedef/stop: gerçek fiyat bilinmiyor → karara girmez
+});
+
+test("🎯 opsiyon gerçek değeri: vadede kesin içsel değer · vade tatile denk → son seans · vade öncesi yalnız aynı günün zincir işareti", async () => {
+  const { realExit } = await import("../bot/optbook.mjs");
+  const o = { src: "V", hz: "swing", sym: "A", dir: "C", d: "2026-11-02", S: 100, K: 100, exp: "2026-11-04", prem: 2, iv: 0.3, res: null };
+  settleOpt(o, bars, "2026-11-30"); assert.deepEqual([o.res, o.end, o.rret, o.rk], ["SÜRE", "2026-11-04", 0.5, "vade"]);   // 103 − 100 = 3 → +%50
+  const h = { ...o, res: null, rret: undefined, rk: undefined };
+  settleOpt(h, bars.filter((_, i) => i !== 2), "2026-11-30"); assert.deepEqual([h.end, h.rret], ["2026-11-03", -0.5]);   // 11-04 seans yok → 11-03 kapanışı 101
+  const w = { ...o, exp: "2026-12-18" };
+  assert.deepEqual(realExit({ ...w, mk: { ts: D("2026-11-04") + 5e3, r: 0.3 } }, "SÜRE", "2026-11-04", 103), { r: 0.3, k: "an" });
+  assert.equal(realExit({ ...w, mk: { ts: D("2026-11-03"), r: 0.3 } }, "SÜRE", "2026-11-04", 103), null);   // önceki günün işareti çıkış fiyatı değil
+  assert.equal(realExit(w, "STOP", "2026-11-04", 97), null);
+  assert.equal(realExit({ ...o, dir: "P", K: 105 }, "SÜRE", "2026-11-04", 103).r, 0);                       // PUT içsel 2 / 2 − 1 = 0
 });
 
 test("öğrenme: az örnekte etki yok; iyi kaynak öne, çok kötü kaynak durur", () => {

@@ -10,7 +10,7 @@ const show = (title, rows, f) => { const R = rows.filter(r => r.n > 0 && r.v != 
 console.log("🗺️ KENAR HARİTASI — kazandıran üstte, kaybettiren altta");
 const L = M.league || {};
 show("Hisse fikirleri (işlem başı %)", (L.stock || []).map(x => ({ k: x.src, n: x.n, v: x.avg, x: ` · isabet %${Math.round((x.win ?? 0) * 100)}` })), pc);
-show("Opsiyon fikirleri (prim getirisi, ×)", (L.opt || []).map(x => ({ k: x.src, n: x.n, v: x.avg, x: ` · gerçek ${x.real ?? 0}` })), rr);
+show("Opsiyon fikirleri (prim getirisi, ×)", (L.opt || []).map(x => ({ k: x.src, n: x.n, v: x.avg, x: " · gerçek fiyat" })), rr);
 show("Gün içi fikirler (R)", (L.r || []).map(x => ({ k: x.src, n: x.n, v: x.avg })), v => rr(v) + "R");
 const O = M.optk || {};
 show("Opsiyon vadesi", Object.entries(O.hz || {}).map(([k, x]) => ({ k, n: x.n, v: x.avg })), rr);
