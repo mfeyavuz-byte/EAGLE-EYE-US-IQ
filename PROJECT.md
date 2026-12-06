@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — Sekmeler (alt/yan menü + iç sekmeler) US IQ ile birebir; check.mjs sekme kilidini denetler. Açılış satırları betiğin sonuna taşındı (NYSE_OFF TDZ).
 - **2026-12-06** — Sıfır toplam katmanı + kilitler + site düzeni (logo/isim, canlı sinyaller, BIST tipi sol menü, anında güncelleme), emtia eşleştirme düzeltmesi
 - **2026-12-06** — Hız: grafik geçmişi gzip+base64, SW önbelleği (eagle-us-hist), pointerdown ön yükleme; histOf eski taramayı beklemeden çizer.
 - **2026-12-06** — Gizlilik: PANEL_KEY secret'ı varsa açık gist'teki panel/tarama/temel veri şifreli; site anahtarı bir kez sorar; noindex. Secret eklenene kadar yayın düz (kırılma yok).

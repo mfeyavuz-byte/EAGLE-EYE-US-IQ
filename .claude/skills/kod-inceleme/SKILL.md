@@ -41,6 +41,7 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **`.catch` promise olmayan değerde** (earnWeek): getter async olmalı.
 - **Anahtar çakışması** (optBook ↔ optKarne): yeni st alanı eklerken `grep -n "st\.<ad>"` ile çakışma ara. Gölge (shadow) kayıtlar gerçek sayıya girmez.
 - **TDZ / gölgeleme** sitede: yerel `p1` globali gölgeledi → yeni yerel adları benzersiz seç.
+- **Açılış çizimi sessiz düştü** (bant boş): ilk `render(c)` betikte AŞAĞIDA tanımlı `const` (NYSE_OFF/usState) kullandı → `catch {}` yuttu, veri aynı diye yeniden çizilmedi. Açılış/`load()` satırları betiğin EN SONUNDA kalır.
 - **Yeniden başlatmada boş site / çift mesaj**: `seedMarket`, `seedFeed`, `last_q`; runner bitmeden son mesajlar hemen yayınlanır.
 - **Satır ortası `//` yorumu** arkasındaki kodu yutar (BIST'te SAT uyarısı her 15 dk geldi) → yorum satır sonunda ya da ayrı satırda. `tools/check.mjs` tarar.
 - **Site dakikalık yeniden çizim** açık durumu siler: veri değişmediyse (`last.ts === p.ts`) çizme; kullanıcının o an kullandığı içerik (ör. 🔔 bildirim kodu `PUSH_OUT`) globalde tutulup yeniden çizimde geri basılır.

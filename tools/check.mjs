@@ -40,6 +40,7 @@ if (existsSync(R + ".claude")) {
 }
 // 🔒 KULLANICI KİLİTLERİ (.claude/kilit.json): yazı tipi (The New Money) · simge/logo dosyaları + üst başlık kartal logosu · yasak emoji.
 // Kullanıcı AÇIKÇA istemeden değişmez; onaylı değişiklikte kilit.json da güncellenir.
+ok(/SEKME KİLİDİ[^\n]*\n\s*nav button, \.seg button \{ text-transform: uppercase; letter-spacing: -\.2px; font-weight: 900; \}/.test(html) && /header h1 b \{ font-weight: 900;/.test(html) && !/(nav|\.seg) button\.on \{[^}]*font-weight/.test(html) && !/nav button \{[^}]*letter-spacing: \.\d/.test(html), "🔒 sekme kilidi: sekme başlıkları US IQ yazısıyla aynı olmalı (Mona Sans 900, büyük harf, -0.2px)");
 if (existsSync(R + ".claude/kilit.json")) {
   const K = JSON.parse(readFileSync(R + ".claude/kilit.json", "utf8")), { createHash } = await import("node:crypto");
   ok(html.includes(K.font.link) && html.includes(K.font.body) && /YAZI TİPİ KİLİDİ/.test(html), "🔒 yazı tipi kilidi: Mona Sans (The New Money) bağlantısı/gövde yazı tipi değişmiş — kullanıcı istemeden değiştirme");

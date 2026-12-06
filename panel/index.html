@@ -29,7 +29,7 @@
   header { position: relative; background: var(--hdr); backdrop-filter: blur(8px);
     padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
   header h1 { white-space: nowrap; font-size: clamp(24px, 7.6vw, 32px); letter-spacing: -.5px; margin: 0; letter-spacing: -.2px; font-weight: 700; text-transform: uppercase; }
-  header h1 b { color: #fff; background: #0a3161; padding: 0 5px; border-radius: 4px; }
+  header h1 b { font-weight: 900; color: #fff; background: #0a3161; padding: 0 5px; border-radius: 4px; }
   #lock { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 24px; }
   #lock.on { display: flex; } #lock .lb { width: 100%; max-width: 340px; text-align: center; } #lock input { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; margin: 14px 0 10px; background: var(--field); color: var(--tx); }
   #lock button { width: 100%; font: inherit; font-weight: 700; padding: 12px; border: 0; border-radius: 10px; background: #0a3161; color: #fff; cursor: pointer; } #lock .er { color: #a33a3a; font-size: 13px; min-height: 18px; margin-top: 8px; }
@@ -61,7 +61,7 @@
     background: var(--hdr); border-top: 1px solid var(--line); padding: 6px 6px calc(env(safe-area-inset-bottom) + 6px); }
   nav button { background: none; border: 0; color: var(--mut); font: inherit; font-size: 12px; padding: 6px 0; border-radius: 8px; cursor: pointer; }
   nav button span { display: block; font-size: 19px; line-height: 1.2; }
-  nav button.on { color: var(--gold); background: var(--pist2); font-weight: 700; }
+  nav button.on { color: var(--gold); background: var(--pist2); }
   .note { color: var(--mut); font-size: 12px; text-align: center; margin-top: 18px; }
   .setup { max-width: 560px; margin: 40px auto; }
   .scanbar { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
@@ -90,9 +90,10 @@
   .sdet .stats { grid-template-columns: repeat(3, 1fr); margin: 8px 0; }
   .seg { display: flex; gap: 4px; background: var(--card2); padding: 4px; border-radius: 10px; margin: 10px 0 2px; }
   .seg button { flex: 1 1 auto; white-space: nowrap; line-height: 1.2; border: 0; background: none; font: inherit; font-size: 13.5px; padding: 7px 6px; border-radius: 8px; color: var(--mut); cursor: pointer; }
-  .seg button.on { background: var(--card); color: var(--tx); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .seg button.on { background: var(--card); color: var(--tx); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
   .sv { display: none; } .sv.on { display: block; }
-  nav button, .seg button { text-transform: uppercase; letter-spacing: .2px; }
+  /* 🔒 SEKME KİLİDİ — sekme başlıkları üstteki "US IQ" ile aynı: Mona Sans 900, büyük harf, -0.2px (tools/check.mjs denetler) */
+  nav button, .seg button { text-transform: uppercase; letter-spacing: -.2px; font-weight: 900; }
   .dseg { overflow-x: auto; scrollbar-width: none; } .dseg::-webkit-scrollbar { display: none; } .dseg button { flex: 0 0 auto; padding: 7px 12px; }
   .dsv { display: none; } .dsv.on { display: block; }
   .ixs { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 0 4px; scrollbar-width: none; } .ixs::-webkit-scrollbar { display: none; }
@@ -107,7 +108,7 @@
   .sess .ist { font-weight: 600; color: var(--mut); }
   @media (display-mode: browser) and (min-width: 900px) {
     nav { top: var(--toph, 150px); right: auto; width: 84px; grid-template-columns: 1fr; align-content: start; gap: 2px; padding: 8px 6px; border-top: 0; border-right: 1px solid var(--line); overflow-y: auto; }
-    nav button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 0; font-size: 10.5px; letter-spacing: .3px; }
+    nav button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 0; font-size: 11px; letter-spacing: -.2px; }
     nav button span { display: block; font-size: 20px; line-height: 22px; height: 22px; }
     main { padding-bottom: 32px; margin-left: max(84px, calc((100vw - 760px) / 2)); }
   }
@@ -1017,7 +1018,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v42";
+const SITE_V = "v43";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -1027,10 +1028,6 @@ document.querySelectorAll(".seg").forEach(box => { box.onclick = e => { const b 
   try { const v = localStorage.getItem("seg_" + box.dataset.g); if (v) segTo(box.dataset.g, v); } catch {} });
 const OLD_TAB = { today: "opsiyon", stocks: "hisse", scan: "hisse", karne: "backtest" };                 // eski kayıtlı sekme adları
 try { let t = localStorage.getItem("tab"); if (t === "stocks") segTo("hisse", "stocks"); t = OLD_TAB[t] || t; if (t) document.querySelector(`nav button[data-s="${t}"]`)?.click(); } catch {}
-// ANINDA AÇILIŞ: son kayıtlı veri hemen çizilir, taze veri gelince güncellenir (ağ beklenmez)
-try { HREF ||= JSON.parse(localStorage.getItem("href") || "null"); const c = JSON.parse(localStorage.getItem("panel") || "null"), s = JSON.parse(localStorage.getItem("scan") || "null");
-  if (s?.rows?.length) { SCAN = s; renderScan(); } if (c?.ts) { last = c; render(c); status(c); if (location.hash.startsWith("#/")) route(); } } catch {}
-load().then(() => { if (location.hash.startsWith("#/")) route(); }); setInterval(load, REFRESH);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); verCheck(); } });
 verCheck();
 setInterval(() => last && status(last), 30e3);
@@ -1058,6 +1055,10 @@ const sessTick = () => { const el = document.getElementById("sess"); if (!el) re
 sessTick(); setInterval(sessTick, 30e3);
 { const T = document.querySelector(".top"), f = () => document.documentElement.style.setProperty("--toph", T.offsetHeight + "px"); f(); try { new ResizeObserver(f).observe(T); } catch {} addEventListener("resize", f); }
 if ("serviceWorker" in navigator) { const hadC = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadC && !sessionStorage.getItem("cc")) { try { sessionStorage.setItem("cc", 1); } catch {} location.reload(); } }); navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(() => pushCheck()).catch(() => {}); openPending(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { pushCheck(); openPending(); } }); }
+// ANINDA AÇILIŞ: son kayıtlı veri hemen çizilir, taze veri gelince güncellenir (ağ beklenmez) · betiğin SONUNDA: tüm sabitler (NYSE_OFF, usState…) tanımlı olsun, yoksa ilk çizim sessizce düşer
+try { HREF ||= JSON.parse(localStorage.getItem("href") || "null"); const c = JSON.parse(localStorage.getItem("panel") || "null"), s = JSON.parse(localStorage.getItem("scan") || "null");
+  if (s?.rows?.length) { SCAN = s; renderScan(); } if (c?.ts) { last = c; render(c); status(c); if (location.hash.startsWith("#/")) route(); } } catch {}
+load().then(() => { if (location.hash.startsWith("#/")) route(); }); setInterval(load, REFRESH);
 </script>
 </body>
 </html>
