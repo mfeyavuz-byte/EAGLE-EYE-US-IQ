@@ -44,10 +44,11 @@ test("♟ etiket → karne bölmesi → canlı kural: önce ölç sonra aç, can
   const ctx = { gex: { SPY: "pos" }, pc: 0.4, pin: { SPY: { S: 600.2, pinK: 600, pinDte: 1 } }, nyMin: 575, heads: [], decay: { X: 0.5 } };
   const t = Z.zsTags({ sym: "SPY", dir: "C", kind: "burst", hz: "idx", src: "X", ivhv: 1.6, sp: 0.1, ts: Date.now() }, ctx);
   for (const k of ["vrp", "spread", "gex", "kalaba", "pin", "asinma", "acilis"]) assert.ok(t.includes(k), k);
-  const items = [...Array(25)].map(() => ({ zs: ["vrp"], v: -0.2 })).concat([...Array(25)].map(() => ({ zs: [], v: 0.1 })));
-  const sp = Z.zsSplit(items); assert.equal(sp.vrp.y.n, 25); assert.equal(sp.vrp.n.avg, 0.1);
+  const items = [...Array(50)].map((_, i) => ({ zs: (i * 7) % 11 < 5 ? ["vrp"] : [], v: (i * 7) % 11 < 5 ? -0.2 : 0.1, t: Date.parse("2026-01-01") + i * 4 * 864e5 }));
+  const sp = Z.zsSplit(items); assert.equal(sp.vrp.y.n, items.filter(x => x.zs.length).length); assert.equal(sp.vrp.n.avg, 0.1);
   const live = Z.zsLive(sp); assert.ok(live.has("vrp") && live.has("spread") && !live.has("gex"));
   assert.ok(!Z.zsLive(Z.zsSplit(items.slice(0, 30))).has("vrp"));         // az örnek → ölçülüyor
+  assert.ok(!Z.zsLive(Z.zsSplit(items.map(x => ({ ...x, t: Date.parse("2026-01-01") })))).has("vrp"));   // aynı güne yığılmış (piyasa geneli) → tarih bloğu plasebosu ölçemez → canlı yok
   const y = Z.zsApply({ sym: "A", score: 2 }, ["vrp", "gex"], live);
   assert.deepEqual(y.info, ["vrp"]); assert.equal(y.score, 1);               // silinmez, geri itilir
   assert.equal(Z.zsApply({ sym: "A" }, ["spread"], live), null);

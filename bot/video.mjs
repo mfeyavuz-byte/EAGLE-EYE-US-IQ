@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { gate, gateOk } from "./gate.mjs";
+import { gate, gateOk, circOf, GATE, trialNote } from "./gate.mjs";
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005 };
@@ -215,7 +215,7 @@ export function vkSplit(book, D = 180, now = Date.now(), from = "") {
   const byD = [...ok].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   const split = Object.fromEntries(Object.keys(VK_RULES).map(k => { const e = ok.filter(t => !(t.vx || []).includes(k));
     return [k, { y: agg(e.filter(t => t.vt.includes(k)).map(t => t.ret)), n: agg(e.filter(t => !t.vt.includes(k)).map(t => t.ret)),
-      ...gate(byD.filter(t => !(t.vx || []).includes(k)).map(t => ({ tag: t.vt.includes(k), v: t.ret })), VK_NEG.has(k) ? -1 : 1) }]; }));
+      ...((rw => gate(rw.map(t => ({ tag: t.vt.includes(k), v: t.ret })), VK_NEG.has(k) ? -1 : 1, GATE.R, 7, circOf(rw.map(t => t.d))))(byD.filter(t => !(t.vx || []).includes(k)))) }]; }));   // tarih bloğu plasebosu
   const so = ok.filter(t => num(t.ret3) != null), tr = ok.filter(t => num(t.ret4) != null);
   const sx = Object.fromEntries(SX.KEYS.map(k => { const a = ok.filter(t => num(t.sx?.[k]) != null); return [k, a.length ? { n: a.length, base: agg(a.map(t => t.ret)).avg, alt: agg(a.map(t => t.sx[k])).avg } : null]; }));
   return { split, sx, so: so.length ? { n: so.length, base: agg(so.map(t => t.ret)).avg, alt: agg(so.map(t => t.ret3)).avg } : null,
@@ -242,7 +242,7 @@ export function vkLive(split) {
 export const vkNote = (tags, live) => tags.filter(k => live.has(k)).map(k => `${VK_NEG.has(k) ? "ℹ️" : "✅"} ${VK_RULES[k]}`).join(" · ");
 export function fmtVkKarne(K, live = new Set(), M = null) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-  return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
+  return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.split ? trialNote(K.split) : null, K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}`;
   }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",

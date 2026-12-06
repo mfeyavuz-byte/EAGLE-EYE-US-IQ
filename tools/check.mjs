@@ -63,5 +63,9 @@ for (const f of ["options/zerosum.mjs", "bot/optbest.mjs"].filter(f => existsSyn
   const code = readFileSync(R + f, "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
   ok(!/side: "sell"|opsiyon sat(ışı|)\b|PUT SAT|CALL SAT|yaz(ar|ma)k\b|credit spread|naked/i.test(code), `♟ ${f}: yalnız ALIM kuralı — satış/yazma önerisi olamaz`);
 }
+{ const e = readFileSync(R + "options/engine.mjs", "utf8");                       // 🔒 yalnız ALIM kilidi: ayarla kapatılamaz + koşulsuz çalışma anı reddi
+  ok(!/OPT_LONG_ONLY/.test(e.split("\n").filter(l => !l.trim().startsWith("//")).join("\n")) && /LONG_ONLY: true,/.test(e), "🔒 options/engine.mjs: yalnız ALIM ortam değişkeniyle kapatılamaz (LONG_ONLY: true)");
+  ok(/\n  for \(let k = pre\.length - 1; k >= 0; k--\) if \(pre\[k\]\.legs\.some\(l => l\.side < 0\)\)/.test(e), "🔒 options/engine.mjs: satış bacağı koşulsuz reddedilmeli"); }
+for (const f of ["bot/paper.mjs", "bot/aimpaper.mjs"]) ok(!/side, type: "market"[^\n]*"sell"|order\([^\n]*"sell"/.test(readFileSync(R + f, "utf8")), `🚫 ${f}: satış yalnız safeSell ile (açığa satış yok)`);
 console.log(fail ? `\n❌ ${fail}/${n} BAŞARISIZ` : `\n✅ KONTROL GEÇTİ (${n} madde)`);
 process.exit(fail ? 1 : 0);

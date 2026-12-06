@@ -20,8 +20,18 @@ export function gate(rows, sg = 1, R = GATE.R, seed = 7, circ = 0) {
     return a.length >= GATE.T3_MIN && b.length >= GATE.T3_MIN ? sg * (mean(a) - mean(b)) > 0 : null; });
   return { pl: +p95(G).toFixed(4), t3: d.includes(null) ? null : d.every(Boolean) };
 }
-// Kapı: beklenen yöndeki fark plasebonun üstünde ve üç dönemde ters yön yok (ölçülemiyorsa yalnız eski eşik)
-export const gateOk = (s, diff) => s?.t3 !== false && (s?.pl == null || diff > s.pl);
+// Kapı: beklenen yöndeki fark plasebonun üstünde VE üç dönemin üçünde aynı yön. Ölçülemeyen (null) = KANIT YETERSİZ → geçmez.
+export const gateOk = (s, diff) => s?.t3 === true && s?.pl != null && diff > s.pl;
+// Zaman kümelenmesi: sıralı tarihlerde `days` günlük pencereye düşen en çok kayıt → dairesel plasebo kayması (aynı gün / örtüşen ufuk
+// birlikte kayar; piyasa geneli etiketler — korku, dağıtım günü, gamma — düz karıştırmada şansı küçük gösterirdi)
+export function circOf(ds, days = 35) {
+  const t = (ds || []).map(d => (typeof d === "number" ? d : Date.parse(d))).filter(Number.isFinite); let mx = 0;
+  for (let i = 0, j = 0; i < t.length; i++) { while (t[i] - t[j] >= days * 864e5) j++; mx = Math.max(mx, i - j + 1); }
+  return mx > 1 ? mx : 0;
+}
+// 📒 DENEME DEFTERİ (çoklu sınama): k kural ayrı ayrı %95 plaseboyla sınanırsa kenarsız olsalar da ~k×0.05 şansla geçer → karnede açıkça yazılır
+export const trialNote = split => { const v = Object.values(split || {}), k = v.filter(s => s?.pl != null && s?.t3 != null).length;
+  return `📒 ${v.length} kural sınanıyor (${k}'i ölçülebilir) → kenarı olmasa da şansla ~${(k * 0.05).toFixed(1)} kural plaseboyu geçebilir; canlıya yalnız onayla`; };
 // Rastgele n'lik örnek ortalamalarının %95'i (endeks karnesi: sinyal ↔ rastgele gün)
 export function sampleP95(xs, n, R = GATE.R, seed = 7) {
   if (!(n >= GATE.MIN) || xs.length < n * 2) return null;

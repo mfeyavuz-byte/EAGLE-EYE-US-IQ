@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — Codex denetimi → P0+P1+P2
+- **2026-12-07** — Codex denetimi: `gateOk` ölçülemeyen = geçmez, `circOf` tarih bloğu plasebosu (vkSplit/zsSplit), ixAgg plasebo zorunlu · `research/intraday.mjs` üç parça (eğitim/doğrulama/son test yalnız rapor, `trials`, setups v3) · vkbf dağıtım eşiği seçim ↔ son test · paper `safeSell`/`sellQty`/`cancelLegs` (açığa satış yok), `modelLedger` + `fmtLedger` (market.paper.led), `bracketOk` (paper.bk), Sharpe erken etiketi · `trialNote` (/egitim, /sifir, site) · `options/engine.mjs` LONG_ONLY sabit + koşulsuz red (check) · ideabook `dS` giriş farkı · AGENTS.md ortak katman · README yayına dahil.
 - **2026-12-07** — Gemini denetimi → dürüst değerlendirme
 - **2026-12-07** — Gemini denetimi: kural canlıya geçişi onaylı (`bot/kural.mjs` gateLive/pending, st.ruleOn, market.zs/vk.pend, site 🔔) · vkbf/ixsig sessiz geçmez (exit 1) + `vk.bfSt` (cd nedeni gösterir) · paper `pendingOf`/`paperState.est` (bekleyen emir iki tarafta) · `tierOf` · `research/burst.mjs` ani hareket otopsisi · vkbf dağıtım günü tetiklenme oranı + takip günü silmesiz varyant · ixsig 5/10 gün ufku (`kisa`, ℹ) · README sadeleşti · etiket-kurali + canliya-alma → olc-sonra-ac.
 - **2026-12-07** — 4 kaynak → yalnız ALIM
@@ -47,5 +49,5 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 
 ## Bilinen açık konular
 - Dağıtım günü rejimi: eşik 5/6/7 → son 1 yılın %71/%59/%44 günü temkin; geriye dönük seçim 6 (takip günü silmesi etkisiz). Olumsuz kural yalnız karne + onayla canlı.
-- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); canlı stoplar IEX mumundan şüpheli. Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
+- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
 - İndikatör farkı (TradingView): formüller Wilder/standart; fark çoğunlukla veri kaynağı (IEX tek borsa, düzeltilmiş mum) — örnekle doğrulanmalı.

@@ -2,7 +2,7 @@
 name: olc-sonra-ac
 description: (BACKTEST + ETİKET + CANLIYA ALMA becerisi) EAGLE EYE US IQ'da yeni sinyal/kural/strateji fikrini ölçme (walk-forward, plasebo, 3 dönem), yeni etiket kuralı ekleme (zs/vk) ve kanıtlanan kuralı onayla canlıya alma (/kural). "Bu sinyali ekle", "şu strateji işe yarar mı", "test et", "kural/etiket ekle", "bu koşulu ölç", "canlıya al", "/kural" isteklerinde kullan. Yalnız ALIM.
 ---
-Kalıp (örnek: research/ped.mjs + ped-research.yml):
+Kalıp (örnek: research/ped.mjs + ped-research.yml). Seçim varsa ÜÇ PARÇA: eğitim → doğrulama (eşik/varyant/alt grup burada seçilir) → son test YALNIZ RAPOR (örnek: research/intraday.mjs); `trials` yaz:
 1. `research/<ad>.mjs`: olayları üret (`<ad>Events`), `<ad>Judge`: kronolojik %60 öğrenme / %40 test; GEÇER = test n≥30, maliyet sonrası ortalama fazla getiri ≥ %0.5, kazanan ≥ %52, öğrenme dönemi de pozitif. `pathToFileURL` ile main; sonucu `abd_<ad>.json` olarak özel gist'e yaz.
 2. `.github/workflows/<ad>-research.yml` (haftalık cron + workflow_dispatch), bot/checksetups.mjs'ye STALE:<ad>, scan.yml case'ine tetikleme.
 3. Canlı adım: sonuç dosyası yoksa / pass=false → sinyal gönderilmez ya da "ℹ bilgi (ölçümde tutmadı)" etiketli gider. Geçen yön/varyant yalnız o kadar açılır.
@@ -25,7 +25,7 @@ Kalıp (örnek: research/ped.mjs + ped-research.yml):
 6. **Test:** `test/video.test.mjs` / `test/zerosum.test.mjs` — koşul + ileriye bakmama + kapı. Sonra check + test → yayinla, ISTEKLER.md'ye satır.
 
 ## Canlıya alma (ONAYLI — `bot/kural.mjs`)
-- Kanıt: zsLive / vkLive (≥ 20 + 20, eşik fark, plasebo %95 üstü, 3 dönemde ters yön yok). Kanıt tek başına canlıya ALMAZ.
+- Kanıt: zsLive / vkLive (≥ 20 + 20, eşik fark, plasebo %95 üstü — tarih bloğu `circOf`, 3 dönemin ÜÇÜNDE aynı yön; ölçülemeyen = kanıt yetersiz, geçmez). Kanıt tek başına canlıya ALMAZ. Karnede `trialNote`: k kural → ~k×0.05 şans geçişi.
 - Kanıtlanan kural bir kez Telegram + telefon: "🔔 Kural kanıtlandı — onayın bekleniyor" (✅ Canlıya al = `/kural KOD ac` · ⛔ Alma = `/kural KOD kapat`) → `st.liveSeen`.
 - Canlı = kanıt ∩ (sabit filtre `ZS_ALWAYS` ∪ `st.ruleOn`) − `st.ruleOff` (`gateLive`, `pending`). Kanıt düşerse onay tek başına canlı tutmaz (ℹ️).
 - Yayın: `market.zs/vk.{live, pend, off}` · site ✅ canlı · 🔔 onayın bekleniyor · ⛔ kapalı · ℹ️ ölçülüyor · `/kural` listesi aynı.

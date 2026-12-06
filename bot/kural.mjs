@@ -21,7 +21,7 @@ export function freshLive(st, live, always = new Set()) {
 }
 
 const pct = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-export const fmtRuleLive = (k, s) => `🔔 Kural kanıtlandı — onayın bekleniyor\n${RULE_LBL[k] || k} — etiketli ${s?.y?.n ?? 0}: ${pct(s?.y?.avg)} ↔ etiketsiz ${s?.n?.n ?? 0}: ${pct(s?.n?.avg)} (plasebo %95 + 3 dönem geçti)\nOnaylamazsan canlıya geçmez, karne ölçmeye devam eder. ✅ Canlıya al: /kural ${k} ac · ⛔ Alma: /kural ${k} kapat`;
+export const fmtRuleLive = (k, s) => `🔔 Kural kanıtlandı — onayın bekleniyor\n${RULE_LBL[k] || k} — etiketli ${s?.y?.n ?? 0}: ${pct(s?.y?.avg)} ↔ etiketsiz ${s?.n?.n ?? 0}: ${pct(s?.n?.avg)} (plasebo %95 üstü + 3 dönemin üçünde aynı yön)\nOnaylamazsan canlıya geçmez, karne ölçmeye devam eder. ✅ Canlıya al: /kural ${k} ac · ⛔ Alma: /kural ${k} kapat`;
 
 // /kural → liste · /kural KOD kapat · /kural KOD ac
 export function ruleCmd(st, args, M) {

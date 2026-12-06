@@ -62,20 +62,51 @@ export function perfMetrics(eq, rf = 0.04, use = null) {
   return { n: r.length, ret: f(ret), rf: f(rfR), ex: f(ret - rfR), sharpe: sd > 0 ? f(m / sd * Math.sqrt(252), 2) : null, sortino: dn > 0 ? f(m / dn * Math.sqrt(252), 2) : null,
     mdd: f(mdd), roc: use > 0 ? f((e.at(-1) - e[0]) / use) : null };
 }
-// ⚙️ MEKANİK UYUM: dolum fikrin fiyatına ≤ %1 yakın ve braket (stop + hedef) ile girilmiş mi — sonuçtan bağımsız
+// ⚙️ DOLUM KAYMASI: dolum fikrin fiyatına ≤ %1 yakın mı (yalnız giriş fiyatı; braket uyumu ayrı: bracketOk)
 export const mechOk = (px, fill) => px > 0 && fill > 0 && Math.abs(fill / px - 1) <= 0.01;
+// 🧷 BRAKET UYUMU: açık Hisse AL pozisyonunun stop (stop_price) ve hedef (limit_price) satış emirleri gerçekten açık mı
+export const bracketOk = (sym, orders) => { const s = (orders || []).filter(o => o.symbol === sym && o.side === "sell"); return s.some(o => +o.stop_price > 0) && s.some(o => +o.limit_price > 0); };
 export const positions = async () => (await call("GET", "/v2/positions")) || [];
 export const closePosition = sym => call("DELETE", `/v2/positions/${encodeURIComponent(sym)}`);
+// 🚫 AÇIĞA SATIŞ YOK (ortak hesap): satış adedi = min(kendi adedimiz, pozisyonda serbest adet) — pozisyon yoksa / eksiyse 0
+export const sellQty = (own, pos) => { const a = Math.floor(+(pos?.qty_available ?? pos?.qty) || 0); return pos && +pos.qty > 0 ? Math.max(0, Math.min(Math.floor(+own || 0), a)) : 0; };
+export async function safeSell(sym, own, cid) {
+  const q = sellQty(own, await call("GET", `/v2/positions/${encodeURIComponent(sym)}`).catch(() => null));
+  if (q < 1) return null;
+  const o = await call("POST", "/v2/orders", { symbol: sym, qty: String(q), side: "sell", type: "market", time_in_force: "day", ...(cid ? { client_order_id: cid } : {}) });
+  return o?.id ? { id: o.id, qty: q } : null;
+}
+// Kendi braket bacaklarımızı iptal et (yalnız bu sembolün açık SATIŞ emirleri, adet bizim adedimize eşit) → adet serbest kalır
+async function cancelLegs(sym, qty) {
+  for (const o of await openOrders()) if (o.symbol === sym && o.side === "sell" && +o.qty === +qty) await call("DELETE", `/v2/orders/${encodeURIComponent(o.id)}`).catch(() => null);
+}
 
+// 📒 MODEL DEFTERİ (ortak hesap ayrıştırma): kapanmış emirler (iç içe braket bacakları dahil) → model başına FIFO eşleşme
+// model: us_option → opsiyon · emir no "m10-" → Model 10 · diğer hisse → Hisse AL. pos: açık pozisyonlar (gerçekleşmemiş K/Z) · aim: Model 10 sembolleri
+export const MODELS = { hisse: "Hisse AL", m10: "Model 10", opsiyon: "Opsiyon" };
+export const modelOf = o => (o?.asset_class === "us_option" ? "opsiyon" : String(o?.client_order_id || "").startsWith("m10-") ? "m10" : "hisse");
+export function modelLedger(orders, pos = [], aim = new Set()) {
+  const flat = [], L = {}, open = {}, G = m => (L[m] ||= { n: 0, win: 0, pnl: 0, cost: 0, unreal: 0 });
+  for (const o of orders || []) { const m = modelOf(o); for (const x of [o, ...(o.legs || [])]) if (+x.filled_qty > 0 && +x.filled_avg_price > 0) flat.push({ m, sym: x.symbol, side: x.side, q: +x.filled_qty, px: +x.filled_avg_price, t: x.filled_at || "" }); }
+  flat.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+  for (const f of flat) { const k = `${f.m}|${f.sym}`, mul = f.m === "opsiyon" ? 100 : 1, g = G(f.m);
+    if (f.side === "buy") { (open[k] ||= []).push({ q: f.q, px: f.px }); continue; }
+    let q = f.q; while (q > 0 && open[k]?.length) { const b = open[k][0], n = Math.min(q, b.q), p = (f.px - b.px) * n * mul; g.n++; g.win += p > 0; g.pnl += p; g.cost += b.px * n * mul; b.q -= n; q -= n; if (!b.q) open[k].shift(); } }
+  for (const p of pos || []) G(p.asset_class === "us_option" ? "opsiyon" : aim.has(p.symbol) ? "m10" : "hisse").unreal += +p.unrealized_pl || 0;
+  for (const g of Object.values(L)) { g.ret = g.cost > 0 ? +(g.pnl / g.cost).toFixed(4) : null; g.pnl = Math.round(g.pnl); g.unreal = Math.round(g.unreal); delete g.cost; }
+  return L;
+}
+export const fmtLedger = (L, usd = v => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US")}`) => Object.entries(MODELS).filter(([k]) => L?.[k]).map(([k, lab]) => { const g = L[k];
+  return `${lab}: ${g.n} işlem${g.n ? ` · isabet %${Math.round(g.win / g.n * 100)} · gerçekleşen ${usd(g.pnl)}${g.ret != null ? ` (${g.ret >= 0 ? "+" : "−"}%${Math.abs(g.ret * 100).toFixed(1)})` : ""}` : ""} · açık ${usd(g.unreal)}`; });
 // Boyut (adet): hesabın risk payı ÷ hisse başı risk, en çok maxPos·equity değerinde
 export function qtyFor(equity, price, stop, risk, maxPos) {
   if (!(equity > 0 && price > 0 && stop > 0 && price > stop)) return 0;
   return Math.max(0, Math.floor(Math.min(equity * risk / (price - stop), equity * maxPos / price)));
 }
 
-export async function buyBracket(sym, qty, stop, target) {
+export async function buyBracket(sym, qty, stop, target, cid = null) {
   return call("POST", "/v2/orders", {
-    symbol: sym, qty: String(qty), side: "buy", type: "market", time_in_force: "gtc",
+    symbol: sym, qty: String(qty), side: "buy", type: "market", time_in_force: "gtc", ...(cid ? { client_order_id: cid } : {}),
     order_class: "bracket", take_profit: { limit_price: +target.toFixed(2) }, stop_loss: { stop_price: +stop.toFixed(2) },
   });
 }
@@ -94,16 +125,18 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
   // Süre dolanlar (braket hâlâ açıksa) → kapat
   for (const [sym, p] of Object.entries(st.paper.pos)) {
     if (!held.has(sym)) { delete st.paper.pos[sym]; continue; }   // stop/hedef zaten kapattı
-    if (tradingDays(p.d, today) >= hold && await closePosition(sym)) { lines.push(`📕 ${sym} kapatıldı (${hold} işlem günü doldu)`); delete st.paper.pos[sym]; }
+    if (tradingDays(p.d, today) < hold) continue;
+    await cancelLegs(sym, p.qty); const o = await safeSell(sym, p.qty, `hs-s-${sym}-${today}`.slice(0, 48));   // yalnız KENDİ adedi (Model 10 lotuna dokunmaz)
+    if (o) { lines.push(`📕 ${sym} ${o.qty} adet satıldı (${hold} işlem günü doldu)`); if (o.qty >= p.qty) delete st.paper.pos[sym]; else p.qty -= o.qty; }
   }
   // Yeni AL'ler
   for (const s of newAls) {
-    if (held.has(s.sym) || st.paper.pos[s.sym] || !s.stopLoss || !s.target1) continue;
+    if (held.has(s.sym) || st.paper.pos[s.sym] || st.aimPaper?.lots?.some(l => l.sym === s.sym) || !s.stopLoss || !s.target1) continue;   // Model 10 lotu (dolmamış olsa da) → alma
     let qty = qtyFor(+acc.equity, s.price, s.stopLoss, risk, maxPos);
     qty = Math.min(qty, Math.floor(Math.max(0, cash) / s.price));               // NAKİT KORUMASI: marjine (eksi nakde) girme
     if (qty < 1) continue;
     cash -= qty * s.price;
-    const o = await buyBracket(s.sym, qty, s.stopLoss, s.target1);
+    const o = await buyBracket(s.sym, qty, s.stopLoss, s.target1, `hs-b-${s.sym}-${today}`.slice(0, 48));
     if (o?.id) paperState.est[o.id] = qty * s.price;
     if (o) { st.paper.pos[s.sym] = { d: today, qty, px: s.price }; lines.push(`🟢 ${s.sym} ${qty} adet alındı (~$${Math.round(qty * s.price).toLocaleString("en-US")}) · stop $${s.stopLoss} · hedef $${s.target1}`); }
   }
@@ -121,7 +154,8 @@ export async function paperSummary(st) {
   for (const p of ps) L.push(`• ${p.symbol} ${p.qty} adet · K/Z ${(+p.unrealized_plpc * 100).toFixed(1)}% ($${Math.round(+p.unrealized_pl)})`);
   if (!ps.length) L.push("Açık pozisyon yok.");
   const m = st.paperM, mu = st.paperMu, T = st.paperTier, pc = v => `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`;   // site ile aynı
-  if (m) L.push(`📏 ${m.n} gün: getiri ${pc(m.ret)} ↔ risksiz ${pc(m.rf)} (faiz üstü ${pc(m.ex)}) · Sharpe ${m.sharpe ?? "—"} · Sortino ${m.sortino ?? "—"} · en büyük düşüş ${pc(m.mdd)}${m.roc != null ? ` · kullanılan sermayeye göre ${pc(m.roc)}` : ""}`);
-  if (mu?.n || T) L.push([mu?.n ? `⚙️ mekanik uyum %${Math.round(mu.ok / mu.n * 100)} (${mu.n} işlem)` : "", T ? `🪜 kademe ${["küçült ×0.5", "normal ×1", "büyüt ×1.5"][T.tier]}${T.n < 30 ? ` (${T.n}/30 sonuç)` : ""}` : ""].filter(Boolean).join(" · "));
+  if (m) L.push(`📏 Hesap toplamı (3 model) ${m.n} gün: getiri ${pc(m.ret)} ↔ risksiz ${pc(m.rf)} (faiz üstü ${pc(m.ex)}) · Sharpe ${m.sharpe ?? "—"} · Sortino ${m.sortino ?? "—"}${m.n < 60 ? " (erken: < 60 gün)" : ""} · en büyük düşüş ${pc(m.mdd)}${m.roc != null ? ` · kullanılan sermayeye göre ${pc(m.roc)}` : ""}`);
+  for (const x of fmtLedger(st.paperL)) L.push(`📒 ${x}`);
+  if (mu?.n || T || st.paperBk?.n) L.push([mu?.n ? `⚙️ dolum kayması ≤ %1: %${Math.round(mu.ok / mu.n * 100)} (${mu.n} işlem)` : "", st.paperBk?.n ? `🧷 braket açık %${Math.round(st.paperBk.ok / st.paperBk.n * 100)} (${st.paperBk.n} pozisyon)` : "", T ? `🪜 kademe ${["küçült ×0.5", "normal ×1", "büyüt ×1.5"][T.tier]}${T.n < 30 ? ` (${T.n}/30 sonuç)` : ""}` : ""].filter(Boolean).join(" · "));
   return L.join("\n");
 }

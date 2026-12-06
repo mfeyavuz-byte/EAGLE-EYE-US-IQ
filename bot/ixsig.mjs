@@ -17,7 +17,7 @@ export function ixAgg(T, B = [], split = IXSIG.SPLIT) {
   const pl = sampleP95(B.map(x => x.f), r.length);
   return { n: r.length, win: r.length ? +(r.filter(x => x > 0).length / r.length).toFixed(3) : null, avg: avg(r), pl,
     tr: { n: tr.length, avg: avg(tr), base: btr }, te: { n: te.length, avg: avg(te), base: bte },
-    pass: tr.length >= IXSIG.MIN_N && te.length >= IXSIG.MIN_N && avg(tr) > 0 && avg(te) > 0 && avg(tr) > (btr ?? 0) && avg(te) > (bte ?? 0) && (pl == null || avg(r) > pl) };
+    pass: tr.length >= IXSIG.MIN_N && te.length >= IXSIG.MIN_N && avg(tr) > 0 && avg(te) > 0 && avg(tr) > (btr ?? 0) && avg(te) > (bte ?? 0) && pl != null && avg(r) > pl };   // plasebo ölçülemezse kanıt yetersiz → geçmez
 }
 // Canlı sinyal (günlük mum): AL / SAT / NÖTR + güven, stop, hedef, haftalık trend
 export async function ixSignals() {

@@ -52,11 +52,15 @@ for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) &&
 const done = book.filter(x => x.res && x.res !== "YOK" && x.ret != null);
 for (const x of done) { const s = shadowExits(x, R[x.sym]); if (s) x.sx = s; }      // gölge çıkışlar: 3R hedef · gap dibi stop · MACD zayıflama
 // Dağıtım günü eşiği (5/6/7): etiketli en çok kötüleşen eşik seçilir (her iki taraf ≥ 20) → canlı VK.DIST_N
-const am = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null), dist = { byN: {} };
-for (const N of [5, 6, 7]) { const y = done.filter(x => x.dr && x.dr.dist >= N && !x.dr.ftd).map(x => x.ret), n = done.filter(x => x.dr && !(x.dr.dist >= N && !x.dr.ftd)).map(x => x.ret);
+// SEÇİM ↔ SON TEST: eşik ilk 2/3'te (tarih sırası) seçilir, son 1/3 yalnız rapor (ho) — test seçime girmez · 3 deneme
+const am = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null), dist = { byN: {}, trials: 3 };
+const dOrd = done.map(x => x.d).sort(), cut = dOrd[Math.floor(dOrd.length * 2 / 3)] || "9999", sel = done.filter(x => x.d < cut), hold = done.filter(x => x.d >= cut);
+dist.cut = cut;
+for (const N of [5, 6, 7]) { const on = x => x.dr && x.dr.dist >= N && !x.dr.ftd, ho = { y: am(hold.filter(on).map(x => x.ret)), n: am(hold.filter(x => x.dr && !on(x)).map(x => x.ret)), ny: hold.filter(on).length };
+  const y = sel.filter(x => x.dr && x.dr.dist >= N && !x.dr.ftd).map(x => x.ret), n = sel.filter(x => x.dr && !(x.dr.dist >= N && !x.dr.ftd)).map(x => x.ret);
   const fy = done.filter(x => x.dr && x.dr.dist >= N).map(x => x.ret), fn = done.filter(x => x.dr && !(x.dr.dist >= N)).map(x => x.ret);   // takip günü silmesi YOK varyantı
   const days = spy.slice(-252).map((_, k) => distRegime(spy, spy.length - 252 + k)).filter(Boolean);                        // son 1 yıl SPY günlerinde tetiklenme oranı
-  dist.byN[N] = { y: { n: y.length, avg: am(y) }, n: { n: n.length, avg: am(n) }, nf: { y: { n: fy.length, avg: am(fy) }, n: { n: fn.length, avg: am(fn) } },
+  dist.byN[N] = { y: { n: y.length, avg: am(y) }, n: { n: n.length, avg: am(n) }, ho, nf: { y: { n: fy.length, avg: am(fy) }, n: { n: fn.length, avg: am(fn) } },
     rate: +(days.filter(r => r.dist >= N && !r.ftd).length / Math.max(1, days.length)).toFixed(3), rateNf: +(days.filter(r => r.dist >= N).length / Math.max(1, days.length)).toFixed(3) }; }
 const ok = Object.entries(dist.byN).filter(([, v]) => v.y.n >= 20 && v.n.n >= 20).sort((a, b) => (b[1].n.avg - b[1].y.avg) - (a[1].n.avg - a[1].y.avg));
 dist.best = ok.length ? +ok[0][0] : 5;
@@ -73,7 +77,7 @@ const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100)
 console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse`);
 for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)} · plasebo ${p(s.pl)} · 3 dönem ${s.t3 ?? "—"}`); }
 if (K.so) console.log(`Kademeli kâr: ${p(K.so.base)} ↔ ${p(K.so.alt)}`);
-console.log(`Dağıtım günü eşiği: ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)} (günlerin %${Math.round(v.rate * 100)}'i)`).join(" · ")} → seçilen ${dist.best}`);
+console.log(`Dağıtım günü eşiği (seçim < ${dist.cut}): ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)} (günlerin %${Math.round(v.rate * 100)}'i)`).join(" · ")} → seçilen ${dist.best} · son test (seçime girmedi): ${p(dist.byN[dist.best].ho.y)} ↔ ${p(dist.byN[dist.best].ho.n)} (${dist.byN[dist.best].ho.ny} fikir) · 3 deneme`);
 console.log(`Takip günü silmesi olmadan: ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.nf.y.n} ${p(v.nf.y.avg)} ↔ ${v.nf.n.n} ${p(v.nf.n.avg)} (günlerin %${Math.round(v.rateNf * 100)}'i)`).join(" · ")}`);
 if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
 for (const [k, lab] of [["r3", "3R hedef"], ["gs", "Gap dibi stop"], ["mh", "MACD zayıflama çıkışı"]]) if (K.sx?.[k]) console.log(`${lab} (gölge): ${K.sx[k].n} · ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}`);

@@ -75,6 +75,10 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Paylaşılan hesap nakdi** (2026-12-06): aynı Alpaca hesabında birden çok model → yalnız `cash` yetmez (bekleyen emir düşmez) → her alım `freeCash()` (paper.mjs) üzerinden; yeni alıcı eklersen de.
 - **Sessiz araştırma işi** (2026-12-07): araştırma betiği veri yokken / yazamayınca exit 0 → iş yeşil, sonuç canlıya hiç ulaşmaz (vkbf 12-06'dan beri) → gist'e yazan her betik veri yok / yazılamadı durumunda `process.exit(1)`; canlı tarafı yükleme durumunu yayınlasın (vk.bfSt), cd 'bekleniyor'u sorun say.
 - **Söz ≠ kod** (2026-12-07): defterde "kural bir kez sorulur" yazıp kodda kendiliğinden canlıya alma → her karar satırı için kodda karşılığını test et (gateLive testi).
+- **Ölçülemeyen = geçti** (2026-12-07): kapıda `null` (plasebo/3 dönem hesaplanamadı) başarı sayılıyordu → kanıt metriği yoksa sonuç "kanıt yetersiz", geçiş YOK (gateOk testi).
+- **Testte seçim** (2026-12-07): eşik/alt grup/varyant son test setinde seçilirse test bağımsız değildir → eğitim → doğrulama (seçim) → son test (yalnız rapor); deneme sayısı (`trials`) yazılır.
+- **Düz karıştırma + kümelenme** (2026-12-07): aynı güne düşen / örtüşen ufuklu kayıtlarda etiket düz karıştırılırsa şans aralığı dar çıkar → `circOf` ile dairesel (tarih bloğu) plasebo. Sentetik testte tam periyodik etiket (i % 2) dairesel plaseboyu yanıltır → düzensiz desen kullan.
+- **Ortak hesapta satış** (2026-12-07): `DELETE /positions` diğer modelin lotunu da kapatır, sonra onun satışı açığa satış olur → satış yalnız `safeSell` (kendi adedi ∧ serbest adet).
 
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").

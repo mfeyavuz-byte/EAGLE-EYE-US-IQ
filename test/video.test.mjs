@@ -50,10 +50,12 @@ test("🎬 giriş etiketleri, mum etiketi ileriye bakmaz, kademeli kâr alma gö
 
 test("🎬 karne bölmesi → canlı kural: olumsuz kötüyse, olumlu iyiyse; not yalnız canlı kural", () => {
   const now = Date.parse("2026-12-06");
-  const bk = [...Array(25)].map(() => ({ vt: ["uzama"], ret: -0.03, res: "STOP", d: "2026-11-20" })).concat([...Array(25)].map(() => ({ vt: ["rs80"], ret: 0.04, res: "HEDEF", d: "2026-11-20", ret3: 0.05 })));
+  const dd = i => new Date(now - (i * 3.5 + 1) * 864e5).toISOString().slice(0, 10);       // 175 güne yayılmış, dönüşümlü (aynı güne yığılmış örnek = kanıt yetersiz)
+  const bk = [...Array(50)].map((_, i) => ((i * 7) % 11 < 5 ? { vt: ["uzama"], ret: -0.03, res: "STOP", d: dd(i) } : { vt: ["rs80"], ret: 0.04, res: "HEDEF", d: dd(i), ret3: 0.05 }));
+  assert.ok(!V.vkLive(V.vkSplit(bk.map(t => ({ ...t, d: "2026-11-20" })), 180, now).split).size);   // hepsi aynı gün → plasebo ölçülemez → canlı yok
   const K = V.vkSplit(bk, 180, now), L = V.vkLive(K.split);
   assert.ok(L.has("uzama") && L.has("rs80") && !L.has("fincan"));
-  assert.equal(K.so.n, 25); assert.equal(K.so.alt, 0.05);
+  assert.equal(K.so.n, bk.filter(t => t.ret3).length); assert.equal(K.so.alt, 0.05);
   assert.equal(V.vkNote(["uzama", "fincan"], L), "ℹ️ Uzama (50g ort. + 7 ATR)");
   assert.match(V.fmtVkKarne(K, L), /✅ RS ≥ 80/);
 });
@@ -107,8 +109,9 @@ test("🔁 geriye dönük birleşim + vx + ATR iz süren stop + sektör RS + mak
   const t0 = Date.parse("2026-12-09T13:30:00Z");
   assert.ok(Z.zsTags({ sym: "X", ts: t0 - 20 * 3600e3, ivr: 0.1 }, { macro: [t0] }).includes("makro"));
   assert.ok(Z.zsTags({ sym: "X", ts: t0 - 20 * 3600e3, ivr: 0.1 }, {}).includes("ucuziv"));
-  const sp = { ucuziv: { y: { n: 25, avg: 0.2 }, n: { n: 25, avg: 0.05 } }, makro: { y: { n: 25, avg: -0.2 }, n: { n: 25, avg: 0.05 } } };
+  const sp = { ucuziv: { y: { n: 25, avg: 0.2 }, n: { n: 25, avg: 0.05 }, pl: 0.05, t3: true }, makro: { y: { n: 25, avg: -0.2 }, n: { n: 25, avg: 0.05 }, pl: 0.05, t3: true } };
   const L = Z.zsLive(sp); assert.ok(L.has("ucuziv") && L.has("makro"));
+  assert.equal(Z.zsLive({ ucuziv: { ...sp.ucuziv, t3: null } }).has("ucuziv"), false);   // 3 dönem ölçülemedi → kanıt yetersiz
   const x = Z.zsApply({ score: 0 }, ["ucuziv", "makro"], L); assert.deepEqual([x.info, x.good, x.score], [["makro"], ["ucuziv"], 0]);
 });
 
@@ -117,8 +120,9 @@ test("🥇 vadeli son seans (5 dk, boşluk doldurma) + endeks sinyali karnesi pa
   const t = Date.UTC(2026, 11, 3, 22), b = [{ ts: t - 3600e3, close: 1 }, { ts: t, close: 2 }, { ts: t + 300e3, close: 3 }, { ts: t + 900e3, close: 4 }];
   assert.deepEqual(lastSession(b).map(x => x.close), [2, 3, 3, 4]);                      // seans arası atlanır, eksik 5 dk önceki kapanışla dolar
   const T = [...Array(12)].map((_, i) => ({ d: i < 6 ? "2015-01-01" : "2021-01-01", ret: 0.02 })).concat([...Array(12)].map((_, i) => ({ d: i < 6 ? "2015-01-02" : "2021-01-02", ret: 0.01 })));
-  const B = [{ d: "2015-01-01", f: 0.01 }, { d: "2021-01-01", f: 0.01 }];
-  assert.equal(ixAgg(T, B).pass, true); assert.equal(ixAgg(T, [{ d: "2015-01-01", f: 0.05 }, { d: "2021-01-01", f: 0.01 }]).pass, false);
+  const B = [...Array(60)].map((_, i) => ({ d: i < 30 ? "2015-01-01" : "2021-01-01", f: 0.01 }));
+  assert.equal(ixAgg(T, B).pass, true); assert.equal(ixAgg(T, B.map(x => (x.d < "2020" ? { ...x, f: 0.05 } : x))).pass, false);
+  assert.equal(ixAgg(T, B.slice(0, 2)).pass, false);                                     // plasebo ölçülemez → kanıt yetersiz
 });
 
 test("🦾 /endeks metni: trend yukarıda AL → trend filtreli karne, SAT bilgi; kısa sürüm haftalık özete", async () => {

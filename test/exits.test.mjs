@@ -95,3 +95,40 @@ test("🛡️ eşzamanlı: hisse modeli + opsiyon aynı hesapta — bekleyen emi
   assert.equal(freeOf({ ...acc, non_marginable_buying_power: "5000" }, BPR.GROSS, 0), 5000);
   assert.ok(freeOf({ equity: "100000", cash: "95000", long_market_value: "0" }, BPR.GROSS, 95000) === 0);   // hiçbir senaryoda eksi nakit yok
 });
+
+test("🚫 ortak hesapta açığa satış yok: satış adedi kendi adedi ve pozisyondaki serbest adetle sınırlı", async () => {
+  const { sellQty } = await import("../bot/paper.mjs");
+  assert.equal(sellQty(10, null), 0);                                                    // pozisyon yok (başkası kapattı) → satış yok
+  assert.equal(sellQty(10, { qty: "0", qty_available: "0" }), 0);
+  assert.equal(sellQty(10, { qty: "-5", qty_available: "-5" }), 0);                      // eksi (açık) pozisyon → asla satış
+  assert.equal(sellQty(10, { qty: "25", qty_available: "25" }), 10);                     // ortak pozisyon: yalnız kendi adedi
+  assert.equal(sellQty(10, { qty: "25", qty_available: "6" }), 6);                       // diğer modelin braket bacağı adet tutuyor → serbest kadar
+  assert.equal(sellQty(10, { qty: "4" }), 4);
+  for (const own of [0, 1, 7, 100]) for (const q of [0, 3, 50]) assert.ok(sellQty(own, { qty: String(q), qty_available: String(q) }) <= q);
+});
+
+test("📒 model defteri: ortak hesap emirleri modele ayrılır (braket bacağı = Hisse AL, m10- = Model 10, opsiyon ×100) + braket uyumu", async () => {
+  const { modelLedger, fmtLedger, bracketOk } = await import("../bot/paper.mjs");
+  const o = (sym, side, q, px, t, extra = {}) => ({ symbol: sym, side, filled_qty: String(q), filled_avg_price: String(px), filled_at: t, ...extra });
+  const orders = [
+    o("AAA", "buy", 10, 100, "2026-12-01T15:00:00Z", { client_order_id: "hs-b-AAA", legs: [o("AAA", "sell", 10, 110, "2026-12-03T15:00:00Z"), { symbol: "AAA", side: "sell", filled_qty: "0" }] }),
+    o("AAA", "buy", 5, 101, "2026-12-01T16:00:00Z", { client_order_id: "m10-b-AAA" }),          // aynı hisse, Model 10 — Hisse AL ile karışmaz
+    o("AAA", "sell", 5, 99, "2026-12-04T15:00:00Z", { client_order_id: "m10-s-AAA" }),
+    o("X1", "buy", 2, 1.5, "2026-12-01T15:00:00Z", { asset_class: "us_option" }), o("X1", "sell", 2, 2.5, "2026-12-02T15:00:00Z", { asset_class: "us_option" }),
+  ];
+  const L = modelLedger(orders, [{ symbol: "BBB", unrealized_pl: "40" }, { symbol: "CCC", unrealized_pl: "-15" }], new Set(["CCC"]));
+  assert.deepEqual([L.hisse.n, L.hisse.pnl, L.hisse.ret, L.hisse.unreal], [1, 100, 0.1, 40]);
+  assert.deepEqual([L.m10.n, L.m10.pnl, L.m10.unreal], [1, -10, -15]);
+  assert.deepEqual([L.opsiyon.n, L.opsiyon.pnl], [1, 200]);
+  assert.match(fmtLedger(L).join(" | "), /Hisse AL: 1 işlem · isabet %100 · gerçekleşen \+\$100 \(\+%10\.0\) · açık \+\$40/);
+  const oo = [{ symbol: "AAA", side: "sell", stop_price: "95" }, { symbol: "AAA", side: "sell", limit_price: "120" }, { symbol: "BBB", side: "sell", stop_price: "9" }];
+  assert.equal(bracketOk("AAA", oo), true); assert.equal(bracketOk("BBB", oo), false);   // hedef emri yok → uyumsuz
+});
+
+test("🔍 ani hareket giriş farkı: canlı giriş (IEX) ↔ birleşik 1 dk mum, R cinsinden; karnede satır", async () => {
+  const { settleOne, fmtIdeaReport } = await import("../bot/ideabook.mjs");
+  const t0 = Date.parse("2026-12-04T15:00:00Z"), bars = [0, 1, 2].map(k => ({ ts: t0 + k * 60e3, open: 100, high: 100.2, low: 99.9, close: 100 }));
+  const it = { sym: "X", dir: "C", ts: t0 + 10e3, hor: 3, S: 100.5, stop: 99.5, target: 102.5 };   // IEX girişi birleşik kapanıştan 0.5 yukarıda (aleyhte), R = 1
+  settleOne(it, bars, t0 + 600e3); assert.equal(it.dS, 0.5);
+  assert.match(fmtIdeaReport({ fast: { ideas: [{ ...it, src: "fast" }] } }, t0 + 864e5), /Giriş farkı \(canlı IEX ↔ birleşik 1 dk\), 1 fikir: ort\. 0\.50R/);
+});

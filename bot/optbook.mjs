@@ -68,7 +68,7 @@ export function optStats(book, now = Date.now()) {
   const agg = xs => (xs.length ? { n: xs.length, real: xs.filter(o => o.rret != null).length, win: +(xs.filter(o => val(o) > 0).length / xs.length).toFixed(3), avg: +(xs.reduce((s, o) => s + val(o), 0) / xs.length).toFixed(4),
     aw: mean(xs.map(val).filter(v => v > 0)), al: mean(xs.map(val).filter(v => v <= 0)) } : { n: 0, real: 0, win: null, avg: null });
   const by = (xs, f) => { const g = {}; for (const o of xs) { const k = f(o); if (k != null) (g[k] ||= []).push(o); } return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, agg(v)])); };
-  return { all: agg(main), hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)), ivhvb: by(main, o => ivhvBucket(o.ivhv)), zsb: zsSplit(main.map(o => ({ zs: o.zs, v: val(o) }))), slip: (s => (s.length ? { n: s.length, avg: +(s.reduce((a, v) => a + v, 0) / s.length).toFixed(4) } : null))(book.filter(o => o.slip != null && Date.parse(o.d) >= now - 90 * 864e5).map(o => o.slip)),
+  return { all: agg(main), hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)), ivhvb: by(main, o => ivhvBucket(o.ivhv)), zsb: zsSplit(main.map(o => ({ zs: o.zs, v: val(o), t: o.d }))), slip: (s => (s.length ? { n: s.length, avg: +(s.reduce((a, v) => a + v, 0) / s.length).toFixed(4) } : null))(book.filter(o => o.slip != null && Date.parse(o.d) >= now - 90 * 864e5).map(o => o.slip)),
     open: book.filter(o => !o.res && !o.shadow).length, last: main.slice(-6).reverse().map(o => ({ sym: o.sym, dir: o.dir, src: o.src, res: o.res, ret: val(o), real: o.rret != null })) };
 }
 // Öğrenme: kaynağın ölçülmüş sonucu → puan katkısı (yeterli örnek yoksa 0) · çok kötüyse "durdur"

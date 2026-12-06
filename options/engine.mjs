@@ -36,8 +36,8 @@ export const OCFG = {
   // Canlı /spotkarne ölçülenden kötü çıkarsa düşürülür.
   DIR_TRUST: +(process.env.OPT_DIR_TRUST || 1),
   // KULLANICI KURALI: yalnızca opsiyon ALIMI (long call / long put). Hiçbir bacağı satış olan yapı önerilmez —
-  // kredili spread, iron condor ve borçlu spread'ler (ikinci bacağı satış) dahil. OPT_LONG_ONLY=0 ile eski matris.
-  LONG_ONLY: process.env.OPT_LONG_ONLY !== "0",
+  // kredili spread, iron condor ve borçlu spread'ler (ikinci bacağı satış) dahil. 🔒 DEĞİŞMEZ: ortam değişkeniyle kapatılamaz (sabit true).
+  LONG_ONLY: true,
   // PUT ALIMI AÇIK (kullanıcı kuralı: yalnız SATIŞ/short yasak; long call ve long put serbest).
   // SAT seçimlerinde long put önerilir; yönetilen işlem simülasyonu + Kelly elemesi her fikre ayrıca uygulanır.
   // (Not: ilk opsiyon testinde SAT → put boğa piyasasında zarardaydı; canlı karne ve kalibrasyon bunu izler.)
@@ -156,8 +156,8 @@ export async function analyzeOptions(sym, { spot, daily, r, hist = null, top = 3
         ev: e.ev, evVol, evDir: e.ev - evVol, evAdj, pop: e.pop, cvar5: e.cvar5, popMkt: m.pop, edge: e.ev / c.maxLoss, edgeAdj: evAdj / c.maxLoss });
     }
   }
-  // İkinci emniyet: yalnız-alım modunda satış bacağı içeren hiçbir yapı listeye giremez.
-  if (OCFG.LONG_ONLY) for (let k = pre.length - 1; k >= 0; k--) if (pre[k].legs.some(l => l.side < 0)) pre.splice(k, 1);
+  // İkinci emniyet (KOŞULSUZ): satış bacağı içeren hiçbir yapı listeye giremez — ayar ne olursa olsun çalışma anında reddedilir.
+  for (let k = pre.length - 1; k >= 0; k--) if (pre[k].legs.some(l => l.side < 0)) { console.error(`[🔒 yalnız ALIM] ${pre[k].name || "yapı"} reddedildi (satış bacağı)`); pre.splice(k, 1); }
 
   // YÖNETİLEN İŞLEM: vade-sonu avantajı en iyi SIM_TOP aday, mesajdaki kurallarla gün gün simüle edilir.
   // Eleme ve sıralama BUNA göre: yönetilen EV (yön payı güven oranıyla) ≥ %MIN_EDGE·maks zarar, Kelly > 0;

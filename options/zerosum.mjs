@@ -17,7 +17,7 @@
 // ve sıralamada geri iter ("temkinli ol ama kaldırma"). Yalnız spread kuralı kesintidir → baştan canlı ve fikri eler.
 // YALNIZ ALIM: hiçbir kural opsiyon satışı / yazma / spread kurma önermez.
 
-import { gate, gateOk } from "../bot/gate.mjs";
+import { gate, gateOk, circOf, GATE, trialNote } from "../bot/gate.mjs";
 export const ZS = {
   VRP_HI: 1.4, ITM_DELTA: 0.7,
   SPREAD_MAX: 0.08, SI_HI: 0.2,
@@ -173,11 +173,13 @@ export function zsBars(r) {
   return { adaT: isl(true), adaB: isl(false), r200: m < m0 && c <= m && c >= m * 0.97 };
 }
 // KARNE BÖLMESİ: kitap [{ zs:[...], v }] → her kural için etiketli / etiketsiz { n, avg, win }
-export function zsSplit(items) {
+// items: [{ zs, v, t (tarih/ts — tarih bloğu plasebosu için) }] · days: getiri ufku (ani hareket 1, opsiyon fikri 35)
+export function zsSplit(items, days = 35) {
   const agg = xs => (xs.length ? { n: xs.length, avg: +(xs.reduce((s, x) => s + x.v, 0) / xs.length).toFixed(4), win: +(xs.filter(x => x.v > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null });
-  const ok = (items || []).filter(x => num(x?.v) != null);
+  const tm = x => (typeof x.t === "number" ? x.t : Date.parse(x.t || "")), ok = (items || []).filter(x => num(x?.v) != null).sort((a, b) => (tm(a) || 0) - (tm(b) || 0));
+  const circ = ok.every(x => Number.isFinite(tm(x))) ? circOf(ok.map(tm), days) : 0;
   return Object.fromEntries(Object.keys(ZS_RULES).map(k => [k, { y: agg(ok.filter(x => (x.zs || []).includes(k))), n: agg(ok.filter(x => !(x.zs || []).includes(k))),
-    ...gate(ok.map(x => ({ tag: (x.zs || []).includes(k), v: x.v })), ZS_POS.has(k) ? 1 : -1) }]));
+    ...gate(ok.map(x => ({ tag: (x.zs || []).includes(k), v: x.v })), ZS_POS.has(k) ? 1 : -1, GATE.R, 7, circ) }]));
 }
 // Canlı kurallar: spread her zaman · diğerleri yalnız ölçülünce (etiketliler anlamlı biçimde kötü)
 export function zsLive(split, gap = ZS.LIVE_GAP, L = new Set(ZS_ALWAYS)) {
@@ -194,11 +196,11 @@ export const fmtZs = (tags, live = new Set()) => (tags?.length ? " · ♟ " + ta
 // Telegram /sifir ve site: kural karnesi
 export function fmtZsKarne(split, live, fsplit = null) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-  return ["♟ SIFIR TOPLAM KURALLARI (son 90 gün · etiketli ↔ etiketsiz)", ...Object.entries(ZS_RULES).map(([k, lab]) => {
+  return ["♟ SIFIR TOPLAM KURALLARI (son 90 gün · etiketli ↔ etiketsiz)", split ? trialNote(split) : null, ...Object.entries(ZS_RULES).map(([k, lab]) => {
     const s = split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     const f = fsplit?.[k], r = v => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}R`);
     return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${f?.y?.n ? ` · ani hareket ${f.y.n} ${r(f.y.avg)} ↔ ${f.n.n} ${r(f.n.avg)}` : ""}`;
-  }), "✅ canlı (olumsuz kural bilgi olur · ucuz oynaklık teyit; fikir silinmez) · ℹ️ ölçülüyor (≥ 20 örnek, ≥ 5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · yalnız ALIM"].join("\n");
+  }), "✅ canlı (olumsuz kural bilgi olur · ucuz oynaklık teyit; fikir silinmez) · ℹ️ ölçülüyor (≥ 20 örnek, ≥ 5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · yalnız ALIM"].filter(Boolean).join("\n");
 }
 // Bağlam: yayındaki piyasa dosyasından (readMarket) — idxp: { SPY:{ S, pc, gs, skew, pinK, pinDte } } · news · zs.live
 export function zsCtx(M = {}, nyMin = null) {

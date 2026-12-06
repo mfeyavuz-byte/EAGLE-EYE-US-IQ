@@ -3,7 +3,7 @@
 Proje: EAGLE EYE: US IQ — ABD hisse + opsiyon botu (GitHub Actions döngüsü) + PWA sitesi (GitHub Pages). Ayrıntılı harita: `PROJECT.md`.
 
 ## Değişmezler (bozan değişiklik kabul edilmez)
-1. Opsiyon yalnız ALIM: uzun CALL / uzun PUT. Opsiyon satışı, yazma, kredi spread, açığa satış önerisi YOK (`OPT_LONG_ONLY`).
+1. Opsiyon yalnız ALIM: uzun CALL / uzun PUT. Opsiyon satışı, yazma, kredi spread, açığa satış önerisi YOK (`options/engine.mjs` LONG_ONLY sabit + koşulsuz red; paper satışı yalnız `safeSell`, kendi adedi kadar).
 2. Önce ölç, sonra aç: yeni sinyal canlıya ancak walk-forward (öğrenme/test ayrımı, maliyet sonrası pozitif) geçince girer; geçmeyen "ℹ bilgi" etiketiyle gider.
 3. Site = Telegram eşitliği: `sendTG(text, { panel: "tür" })` ile giden her tür sitede `LAB` + `block(feed, "tür", …)` ile görünür; `PUSH_CATS` = `NCATS`. `test/parity.test.mjs`.
 4. Gizlilik: depo HERKESE AÇIK. Token/anahtar/abonelik uç noktası/hesap büyüklüğü/pozisyon (Alpaca paper hariç) koda, gist'e, panele yazılmaz. Kullanıcı e-postası hiçbir dış isteğe girmez.
@@ -29,3 +29,10 @@ Commit için tek komut: `tools/yayinla.sh "başlık" ["PROJECT.md notu"]` (sür�
 - Stop/hedef yönü: AL için stop < fiyat < hedef (`badStop` koruması).
 - Paper emirleri nakit sınırını aşmaz (marjin yok).
 - Metinler kısa Türkçe, yasal uyarı yok.
+
+## Ortak katman (modelden bağımsız — Claude, Codex, Gemini aynı kaynağı okur)
+- **Değişmezler:** bu dosya (yukarı) + `.claude/kilit.json` (yazı tipi, simge, yasak emoji) + `tools/check.mjs` (makine denetimi).
+- **Karar ve istek defteri:** `.claude/skills/oneri/ISTEKLER.md` (✅ yapıldı · ⏳ bekliyor · 💤 sonraya). Kodda karşılığı olmayan karar satırı yazılmaz.
+- **Kanıt şeması:** kural karnesi `{ y: {n, avg}, n: {n, avg}, pl, t3 }` (`bot/gate.mjs`: plasebo %95 tarih bloğuyla, 3 dönemin üçünde aynı yön; ölçülemeyen = kanıt yetersiz) · araştırma: eğitim → doğrulama (seçim) → son test (yalnız rapor) · `trials` deneme sayısı.
+- **Canlıya alma:** kanıt + kullanıcı onayı (`/kural KOD ac`). Model kendi başına canlıya almaz.
+- **Harita ve günlük:** `PROJECT.md`. `.claude/skills/` + `.claude/hooks/` yalnız Claude Code uyarlayıcısıdır; kural orada değil burada tanımlanır.

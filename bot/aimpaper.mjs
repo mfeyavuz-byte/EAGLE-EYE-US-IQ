@@ -2,7 +2,7 @@
 // çıkanlar yalnız Model 10'un aldığı adet kadar satılır). Getiri GERÇEK dolum fiyatlarıyla ölçülür.
 // Çakışma koruması: aynı hesaptaki "Hisse AL" paper modelinin tuttuğu hisse alınmaz (onun tam kapatması Model 10 lotunu silmesin);
 // o model de Model 10'un tuttuğu hisseyi almaz (Alpaca pozisyonunda görür).
-import { call, paperEnabled, freeCash } from "./paper.mjs";
+import { call, paperEnabled, freeCash, safeSell } from "./paper.mjs";
 
 export const AP = { PER: +(process.env.AIM_PAPER_PER || 2000) };
 const order = (symbol, qty, side, id) => call("POST", "/v2/orders", { symbol, qty: String(qty), side, type: "market", time_in_force: "day", client_order_id: id });
@@ -12,8 +12,9 @@ export async function aimRebalance(st, picks, pxOf, today, spotHeld = new Set())
   if (!paperEnabled() || !picks?.length) return [];
   const ap = (st.aimPaper ||= { lots: [], closed: [] }), keep = new Set(picks.map(p => p.sym)), lines = [];
   for (const l of ap.lots.filter(l => !keep.has(l.sym))) {
-    const o = await order(l.sym, l.qty, "sell", `m10-s-${l.sym}-${today}`.slice(0, 48));
-    if (o?.id) { ap.closed.push({ ...l, sellId: o.id, sd: today, sx: pxOf(l.sym) }); lines.push(`📕 ${l.sym} ×${l.qty} satıldı`); }
+    const o = await safeSell(l.sym, l.qty, `m10-s-${l.sym}-${today}`.slice(0, 48));        // adet pozisyondaki serbest adetle sınırlı → açığa satış olmaz
+    if (o) { ap.closed.push({ ...l, qty: o.qty, sellId: o.id, sd: today, sx: pxOf(l.sym) }); lines.push(`📕 ${l.sym} ×${o.qty} satıldı`); }
+    else if (!(await call("GET", `/v2/positions/${encodeURIComponent(l.sym)}`).catch(() => null))) lines.push(`ℹ️ ${l.sym} pozisyonu yok — satılmadı (açığa satış yok)`);
   }
   ap.lots = ap.lots.filter(l => keep.has(l.sym));
   let cash = await freeCash().catch(() => 0);                                 // alım gücü tavanı (bekleyen emir + brüt tavan)

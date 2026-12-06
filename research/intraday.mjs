@@ -5,7 +5,8 @@
 // Ölçüm: giriş mum kapanışı → 30 / 60 dk ufukta önce STOP / HEDEF (2R) / süre sonu → R.
 // Seçim: günlerin ilk %60'ı EĞİTİM, son %40'ı TEST. Kurulum × yön × ufuk × gün parçası × gün tipi grubu canlıya ancak
 //   EĞİTİMDE (n ≥ 30, ort ≥ +0.15R, t ≥ 2) VE TESTTE (n ≥ 15, ort ≥ +0.05R) geçerse alınır.
-// Model: eğitimde lojistik regresyon (kazanç = 30 dk R > 0); testte AUC ≥ 0.55 ise ve test eşiği kârlıysa kullanılır.
+// ÜÇ PARÇA (seçim yanlılığı yok): eğitim %50 · doğrulama %25 (eşik, alt grup ve model kararı burada) · son test %25 YALNIZ RAPOR (hiçbir seçime girmez).
+// Model: eğitimde lojistik regresyon (kazanç = 30 dk R > 0); doğrulamada AUC ≥ 0.55 ve doğrulama eşiği kârlıysa kullanılır.
 import { fetchChart } from "../data/yahoo.mjs";
 import { alpacaEnabled } from "../data/alpaca.mjs";
 import { nyParts } from "../data/market.mjs";
@@ -51,7 +52,7 @@ async function main() {
   let D;
   if (alpacaEnabled()) D = await alpaca5m(all, DAYS);
   else { D = {}; for (const s of all) D[s] = byDayYahoo(await fetchChart(s, "5m", "60d").catch(() => [])); }
-  const days = Object.keys(D.SPY || {}).sort(), split = Math.floor(days.length * 0.6);
+  const days = Object.keys(D.SPY || {}).sort(), s1 = Math.floor(days.length * 0.5), s2 = Math.floor(days.length * 0.75);
   const recs = [];
   for (const sym of SYMS) {
     const ranges = [];
@@ -72,7 +73,7 @@ async function main() {
           const key = `${c.name}|${c.dir}`;
           if (last[key] != null && i - last[key] < 6) continue;
           last[key] = i;
-          recs.push({ train: di < split, name: c.name, dir: c.dir, part: partOf(mins), dtg: dtGroup(dt, c.dir),
+          recs.push({ train: di < s1, ph: di < s1 ? "tr" : di < s2 ? "va" : "te", name: c.name, dir: c.dir, part: partOf(mins), dtg: dtGroup(dt, c.dir),
             r30: outcomeR(bars, i, c.dir, c.stop, 6), r60: outcomeR(bars, i, c.dir, c.stop, 12),
             r30b: outcomeR(bars, i, c.dir, c.stop, 6, 2, true), r60b: outcomeR(bars, i, c.dir, c.stop, 12, 2, true),
             x: features(bars, f, i, mins, c, { br, mb, pdc: lv.pdc, dATR, dt }) });
@@ -83,40 +84,44 @@ async function main() {
     }
   }
   // Kurulum × yön × ufuk × (gün parçası | tümü) × (gün tipi grubu | tümü) — walk-forward seçim
-  const allow = [], table = [];
+  const allow = [], table = []; let trials = 0;                                          // deneme defteri: sınanan kombinasyon sayısı
   for (const nd of [...new Set(recs.map(r => `${r.name}|${r.dir}`))]) for (const hor of [30, 60]) {
     const [name, dir] = nd.split("|"), R = r => (hor === 30 ? r.r30 : r.r60), base = recs.filter(r => `${r.name}|${r.dir}` === nd);
-    table.push({ k: `${name} ${dir === "C" ? "CALL" : "PUT"} ${hor}dk`, tr: st(base.filter(r => r.train).map(R)), te: st(base.filter(r => !r.train).map(R)) });
+    table.push({ k: `${name} ${dir === "C" ? "CALL" : "PUT"} ${hor}dk`, tr: st(base.filter(r => r.ph === "tr").map(R)), va: st(base.filter(r => r.ph === "va").map(R)), te: st(base.filter(r => r.ph === "te").map(R)) });
     for (const part of ["tümü", "sabah", "öğle", "öğleden sonra"]) for (const dtg of ["tümü", "lehte", "aleyhte", "yatay"]) {
       const sub = base.filter(r => (part === "tümü" || r.part === part) && (dtg === "tümü" || r.dtg === dtg));
-      const a = st(sub.filter(r => r.train).map(R)), b = st(sub.filter(r => !r.train).map(R));
-      if (a.n >= 30 && a.m >= 0.15 && a.t >= 2 && b.n >= 15 && b.m >= 0.05)
-        allow.push({ name, dir, hor, part, dtg, n: a.n + b.n, m: +b.m.toFixed(3), mTrain: +a.m.toFixed(3), t: +a.t.toFixed(2), w: +b.w.toFixed(3) });
+      const a = st(sub.filter(r => r.ph === "tr").map(R)), b = st(sub.filter(r => r.ph === "va").map(R)), c = st(sub.filter(r => r.ph === "te").map(R)); trials++;
+      if (a.n >= 30 && a.m >= 0.15 && a.t >= 2 && b.n >= 15 && b.m >= 0.05)                 // seçim yalnız eğitim + doğrulama; c (son test) yalnız rapor
+        allow.push({ name, dir, hor, part, dtg, n: a.n + b.n, m: +b.m.toFixed(3), mTrain: +a.m.toFixed(3), t: +a.t.toFixed(2), w: +b.w.toFixed(3), te: c.n ? { n: c.n, m: +c.m.toFixed(3), w: +c.w.toFixed(3) } : null });
     }
   }
   // Aynı kurulum/yön/ufuk "tümü/tümü" geçtiyse alt kırılımlar gereksiz
   const slim = allow.filter(a => (a.part === "tümü" && a.dtg === "tümü") || !allow.some(b => b.name === a.name && b.dir === a.dir && b.hor === a.hor && b.part === "tümü" && b.dtg === "tümü"));
   // Olasılık modeli
-  const trX = recs.filter(r => r.train), teX = recs.filter(r => !r.train);
+  const trX = recs.filter(r => r.ph === "tr"), vaX = recs.filter(r => r.ph === "va"), teX = recs.filter(r => r.ph === "te");
   let model = null;
-  if (trX.length >= 200 && teX.length >= 100) {
-    const w = fitLogit(trX.map(r => r.x), trX.map(r => (r.r30 > 0 ? 1 : 0)));
-    const p = teX.map(r => predLogit(w, r.x)), A = auc(p, teX.map(r => (r.r30 > 0 ? 1 : 0)));
+  if (trX.length >= 200 && vaX.length >= 60 && teX.length >= 60) {
+    const w = fitLogit(trX.map(r => r.x), trX.map(r => (r.r30 > 0 ? 1 : 0))), y = X => X.map(r => (r.r30 > 0 ? 1 : 0));
+    const pv = vaX.map(r => predLogit(w, r.x)), Av = auc(pv, y(vaX)), pt = teX.map(r => predLogit(w, r.x)), At = auc(pt, y(teX));
     let best = null;
-    for (const thr of [0.45, 0.5, 0.55, 0.6, 0.65]) {
-      const s = st(teX.filter((r, k) => p[k] >= thr).map(r => r.r30));
-      if (s.n >= 30 && (!best || s.m > best.m)) best = { thr, ...s };
+    for (const thr of [0.45, 0.5, 0.55, 0.6, 0.65]) {                                     // eşik DOĞRULAMADA seçilir
+      const s = st(vaX.filter((r, k) => pv[k] >= thr).map(r => r.r30)); trials++;
+      if (s.n >= 20 && (!best || s.m > best.m)) best = { thr, ...s };
     }
-    model = { w, auc: +A.toFixed(3), thr: best?.thr ?? null, testAvgR: best ? +best.m.toFixed(3) : null, testN: best?.n ?? 0, use: !!(A >= 0.55 && best && best.m > 0.05) };
+    const te = best ? st(teX.filter((r, k) => pt[k] >= best.thr).map(r => r.r30)) : null;   // son test: yalnız rapor
+    model = { w, auc: +Av.toFixed(3), aucTe: +At.toFixed(3), thr: best?.thr ?? null, valAvgR: best ? +best.m.toFixed(3) : null, testAvgR: te?.n ? +te.m.toFixed(3) : null, testN: te?.n ?? 0, use: !!(Av >= 0.55 && best && best.m > 0.05) };
   }
-  console.log(`SONUÇ — GÜN İÇİ KURULUMLAR · WALK-FORWARD (${src}, ${days.length} gün: eğitim ${split} · test ${days.length - split}; SPY+QQQ 5 dk; 1R = girişten stop'a)`);
-  for (const r of table.sort((a, b) => b.te.m - a.te.m)) console.log(`${r.k.padEnd(22)} eğitim n ${String(r.tr.n).padStart(4)} ${r.tr.m >= 0 ? "+" : ""}${r.tr.m.toFixed(2)}R t ${r.tr.t.toFixed(1)} · TEST n ${String(r.te.n).padStart(4)} ${r.te.m >= 0 ? "+" : ""}${r.te.m.toFixed(2)}R`);
-  console.log(slim.length ? "CANLIYA ALINAN (eğitim + testte geçen): " + slim.map(a => `${a.name} ${a.dir} ${a.hor}dk ${a.part}/${a.dtg} (test ${a.m >= 0 ? "+" : ""}${a.m}R)`).join(" · ")
-    : "CANLIYA ALINAN: yok — hiçbir kurulum hem eğitimde hem testte geçmedi.");
-  console.log(model ? `MODEL: test AUC ${model.auc} (0.5 = yazı-tura) · eşik ${model.thr ?? "—"} · eşik üstü test ort ${model.testAvgR ?? "—"}R (n ${model.testN}) → ${model.use ? "KULLANILIYOR" : "KULLANILMIYOR (yetersiz ayırt etme)"}` : "MODEL: veri yetersiz.");
+  const sg = v => `${v >= 0 ? "+" : ""}${v.toFixed(2)}R`;
+  console.log(`SONUÇ — GÜN İÇİ KURULUMLAR · ÜÇ PARÇA (${src}, ${days.length} gün: eğitim ${s1} · doğrulama ${s2 - s1} · son test ${days.length - s2} yalnız rapor; SPY+QQQ 5 dk; 1R = girişten stop'a) · ${trials} deneme`);
+  for (const r of table.sort((a, b) => b.va.m - a.va.m)) console.log(`${r.k.padEnd(22)} eğitim n ${String(r.tr.n).padStart(4)} ${sg(r.tr.m)} t ${r.tr.t.toFixed(1)} · doğrulama n ${String(r.va.n).padStart(4)} ${sg(r.va.m)} · son test n ${String(r.te.n).padStart(4)} ${sg(r.te.m)}`);
+  console.log(slim.length ? "CANLIYA ALINAN (eğitim + doğrulamada geçen; son test seçime girmedi): " + slim.map(a => `${a.name} ${a.dir} ${a.hor}dk ${a.part}/${a.dtg} (doğrulama ${sg(a.m)} · son test ${a.te ? `${sg(a.te.m)} n ${a.te.n}` : "—"})`).join(" · ")
+    : "CANLIYA ALINAN: yok — hiçbir kurulum hem eğitimde hem doğrulamada geçmedi.");
+  console.log(model ? `MODEL: doğrulama AUC ${model.auc} · son test AUC ${model.aucTe} (0.5 = yazı-tura) · eşik ${model.thr ?? "—"} · eşik üstü doğrulama ${model.valAvgR ?? "—"}R · son test ${model.testAvgR ?? "—"}R (n ${model.testN}) → ${model.use ? "KULLANILIYOR" : "KULLANILMIYOR (yetersiz ayırt etme)"}` : "MODEL: veri yetersiz.");
+  const tOk = slim.filter(a => a.te?.n >= 10), tPos = tOk.filter(a => a.te.m > 0).length;
+  console.log(`📒 Seçilim kontrolü: ${trials} denemeden ${slim.length} seçildi · son testte ölçülebilen ${tOk.length}, pozitif kalan ${tPos}${tOk.length ? ` (%${Math.round(tPos / tOk.length * 100)}; %50 altı = aşırı uyum işareti)` : ""}`);
   if (model?.use) console.log("Ağırlıklar: " + FEAT_NAMES.map((n, j) => `${n} ${model.w[j] >= 0 ? "+" : ""}${model.w[j]}`).join(" · "));
   // VARSAYIM TESTİ: aynı 5 dk mumda hedef + stop → STOP sayılıyor (ihtiyatlı). Ters varsayımla (HEDEF) canlıya alınanların test ortalaması
-  const sub = a => recs.filter(r => !r.train && r.name === a.name && r.dir === a.dir && (a.part === "tümü" || r.part === a.part) && (a.dtg === "tümü" || r.dtg === a.dtg));
+  const sub = a => recs.filter(r => r.ph === "te" && r.name === a.name && r.dir === a.dir && (a.part === "tümü" || r.part === a.part) && (a.dtg === "tümü" || r.dtg === a.dtg));
   const pool = slim.length ? slim.flatMap(a => sub(a).map(r => [a.hor === 30 ? r.r30 : r.r60, a.hor === 30 ? r.r30b : r.r60b])) : recs.map(r => [r.r30, r.r30b]);
   const amb = pool.filter(([x, y]) => x !== y).length, ambShare = pool.length ? amb / pool.length : 0;
   const mA = pool.length ? pool.reduce((s, [x]) => s + x, 0) / pool.length : 0, mB = pool.length ? pool.reduce((s, [, y]) => s + y, 0) / pool.length : 0;
@@ -125,11 +130,11 @@ async function main() {
   console.log(ambLine);
   // TELEGRAM ÖZETİ (kısa): yalnız canlıya alınanlar + model kararı
   const when = a => [a.part !== "tümü" ? a.part : null, a.dtg !== "tümü" ? { lehte: "trend yönünde", aleyhte: "trende karşı", yatay: "yatay günde" }[a.dtg] : null].filter(Boolean).join(", ");
-  console.log(["ÖZET", `🧪 Gün içi test (SPY/QQQ, ${days.length} gün; son ${days.length - split} gün hiç görülmeden sınandı)`,
-    ...(slim.length ? slim.map(a => `✅ ${a.dir === "C" ? "CALL" : "PUT"} — ${SETUP_LABEL[a.name]?.[a.dir] || a.name}${when(a) ? ` (${when(a)})` : ""}: isabet %${Math.round((a.w || 0) * 100)} · işlem başı ${a.m >= 0 ? "+" : ""}${a.m}R → canlıda`)
-      : ["❌ Hiçbir kurulum testi geçmedi → kurulum mesajı gönderilmeyecek."]),
+  console.log(["ÖZET", `🧪 Gün içi test (SPY/QQQ, ${days.length} gün · ${trials} deneme; seçim eğitim + doğrulamada, son ${days.length - s2} gün yalnız rapor)`,
+    ...(slim.length ? slim.map(a => `✅ ${a.dir === "C" ? "CALL" : "PUT"} — ${SETUP_LABEL[a.name]?.[a.dir] || a.name}${when(a) ? ` (${when(a)})` : ""}: doğrulama isabet %${Math.round((a.w || 0) * 100)} · ${a.m >= 0 ? "+" : ""}${a.m}R · son test ${a.te ? `${a.te.m >= 0 ? "+" : ""}${a.te.m}R (n ${a.te.n})` : "—"} → canlıda`)
+      : ["❌ Hiçbir kurulum eğitim + doğrulamayı geçmedi → kurulum mesajı gönderilmeyecek."]),
     model ? (model.use ? `🦾 Olasılık modeli işe yarıyor → fikirler süzülecek` : "🦾 Olasılık modeli işe yaramadı → kullanılmıyor") : null, pool.length ? ambLine : null].filter(Boolean).join("\n"));
   if (days.length >= 120 && gistEnabled() && process.env.INTRA_SAVE !== "0")
-    console.log((await saveFiles({ [SETUPS_FILE]: { v: 2, d: new Date().toISOString().slice(0, 10), src, days: days.length, allow: slim, model } })) ? "Liste ve model Gist'e yazıldı." : "⚠️ Liste yazılamadı.");
+    console.log((await saveFiles({ [SETUPS_FILE]: { v: 3, d: new Date().toISOString().slice(0, 10), src, days: days.length, trials, allow: slim, model } })) ? "Liste ve model Gist'e yazıldı." : "⚠️ Liste yazılamadı.");
 }
 main().catch(e => { console.log("SONUÇ\nHata: " + (e?.message || e)); process.exit(1); });
