@@ -107,10 +107,10 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
     for (const t of (st.tradeBook || []).filter(x => !x.res)) { const r = await rowsOf(t.sym); if (!r) continue;
       if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
       if (settleTrade(t, r, today) && t.res && t.res !== "YOK" && t.vt) t.ret2 = scaleOut(t, r); }                        // kademeli kâr alma gölgesi
-    if (spyR?.length) st.vkReg = distRegime(spyR, spyR.length - 1);
     for (const o of (st.optKarne || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
     st.tbDay = today;
   }
+  if (st.vkRegD !== today) { const s = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => null); if (s?.length > 30) { st.vkReg = distRegime(s, s.length - 1); st.vkRegD = today; } }   // 🎓 SPY dağıtım günü rejimi (günde bir)
   await aimAlerts(st, priceOf, today).catch(e => console.error("[Model uyarı]", e?.message || e));
   if (open) await optionsLive(st, today, mins).catch(e => console.error("[Opsiyon izleme]", e?.message || e));
   // 🛡️ Ucuz koruma testi: haftada bir (SPY + VIX 1993'ten), piyasa açık ya da kapalı — sonuç sitede ve /opsiyonlar'da

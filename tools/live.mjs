@@ -12,7 +12,7 @@ if (!p) { console.log("❌ panel.json okunamadı"); process.exit(1); }
 sh("git fetch -q origin");
 const head = sh("git rev-parse --short HEAD"), org = sh("git rev-parse --short origin/main"), ahead = sh("git rev-list --count origin/main..HEAD"), live = p.market?.ver?.sha;
 console.log(`Site verisi: ${dk(p.ts)} önce · tarama verisi: ${dk(sc?.ts)} önce (${sc?.n ?? "?"} hisse)`);
-for (const [k, l] of [["run", "tarama 10dk"], ["idx", "15dk plan"], ["fast", "hızlı 30sn"], ["cmd", "komut 20sn"]]) { const h = p.health?.[k]; console.log(`  ${h?.ok === false ? "⚠" : "✓"} ${l}: ${dk(h?.ts)} önce${h?.err ? " · " + h.err : ""}`); }
+for (const [k, l] of [["run", "tarama 10dk"], ["idx", "15dk plan"], ["fast", "hızlı 30sn"], ["cmd", "komut 20sn"]]) { const h = p.health?.[k]; console.log(`  ${h?.ok === false ? "⚠" : h?.ts ? "✓" : "·"} ${l}: ${h?.ts ? dk(h.ts) + " önce" : "kayıt yok (seans dışı çalışmaz)"}${h?.err ? " · " + h.err : ""}`); }
 console.log(`Bot sürümü ${live || "?"} · origin ${org} · yerel ${head}${+ahead ? ` · ⚠ ${ahead} commit push bekliyor (GitHub Desktop → Push origin)` : ""}${live && org.startsWith(live) ? " ✓ canlı = son kod" : live ? " ⚠ canlı eski kodda (yeni kod ≤2 dk'da yüklenir)" : ""}`);
 const P = p.push; console.log(P ? `Bildirim: ${P.n} cihaz${P.last ? ` · son gönderim ${dk(P.last.ts)} önce ${P.last.res ? P.last.res.map(x => (x.st >= 200 && x.st < 300 ? "✅" : `⚠${x.st}${x.why ? " " + x.why : ""}`)).join(" ") : P.last.ok ? "✅" : "⚠"}` : ""}` : "Bildirim: durum yok (eski bot)");
 console.log(`Feed: ${p.feed?.length ?? 0} mesaj · son: ${dk(p.feed?.at(-1)?.ts)} önce [${p.feed?.at(-1)?.cat ?? "-"}]`);
@@ -21,3 +21,7 @@ const M = p.market || {}, [hr, fu0] = await Promise.all([j("histref.json"), j("f
 const ix = M.ixq || [], gun = d => (d ? Math.round((now - Date.parse(d)) / 864e5) + " gün" : "—");
 console.log(`Terminal: endeks kartı ${ix.length}/6${ix[0] ? ` (${dk(ix[0].ts)} önce, günlük ${ix[0].dly?.length ?? 0})` : ""} · ana sayfa ${M.home?.length ?? 0}/100 · 10X ${M.x10?.length ?? 0} · emtia ${M.emtia?.length ?? 0} · temel veri ${fu ? Object.keys(fu.s || fu).length + " hisse" : "—"}`);
 console.log(`Grafik geçmişi: ${hr?.d ?? "—"} (${gun(hr?.d)} önce, ${hr?.n ?? "?"} hisse)${hr?.d && now - Date.parse(hr.d) > 4 * 864e5 ? " ⚠ eski (hist.yml her iş günü 22:20 UTC)" : ""}`);
+// Yeni yayınlar (12-06): endeks uzun geçmişi · sayı denetçisi · trade motoru eğitimi kuralları · yeni siparişler · 1H saatlik
+const ixh = await j("ixh.json"), vk = M.vk, nv = vk?.split ? Math.max(...Object.values(vk.split).map(x => (x.y?.n || 0) + (x.n?.n || 0))) : 0;
+console.log(`Endeks geçmişi: ${ixh?.d ?? "—"} (${Object.keys(ixh?.s || {}).length}/6, ${ixh?.s?.SPX?.length ?? 0} hafta) · 1H ${ix.filter(x => x.h1?.length > 1).length}/6 · sayı denetimi ${p.audit ? (p.audit.length ? "⚠ " + p.audit.slice(0, 3).join(" · ") : "temiz") : "—"}`);
+console.log(`Eğitim kuralları: ${nv} sonuç · canlı ${vk?.live?.length ? vk.live.join(", ") : "yok (≥ 20 + 20 gerekir)"} · dağıtım günü ${vk?.reg?.dist ?? "—"}${vk?.reg?.off ? " temkin" : ""} · yeni siparişler ${M.orders ? (M.orders.down ? "düşüşte" : "artışta") : "—"}`);
