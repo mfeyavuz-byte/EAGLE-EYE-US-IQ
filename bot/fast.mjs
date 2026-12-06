@@ -28,6 +28,7 @@ import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
 import { writeFileSync as wfs } from "node:fs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { pushStatus } from "./webpush.mjs";
+import { numAudit } from "./video.mjs";
 import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
@@ -375,16 +376,16 @@ async function healthStep(open) {
   }
   try { const cur = readHealth(); cur.boot ||= h.boot; cur.al = al; wfs(HEALTH_FILE, JSON.stringify(cur)); } catch {}
 }
-// ANA SAYFA ENDEKS KARTLARI: S&P 500 · NDX · Russell 2000 · VIX · altın · gümüş — gün içi 5 dk (~2 dk'da bir) + 1 yıl günlük (saatte bir)
+// ANA SAYFA ENDEKS KARTLARI: S&P 500 · NDX · Russell 2000 · VIX · altın · gümüş — gün içi 5 dk (~2 dk'da bir) + 1 yıl günlük + 5 gün saatlik (saatte bir) · 15 yıl haftalık run.mjs ixh.json
 let ixAt = 0, ixdAt = 0;
 async function ixStep() {
   const now = Date.now(); if (now - ixAt < 120e3) return; ixAt = now;
   const day = now - ixdAt > 3600e3, prev = readMarket().ixq || [];
   const ixq = await Promise.all(IXQ.map(async ([k, y, lab]) => {
-    const old = prev.find(x => x.k === k) || {}, it = await fetchChart(y, "5m", "1d").catch(() => []), dl = day ? await fetchChart(y, "1d", "1y").catch(() => []) : null;
+    const old = prev.find(x => x.k === k) || {}, it = await fetchChart(y, "5m", "1d").catch(() => []), dl = day ? await fetchChart(y, "1d", "1y").catch(() => []) : null, hr = day ? await fetchChart(y, "60m", "5d").catch(() => []) : null;
     const pts = it.filter(b => b.close > 0), dly = dl?.length ? dl.filter(b => b.close > 0).map(b => [Math.floor(b.ts / 864e5), +b.close.toFixed(2)]) : old.dly || [];
     const p = pts.at(-1)?.close ?? old.p, pc = dly.length > 1 ? (dly.at(-1)[0] === Math.floor((pts.at(-1)?.ts || 0) / 864e5) ? dly.at(-2)[1] : dly.at(-1)[1]) : old.pc;
-    return { k, lab, p: p ? +p.toFixed(2) : null, pc, c: p && pc ? +(p / pc - 1).toFixed(4) : old.c ?? null, t0: pts[0]?.ts ?? old.t0, step: 300e3, it: pts.length ? pts.map(b => +b.close.toFixed(2)) : old.it || [], dly, ts: pts.at(-1)?.ts ?? old.ts };
+    return { k, lab, p: p ? +p.toFixed(2) : null, pc, c: p && pc ? +(p / pc - 1).toFixed(4) : old.c ?? null, t0: pts[0]?.ts ?? old.t0, step: 300e3, it: pts.length ? pts.map(b => +b.close.toFixed(2)) : old.it || [], dly, h1: hr?.length ? hr.filter(b => b.close > 0).map(b => [Math.round(b.ts / 60e3), +b.close.toFixed(2)]) : old.h1 || [], ts: pts.at(-1)?.ts ?? old.ts };
   }));
   if (day) ixdAt = now;
   if (ixq.some(x => x.p)) writeMarket({ ixq });
@@ -406,8 +407,11 @@ async function panelStep(st, book, open) {
   TAPE ||= tapeSyms(loadUniverse());                                         // kayan şerit: SPY QQQ GLD SLV + en hacimli 100 (canlı fiyat)
   const tape = alpacaEnabled() ? buildTape(TAPE, await liveQuotes(TAPE).catch(() => ({}))) : null;
   const health = readHealth();
-  await publishPanel(buildSnapshot({ health, tape, push: pushStatus(), feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
-    karne: [book ? fmtIdeaReport({ fast: book }, now) : null, readTaKarne()].filter(Boolean).join("\n\n") || null, paused: book ? pausedList(book.ideas, now) : [], open: openIdeas, recent: recentIdeas(book?.ideas, readTaRecent(), now), market: readMarket(), now }));
+  const snap = buildSnapshot({ health, tape, push: pushStatus(), feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
+    karne: [book ? fmtIdeaReport({ fast: book }, now) : null, readTaKarne()].filter(Boolean).join("\n\n") || null, paused: book ? pausedList(book.ideas, now) : [], open: openIdeas, recent: recentIdeas(book?.ideas, readTaRecent(), now), market: readMarket(), now });
+  snap.audit = numAudit(snap);                                               // 🎬 sayı denetçisi: bozuk sayı yayına girmeden görünür (site Sistem sağlığı)
+  if (snap.audit.length) console.error("[Sayı denetimi]", snap.audit.join(" · "));
+  await publishPanel(snap);
 }
 // Uzun yaşayan döngü: ~55 dk çalışır, sonra çıkar (iş akışı yeniden başlatır). FAST_ONCE=1 → tek tarama (test).
 async function main() {

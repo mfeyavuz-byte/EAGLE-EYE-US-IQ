@@ -1,0 +1,70 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as V from "../bot/video.mjs";
+import { ixWeekly } from "../bot/terminal.mjs";
+
+const D0 = Date.UTC(2025, 0, 1), day = i => D0 + i * 864e5;
+const bars = (closes, vol = () => 1e6) => closes.map((c, i) => ({ ts: day(i), open: c, high: c * 1.01, low: c * 0.99, close: c, volume: vol(i) }));
+const d = i => new Date(day(i)).toISOString().slice(0, 10);
+
+test("🎬 uzama + gap down + RS sıralaması + swing profili", () => {
+  const flat = bars([...Array(80)].map(() => 100));
+  assert.ok(!V.extended(flat, 79));
+  const up = bars([...Array(79)].map(() => 100).concat([130]));
+  assert.ok(V.extended(up, 79));
+  const g = bars([...Array(75)].map(() => 100)); g[68] = { ...g[68], open: 94, close: 94, low: 93 };
+  assert.ok(V.gapDown(g, 69)); assert.ok(!V.gapDown(g, 72));
+  assert.deepEqual(V.rsRank({ A: 0.1, B: 0.5, C: -0.2 }), { C: 1, A: 50, B: 99 });
+  const tr = bars([...Array(260)].map((_, i) => 10 + i * 0.05), () => 8e5).map(b => ({ ...b, high: b.close * 1.02, low: b.close * 0.99 }));
+  assert.ok(V.swingProfile(tr, 259, 1.2)); assert.ok(!V.swingProfile(tr, 259, 0.1)); assert.ok(!V.swingProfile(tr, 259, null));
+  assert.ok(V.rsScore(tr, 259) > 0);
+});
+
+test("🎬 dağıtım günü + takip günü, HA + UT Bot, fincan-kulp, yeni siparişler", () => {
+  const c = [...Array(40)].map(() => 100);
+  for (let j = 20; j < 40; j += 3) c[j] = c[j - 1] * 0.99;
+  const spy = bars(c, i => 1e6 + i * 1e4);
+  const r = V.distRegime(spy, 39); assert.ok(r.dist >= 5); assert.equal(r.off, true);
+  const up = bars([...Array(60)].map((_, i) => 100 + i));
+  assert.ok(V.utBull(up, 59)); assert.ok(!V.utBull(bars([...Array(60)].map((_, i) => 200 - i)), 59));
+  const cup = [...Array(60)].map(() => 100).concat([...Array(40)].map((_, i) => 100 - i * 0.6), [...Array(40)].map((_, i) => 76 + i * 0.6), [...Array(12)].map(() => 93), [99.5]);
+  assert.ok(V.cupHandle(bars(cup), cup.length - 1));
+  assert.ok(!V.cupHandle(bars([...Array(200)].map(() => 100)), 199));
+  assert.equal(V.ordersDown([10, 10, 10, 9, 9, 9]), true); assert.equal(V.ordersDown([1, 2]), null);
+  assert.deepEqual(V.parseFredCsv("observation_date,AMTMNO\n2026-01-01,5\n2026-02-01,6"), [5, 6]);
+});
+
+test("🎬 giriş etiketleri, mum etiketi ileriye bakmaz, kademeli kâr alma gölgesi", () => {
+  const book = [{ sym: "X", res: "STOP", end: "2026-12-03", stop: 90 }];
+  const t = V.vkEntryTags({ sym: "X", d: "2026-12-07", entry: 95 }, { book, earn: { X: "2026-12-08" }, rs: { X: [85, 1] }, ordersDown: true });
+  assert.deepEqual(t.sort(), ["bilonce", "pmi", "rs80", "swing", "yenigiris"]);
+  assert.deepEqual(V.vkEntryTags({ sym: "X", dir: "P", d: "2026-12-07", entry: 95 }, { book }), []);
+  const r = bars([...Array(79)].map(() => 100).concat([130]));
+  assert.ok(!V.vkBarTags({ sym: "X", d: d(78) }, r, r).includes("uzama"));    // giriş günü sonrası veri kullanılmaz
+  assert.ok(V.vkBarTags({ sym: "X", d: d(79) }, r, r).includes("uzama"));
+  const p = bars([100, 100, 104, 106, 106, 99]);
+  const so = V.scaleOut({ sym: "X", d: d(1), end: d(5), entry: 100, stop: 98 }, p);
+  assert.equal(so, +(0.25 * 0.02 + 0.25 * 0.04 + 0.5 * 0).toFixed(4));       // +1R, +2R, kalan başa baş stop
+});
+
+test("🎬 karne bölmesi → canlı kural: olumsuz kötüyse, olumlu iyiyse; not yalnız canlı kural", () => {
+  const now = Date.parse("2026-12-06");
+  const bk = [...Array(25)].map(() => ({ vt: ["uzama"], ret: -0.03, res: "STOP", d: "2026-11-20" })).concat([...Array(25)].map(() => ({ vt: ["rs80"], ret: 0.04, res: "HEDEF", d: "2026-11-20", ret2: 0.05 })));
+  const K = V.vkSplit(bk, 180, now), L = V.vkLive(K.split);
+  assert.ok(L.has("uzama") && L.has("rs80") && !L.has("fincan"));
+  assert.equal(K.so.n, 25); assert.equal(K.so.alt, 0.05);
+  assert.equal(V.vkNote(["uzama", "fincan"], L), "ℹ️ Uzama (50g ort. + 7 ATR)");
+  assert.match(V.fmtVkKarne(K, L), /✅ RS ≥ 80/);
+});
+
+test("🎬 sayı denetçisi + uzun endeks geçmişi + site sözlüğü bot ile aynı, yalnız ALIM", () => {
+  assert.deepEqual(V.numAudit({ market: { a: 1, b: { c: NaN } }, tape: [{ s: "A", p: 0 }, { s: "B", p: 5, c: 0.9 }, { s: "C", p: 5, c: 0.01 }] }), ["market.b.c", "bant A", "bant B değişim"]);
+  assert.equal(ixWeekly([{ ts: Date.now() - 20 * 365 * 864e5, close: 1 }, { ts: Date.now(), close: 2 }]).length, 1);
+  const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  const vkl = Object.fromEntries([...html.match(/const VKL = \{([^}]+)\}/)[1].matchAll(/(\w+): "([^"]+)"/g)].map(m => [m[1], m[2]]));
+  assert.deepEqual(vkl, V.VK_RULES);
+  assert.match(html, /\["YTD", "ytd"\].*\["15Y", 5480\]/);
+  const src = readFileSync(new URL("../bot/video.mjs", import.meta.url), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+  assert.ok(!/\b(sell|short|naked|credit)\b|açığa sat|opsiyon sat/i.test(src), "yalnız ALIM");
+});

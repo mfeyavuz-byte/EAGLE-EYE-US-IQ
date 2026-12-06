@@ -53,7 +53,8 @@ import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel.mjs";
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs";
-import { X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
+import { rsScore, rsRank, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
+import { IXQ, ixWeekly, X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
 import { tradeSummary, fmtTrades } from "./tradebook.mjs";
 import { optBest, fmtOptBest } from "./optbest.mjs";
@@ -365,6 +366,11 @@ async function scanPublishStep(st, all, today) {
     revOf: r => !!reboundSignal(r, { deep: 2 }),
     taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prep(r), r.length - 1).map(x => x.name + x.dir))] : []),
   });
+  // 🎬 RS sıralaması (1–99, 12 ay) + swing profili (W) → tarama satırı + RUNNER_TEMP (trade defteri etiketi)
+  const RS = rsRank(Object.fromEntries(rows.map(r => { const d = dailyCache.get(r.s); return [r.s, d ? rsScore(d, d.length - 1) : null]; }))), RSM = {};
+  for (const r of rows) { const d = dailyCache.get(r.s), sw = !!(d && swingProfile(d, d.length - 1, UNI.meta?.[r.s]?.mcapB ?? null));
+    if (RS[r.s] != null) r.rs = RS[r.s]; if (sw) r.f += "W"; RSM[r.s] = [RS[r.s] ?? null, sw ? 1 : 0]; }
+  writeRS(RSM);
   const sd = spy.slice(-22).map(r => new Date(r.ts).toISOString().slice(0, 10));
   if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, sd, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
   { const CS = new Set(commodSyms()); st.scanSig = Object.fromEntries(rows.filter(r => r.sig && CS.has(r.s)).map(r => [r.s, r.sig])); }
@@ -420,6 +426,20 @@ async function fundStep(st, today, mins) {
   const syms = [...new Set([...SYMS, ...commodSyms(), "SPY", "QQQ", "IWM"])], vq = await valuationQuotes(syms).catch(() => ({}));
   const s = Object.fromEntries(Object.entries(vq).map(([k, q]) => [k, fundRow(q)]));
   if (Object.keys(s).length > syms.length * 0.5 && await publishPanel({ v: 1, ts: Date.now(), d: today, s }, "fund.json")) { st.fundD = today; console.log(`[Temel veri] ${Object.keys(s).length} hisse`); }
+}
+// ---------- ENDEKS + METAL UZUN GEÇMİŞ: günde bir → panel gist ixh.json (haftalık, 15 yıl) — site endeks grafiği 3Y · 5Y · 10Y · 15Y ----------
+// 🎬 12 · imalat yeni siparişleri (Census AMTMNO, FRED — anahtarsız, aylık) → market.orders { down } · rejim notu + trade etiketi "pmi"
+async function ordersStep(st, today) {
+  if (st.ordD === today) return;
+  const v = parseFredCsv(await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=AMTMNO", { signal: AbortSignal.timeout(15000) }).then(r => (r.ok ? r.text() : "")).catch(() => ""));
+  const down = ordersDown(v); if (down == null) return;
+  writeMarket({ orders: { down, last: v.at(-1), d: today } }); st.ordD = today;
+}
+async function ixhStep(st, today) {
+  if (!panelEnabled() || st.ixhD === today) return;
+  const s = {};
+  for (const [k, y] of IXQ) { const a = ixWeekly(await fetchChart(y, "1wk", "15y").catch(() => [])); if (a.length > 50) s[k] = a; }
+  if (Object.keys(s).length >= 4 && await publishPanel({ v: 1, ts: Date.now(), d: today, s }, "ixh.json")) { st.ixhD = today; console.log(`[Endeks geçmişi] ${Object.keys(s).join(" ")}`); }
 }
 async function pedStep(st, today, mins, wd) {
   if (!FS("kayma") && (st.pedDay === today || mins < 965 || mins > 1140 || wd === "Sat" || wd === "Sun")) return;
@@ -530,6 +550,7 @@ export async function userCommand(st, cmd, args) {
     await sendTG(fmtOptBest(withMarks(optBest({ fast: CUR_FAST, exits: CUR_EXITS, morning: st.morning?.book || [], ideas: st.optIdeas || [], learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off: !!st.reg?.off, zs: { ctx: zsCtx(readMarket()), live: zsLiveOf(readMarket()) } }), mk)) + "\n\n" + fmtOptKarne({ ...ok, tp: tpStudy(st.optKarne || []) }) + (st.hedge?.calm ? `\n🛡️ Ucuz koruma testi (SPY put, VIX < 14): ${st.hedge.pass ? "GEÇTİ — sakin piyasada uyarı açık" : "geçmedi — uyarı kapalı (bilgi)"} · sakin ${Math.round(st.hedge.calm.avg * 100)}% vs tüm günler ${Math.round(st.hedge.all.avg * 100)}% (1 ay)` : "")); return true; }
   if (cmd === "/seviye") { const ix = readMarket().idxp, f = (k, v) => `${k} $${v.S}${v.em ? ` · beklenen ±$${v.em} (${(v.S - v.em).toFixed(2)}–${(v.S + v.em).toFixed(2)})` : ""}${v.pc != null ? ` · P/C ${v.pc}` : ""}\n   ${[v.putWall ? `put duvarı ${v.putWall}` : "", v.flip ? `gamma dönüş ${v.flip}` : "", v.callWall ? `call duvarı ${v.callWall}` : ""].filter(Boolean).join(" · ") || "gamma seviyesi yok"}`;
     await sendTG(ix && (ix.SPY || ix.QQQ) ? ["📊 SPY / QQQ SEVİYELERİ", ...["SPY", "QQQ"].filter(k => ix[k]).map(k => f(k, ix[k]))].join("\n") : "📊 Seviyeler seans içinde 15 dk'da bir hesaplanır."); return true; }
+  if (cmd === "/video") { const M = readMarket(); await sendTG(fmtVkKarne(M.vk, new Set(M.vk?.live || []))); return true; }
   if (cmd === "/sifir") { const M = readMarket(); await sendTG(fmtZsKarne(M.zs?.split, zsLiveOf(M), M.zs?.fsplit)); return true; }
   if (cmd === "/haftaozet") { const pOf = s => dailyCache.get(s)?.at(-1)?.close ?? null, tr = tradeSummary(st.tradeBook || [], pOf); tr.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end > shiftDays(nyDate(), -7)).map(t => ({ ret: t.ret }));
     await sendTG(fmtWeekly({ aim: st.aim, perf: null, trades: tr, optk: optStats(st.optKarne || []), paper: null, paperWk: null, today: nyDate() })); return true; }
@@ -677,10 +698,11 @@ export function fmtSignal(a) {                                         // sade: 
   const parts = [`${a.signal === "AL" ? "🟢" : "🔴"} ${a.sym} ${a.signal} ${usd(a.price)}`];
   if (a.target1 && a.signal === "AL") parts.push(`hedef ${usd(a.target1)}`);
   if (a.stopLoss && a.signal === "AL") parts.push(`stop ${usd(a.stopLoss)}`);
+  if (a.vkN) parts.push(a.vkN);                                           // 🎬 karnede kanıtlı video kuralı notu
   return parts.join(" · ");
 }
 
-const SIG_KEYS = ["sym", "signal", "price", "confidence", "adx", "rsi", "rs60", "stopLoss", "target1", "rr", "dip", "mom12", "hi52", "sizePct", "edgeTag"];
+const SIG_KEYS = ["sym", "signal", "price", "confidence", "adx", "rsi", "rs60", "stopLoss", "target1", "rr", "dip", "mom12", "hi52", "sizePct", "edgeTag", "vkN"];
 export const compactSignal = a => Object.fromEntries(SIG_KEYS.map(k => [k, a[k]]));
 
 // /sinyaller: filtreyi geçen TÜM sinyaller, AL ve SAT ayrı başlıklarla (kalite sırasıyla). Kesme yok.
@@ -738,7 +760,7 @@ const HELP = [
   "/bildirim KOD — telefona doğrudan bildirim (sitede Backtest → 🔔) · /bildirim test · /bildirim kapat",
   "/model10 — yapay zekâ model portföyü (10 hisse, haftalık) · /trade — trade portföyü (vadeye göre) · /opsiyonlar — vadeye göre en iyi opsiyon fikirleri + opsiyon karnesi",
   "/lig — strateji ligi (bütün motorların son 90 gün gerçek sonucu) · /izle [SEMBOL…] — izleme listen (bildirim) · /izlebirak SEMBOL",
-  "/zincir SEMBOL — opsiyon zinciri özeti (en yakın 2 vade, ATM ± 2 strike) · /sifir — sıfır toplam kuralları karnesi (spread, pahalı oynaklık, gamma, pin, kalabalık…) · /seviye — SPY/QQQ gamma seviyeleri, beklenen hareket, P/C",
+  "/zincir SEMBOL — opsiyon zinciri özeti (en yakın 2 vade, ATM ± 2 strike) · /sifir — sıfır toplam kuralları karnesi (spread, pahalı oynaklık, gamma, pin, kalabalık…) · /video — video kuralları karnesi (uzama, RS, dağıtım günü, fincan-kulp, kademeli kâr…) · /seviye — SPY/QQQ gamma seviyeleri, beklenen hareket, P/C",
   "/degerle SEMBOL SEMBOL … — dışarıdan bir hisse listesini motordan geçir (ucuz mu, trend, momentum, büyüme, AL/SAT)",
   "/neden SEMBOL — botun o hisse hakkındaki görüşü (sinyal, trend, portföy, opsiyon fikri) · /haftaozet — haftalık özet (Cuma kapanışta kendiliğinden gelir)",
   "/karnem — senin işlemlerinin sonucu (bot fikriyle / kendi kararınla) · haftalık karar raporu her Cuma otomatik gelir",
@@ -1173,7 +1195,7 @@ export async function main() {
     { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e));
       await researchSummary(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Araştırma özeti]", e?.message || e));
       await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e));
-      await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); }   // model · trade · opsiyon · paper → site (kapalıyken de)
+      await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
       if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d; }
     await saveFiles({ [STATE_FILE]: st });
@@ -1215,6 +1237,8 @@ export async function main() {
   await portfolioStep(st, today, mins, all, nyParts().wd, ideaBooks, UNI, true).catch(e => console.error("[Portföy]", e?.message || e));
   await pedStep(st, today, mins, nyParts().wd).catch(e => console.error("[Kayma]", e?.message || e));
   await fundStep(st, today, mins).catch(e => console.error("[Temel veri]", e?.message || e));
+  await ixhStep(st, today).catch(e => console.error("[Endeks geçmişi]", e?.message || e));
+  await ordersStep(st, today).catch(() => {});
 
   // --- AŞIRI SATIM → HIZLI DÖNÜŞ (15:30–15:50 NY, günde 1): kaliteli + 200g üstü + RSI(2) < 5 + 20g ort. − 2 ATR ---
   // Ölçüm (research/rebound.mjs, 2015 sonrası 100 likit hisse): ort. +%1.04 / 3.8 gün, kazanan %71 (rastgele gün +%0.27 / 2.5 gün)
@@ -1263,6 +1287,10 @@ export async function main() {
       const t = newsTag(newsSentiment(await news(s.sym, 20).catch(() => []), Date.now() - 2 * 864e5));
       if (t) s.edgeTag = s.edgeTag ? `${s.edgeTag} · ${t}` : t;
     }
+    { const M = readMarket(), live = vkLive(M.vk?.split), earn = {}; for (const [d, l] of Object.entries(M.cal?.earn || {})) for (const x of l || []) if (x?.sym && !(earn[x.sym] <= d)) earn[x.sym] = d;
+      if (live.size) for (const s of fresh.filter(z => z.signal === "AL")) {       // 🎬 yalnız karnede kanıtlanmış video kuralları not düşer (fikir silinmez)
+        const t = { sym: s.sym, d: today, entry: s.price }, tags = [...vkEntryTags(t, { book: st.tradeBook, earn, rs: readRS(), ordersDown: M.orders?.down }), ...vkBarTags(t, dailyCache.get(s.sym) || [], dailyCache.get("SPY") || [])];
+        const n = vkNote(tags, live); if (n) s.vkN = n; } }
     const al = fresh.filter(s => s.signal === "AL"), sat = fresh.filter(s => s.signal === "SAT");
     let m = `🇺🇸 HİSSE SİNYALLERİ · SPY 60g ${sgn(spy.ret60)}%\n`;
     // Kesme YOK: liste zaten günlük kotayla sınırlı; uzun mesaj sendTG'de satır sınırından parçalanır.

@@ -7,6 +7,8 @@ description: EAGLE EYE US IQ veri kaynakları ve sınırları başvurusu (BIST't
 | Canlı fiyat | Alpaca IEX (`data/alpaca.mjs`) | tek borsa, hacim eksik; piyasa saati/tatil `clock` |
 | Günlük mum | Alpaca SIP (15 dk gecikmeli) / Yahoo yedek | `dailyCache`, `mergeBars` (çift gün yok) |
 | Opsiyon zinciri, endeks, emtia vadeli, kripto | Yahoo (`data/yahoo.mjs`, anahtarsız) | ^GSPC ^NDX ^RUT ^VIX GC=F SI=F; kırılgan → hata = boş |
+| Endeks/metal uzun geçmiş | Yahoo `fetchChart(y, "1wk", "15y")` → ixh.json (günde bir) · ⚠ `range=max` haftalığı AYLIĞA düşürür (15 yılda 63 nokta) | `ixWeekly` |
+| Yeni siparişler (ISM yerine) | FRED `fredgraph.csv?id=AMTMNO` (anahtarsız, aylık) | `ordersStep` → market.orders |
 | Temel veri (F/K, PD/DD, ileri F/K, 52h) | Yahoo `valuationQuotes` → fund.json (günde bir, 16:20 sonrası) | |
 | Bilanço tarihi | Nasdaq (`data/nasdaq.mjs`) | |
 | Haber duygusu | Alpaca/Benzinga + `bot/news.mjs` sözlük | |

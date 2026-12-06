@@ -46,12 +46,13 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ Ana sayfa: logo (FMP) + şirket adı + küçük sektör; Sinyaller canlı AL/SAT listesi; akış tür başına 8 gün; tekrar başlık/açıklama temizliği; emtia listesi düzeltildi (GOLD→B) + korelasyon denetimi + Çelik/Tarım; "Emtialardan etkilenen hisseler" (12-06)
 - ✅ Sol menü BIST gibi (başlık+bant altında); anında güncelleme (sayfa HTTP önbelleğini atlar, açılışta beklemeden sürüm denetimi); emoji FE0F (iPhone renkli) (12-06)
 - ✅ CLAUDE.md/SKILLS.md: sifir-toplam + kilit satırları (kullanıcı onayladı, 12-06)
-- 💡 Öneri adayları (12-06, video/Cuma Çevik/Bora Özkent): uzama koruması (ATR·50SMA ≥ 7), RS sıralaması, dağıtım günü + takip günü rejimi, fincan-kulp, bilanço sonrası 3 gün, yeniden giriş kilidi, kademeli kâr alma ölçümü, sayı denetçisi
+- ✅ Video önerileri 1–12 (12-06): hepsi ölçüm etiketi + karne (bot/video.mjs, /video, Backtest "🎬 Video kuralları"); canlıya yalnız vkLive (≥ 20+20, ≥ 0.5 puan) → not düşer, fikir silinmez · RS 1–99 + Swing profili çipi (float verisi yok) · kademeli kâr alma gölge · sayı denetçisi (Sistem sağlığı) · yeni siparişler FRED AMTMNO (ISM lisanslı)
 - ⏳ PANEL_KEY secret kullanıcı ekleyecek (eklenene kadar yayın düz)
 - ⏳ İndikatör farkı TradingView: kullanıcıdan örnek bekleniyor (sembol+tarih+TV değeri)
 - ⏳ Ani hareket yeni stopu: canlı karnede izleniyor (guard/tune otomatik)
 - 💤 Sonraya: New Money özellikleri (tema, hareketliler, takvim, akış, içeriden alım) — çoğu Piyasa'da var; içeriden alım (insider) yok
 
+- ✅ 2026-12-06 Sekme içi başlıklar US IQ yazısı (900) + Her Kelime Büyük (🔒 başlık kilidi) · endeks/metal grafikleri 1G 1H 1A 3A YTD 1Y 3Y 5Y 10Y 15Y (ixh.json 15 yıl haftalık)
 - ✅ 2026-12-06 Sekme başlıkları = US IQ yazısı (Mona Sans 900, -0.2px, 🔒 sekme kilidi) · tüm evrene hisse logosu (%99.6, FMP → Elbstream → baş harf, skill `logo`).
 
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)

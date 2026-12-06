@@ -8,6 +8,9 @@
 export const IXQ = [["SPX", "^GSPC", "S&P 500"], ["NDX", "^NDX", "NASDAQ 100"], ["RUT", "^RUT", "RUSSELL 2000"], ["VIX", "^VIX", "VIX"],
   ["XAU", "GC=F", "XAUUSD"], ["XAG", "SI=F", "XAGUSD"]];
 
+// Uzun geçmiş (ixh.json): haftalık kapanışlar [gün no, kapanış], son 15 yıl
+export const ixWeekly = (bars, now = Date.now(), yrs = 15.3) => (bars || []).filter(b => b.close > 0 && b.ts >= now - yrs * 365.25 * 864e5).map(b => [Math.floor(b.ts / 864e5), +b.close.toFixed(2)]);
+
 // Kullanıcının listesi (ekran görüntüleri, 2026-12-06)
 export const X10 = ["DDD", "ASPI", "PATH", "HIMS", "MARA", "VOYG", "EOSE", "AAOI", "ASTS", "NOAH", "UUUU", "ADEA", "ACHR", "ILPT", "SSYS",
   "NEWT", "WVE", "OPRA", "GLAS", "ONDS", "NKE", "SOFI", "RDW", "STNE", "OUST", "TTD", "OTEX", "SHAZ", "AGLT", "FLY"];
