@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — Kripto işi artık kriptopara-bot deposunda; kardeş depo notu proje-hafizasi'nda.
 - **2026-12-06** — Kullanıcı isteği: video kuralları başlığı olmasın.
 - **2026-12-06** — bot/video.mjs saf fonksiyonlar + test/video.test.mjs; canlıya yalnız vkLive (≥20+20, ≥0.5 puan) → not, silme yok. Yahoo max → 15y haftalık (max aylık düşürüyor).
 - **2026-12-06** — LOGO(sym, boy) + lgErr zinciri; symA her bağlantıya logo ekler. Parqet ölçüldü (0 katkı) → çıkarıldı.

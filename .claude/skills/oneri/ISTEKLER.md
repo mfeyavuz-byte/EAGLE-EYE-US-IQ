@@ -55,6 +55,8 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-06 Sekme içi başlıklar US IQ yazısı (900) + Her Kelime Büyük (🔒 başlık kilidi) · endeks/metal grafikleri 1G 1H 1A 3A YTD 1Y 3Y 5Y 10Y 15Y (ixh.json 15 yıl haftalık)
 - ✅ 2026-12-06 Sekme başlıkları = US IQ yazısı (Mona Sans 900, -0.2px, 🔒 sekme kilidi) · tüm evrene hisse logosu (%99.6, FMP → Elbstream → baş harf, skill `logo`).
 
+- ✅ 2026-12-06 kriptoIQ (panel/kripto, commit 14fa427) ayrı depoya taşındı: ~/Desktop/kriptopara-bot (docs/ + kendi skill/kanca/kilitleri); abd-bot'tan silindi.
+
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.
