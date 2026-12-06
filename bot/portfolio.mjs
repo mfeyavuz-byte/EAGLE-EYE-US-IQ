@@ -21,7 +21,7 @@ import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
-import { VK, confCalib, elenSum, shadowExits, fearTurn, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE } from "./video.mjs";
+import { VK, confCalib, elenSum, shadowExits, fearTurn, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE, vkBfDue } from "./video.mjs";
 import { loadFiles, READ_FAILED } from "./state.mjs";
 import { ruleOff, gateLive, pending, freshLive, fmtRuleLive, ruleEx, RULE_LBL } from "./kural.mjs";
 import { fmtIxSig } from "./ixsig.mjs";
@@ -139,7 +139,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
       else if (done && t.ret4 === undefined) { const r = await rowsOf(t.sym); if (!r) continue; const keep = { ...t };
         t.res = null; if (!settleTrade(t, r, today)) Object.assign(t, keep); t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }
     st.vkMig = 2; }
-  if (st.vkBfD !== today && Date.now() - (st.vkBfTry || 0) > 3600e3) { st.vkBfTry = Date.now();                    // geriye dönük ölçüm (haftalık) · yoksa saatte bir yeniden dener
+  if (vkBfDue(st, today, Date.now())) { st.vkBfTry = Date.now();                    // geriye dönük ölçüm (haftalık) · yoksa saatte bir yeniden dener
     const f = await loadFiles([VKBF_FILE]).catch(() => READ_FAILED); st.vkBfSt = f === READ_FAILED ? "okunamadı" : f[VKBF_FILE]?.split ? "ok" : f[VKBF_FILE]?.d ? "bölme yok" : "dosya yok";   // cd: neden yok
     if (st.vkBfSt === "ok") { st.vkBf = f[VKBF_FILE]; st.vkBfD = today; } }
   if (st.vkRegD !== today) { const s = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => null); if (s?.length > 30) { st.vkReg = distRegime(s, s.length - 1); st.vkRegD = today; } }   // 🎓 SPY dağıtım günü rejimi (günde bir)

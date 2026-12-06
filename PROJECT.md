@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — Kök: 12-06 eski kodu dosya yokken yüklemeyi denedi, başarısız olsa da günü işaretledi; saatlik yeniden deneme işaretin arkasındaydı → NY günü bitene kadar hiç denenmedi. vkBfDue: yüklü değilse saatte bir, yüklüyse günde bir.
+- **2026-12-07** — Kök: geriye dönük eğitim ölçümü 12-06'dan beri canlıya yüklenmedi (eski kod başarısız yüklemede gün işaretini koyuyordu, yeniden deneme işaretin arkasındaydı) → `vkBfDue`. Braket uyumu `bracketLegs` (held stop açık listede yok). Gerçekleşen defter kendi günlük bayrağıyla (`paperRD`).
 - **2026-12-07** — Açık emir listesi 'held' stop bacağını getirmiyordu (canlıda stoplu 0/15 · hedefli 15/15). Artık status=all&nested=true ile dolmuş braket alımının canlı bacakları okunuyor (bracketLegs); okunamazsa önceki değer korunur.
 - **2026-12-07** — paper.bk 0/15 kökü: açık emir listesi bacakları iç içe döndürüyordu (nested=true + düzleştirme); stoplu/hedefli ayrımı Telegram + sitede. paperR artık paperMD'ye bağlı değil (paperRD).
 - **2026-12-07** — Codex denetimi → P0+P1+P2
