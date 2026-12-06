@@ -156,3 +156,42 @@ test("🎲 dairesel plasebo: kümelenmiş (örtüşen) günlerde şans eşiği y
   assert.ok(b.pl > a.pl);
   assert.deepEqual(gate(rows.slice(0, 60), 1, 400, 7, 25), { pl: null, t3: null });
 });
+
+test("🧭 4 kaynak: 2 kapanış · Yavaş Stokastik · yatay SMA200 · korku dönüşü · gölge çıkışlar · kalibrasyon · elenen", async () => {
+  const mk = cs => cs.map((c, i) => ({ ts: day(i), open: c, high: c + 0.5, low: c - 0.5, close: c, volume: 1e6 }));
+  const br = mk([...Array(40).fill(100), 99, 102, 103]);
+  assert.equal(V.twoClose(br, br.length - 1), true); assert.equal(V.twoClose(br, br.length - 2), false);
+  assert.equal(V.flat200(mk(Array(260).fill(50)), 259), true); assert.equal(V.flat200(mk(Array.from({ length: 260 }, (_, i) => 50 + i)), 259), false);
+  const vx = mk([...Array(250).fill(15), 40, 38, 33]); assert.equal(V.fearTurn(vx, vx.length - 1), true); assert.equal(V.fearTurn(vx, vx.length - 3), false);
+  const st = mk([...Array.from({ length: 60 }, () => 100), ...Array.from({ length: 12 }, (_, i) => 100 - i * 0.8), 91.2, 92.4, 99.5]);
+  assert.equal(typeof V.stochTurn(st, st.length - 1), "boolean");
+  const rows = mk(Array.from({ length: 80 }, (_, i) => (i < 40 ? 100 : 100 + (i - 40))));
+  const sx = V.shadowExits({ d: new Date(day(40)).toISOString().slice(0, 10), entry: 100, stop: 95, target: 110 }, rows);
+  assert.ok(sx && sx.r3 > 0.14 && sx.mh != null); assert.equal(V.shadowExits({ d: new Date(day(70)).toISOString().slice(0, 10), entry: 100, stop: 95 }, rows), null);
+  const c = V.confCalib([{ conf: 65, ret: 0.02, res: "HEDEF" }, { conf: 85, ret: -0.01, res: "STOP" }]);
+  assert.equal(c.find(x => x.lo === 60).n, 1); assert.equal(c.find(x => x.lo === 80).avg, -0.01);
+  const e = V.elenSum([{ why: "spread", d: new Date().toISOString().slice(0, 10), res: "HEDEF", ret: 0.03 }, { why: "spread", res: null }]);
+  assert.equal(e.by.spread.n, 1); assert.equal(e.open, 1);
+});
+
+test("🔻 PUT tarafı: ada dönüşü, düşen 200g direnci, açığa satış, korku dönüşü etiketleri (yalnız ALIM)", async () => {
+  const { zsBars, zsTags, ZS_POS, ZS_RULES } = await import("../options/zerosum.mjs");
+  const base = Array.from({ length: 230 }, (_, i) => 200 - i * 0.3);
+  const r = base.map((c, i) => ({ ts: day(i), open: c, high: c + 0.3, low: c - 0.3, close: c }));
+  r.push({ ts: day(230), open: 135, high: 135.5, low: 134.5, close: 135 }, { ts: day(231), open: 135, high: 135.6, low: 134.6, close: 135.2 }, { ts: day(232), open: 128, high: 129, low: 127, close: 128 });
+  const b = zsBars(r); assert.equal(b.adaT, true);
+  assert.ok(zsTags({ dir: "P", bars: b }).includes("ada") && !zsTags({ dir: "C", bars: b }).includes("ada"));
+  assert.ok(zsTags({ dir: "P", si: 0.25 }).includes("sqzrisk") && zsTags({ dir: "C", si: 0.25 }).includes("yakit"));
+  assert.ok(zsTags({ dir: "C" }, { fear: true }).includes("vixdon") && !zsTags({ dir: "P" }, { fear: true }).includes("vixdon"));
+  assert.ok(!ZS_POS.has("sqzrisk") && ZS_POS.has("direnc200")); for (const k of ["ada", "direnc200", "sqzrisk", "yakit", "vixdon"]) assert.ok(ZS_RULES[k]);
+  assert.equal(zsBars(r.slice(0, 100)), null);
+});
+
+test("🪜 paper: ölçekleme merdiveni, performans metrikleri, mekanik uyum", async () => {
+  const { scaleTier, perfMetrics, mechOk } = await import("../bot/paper.mjs");
+  assert.equal(scaleTier([0.1, 0.2]).mult, 1); assert.equal(scaleTier(Array(40).fill(0.02)).tier, 2); assert.equal(scaleTier(Array(40).fill(-0.01)).mult, 0.5);
+  assert.equal(scaleTier([...Array(20).fill(0.05), ...Array(20).fill(-0.3)]).tier, 0);
+  const m = perfMetrics(Array.from({ length: 60 }, (_, i) => 100000 * (1 + 0.001 * i + (i % 3 === 0 ? -0.002 : 0))), 0.04, 50000);
+  assert.ok(m.n === 59 && m.ex != null && m.sharpe > 0 && m.mdd <= 0 && m.roc > 0); assert.equal(perfMetrics([1, 2]), null);
+  assert.equal(mechOk(100, 100.8), true); assert.equal(mechOk(100, 102), false);
+});

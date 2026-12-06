@@ -20,7 +20,7 @@
 import { gate, gateOk } from "../bot/gate.mjs";
 export const ZS = {
   VRP_HI: 1.4, ITM_DELTA: 0.7,
-  SPREAD_MAX: 0.08,
+  SPREAD_MAX: 0.08, SI_HI: 0.2,
   STOP_ATR: 1, LEVEL_ATR: 0.5,
   OPEN_MIN: 585, NEWS_MIN: 15,
   PIN_PCT: 0.01, PIN_DAYS: 2, SHORT_DTE: 7,
@@ -38,8 +38,10 @@ export const ZS_RULES = {
   asinma: "Sinyal aşınması", acilis: "09:45 öncesi giriş", haber: "Haber kovalamaca",
   makro: "Makro olay öncesi (CPI · FOMC · istihdam ≤ 30 sa)", ucuziv: "Ucuz oynaklık (IV sırası ≤ %20)",
   orb: "Açılış aralığı kırılımı (ilk 30 dk)",
+  ada: "Ada dönüşü (boşluk + bekleme + ters boşluk)", direnc200: "PUT: düşen 200g ortalamanın hemen altında (direnç)",
+  sqzrisk: "PUT: açığa satış ≥ %20 (sıkışma riski)", yakit: "CALL: açığa satış ≥ %20 (sıkışma yakıtı)", vixdon: "CALL: korku dönüşü (VIX zirvesinden −%15)",
 };
-export const ZS_POS = new Set(["ucuziv", "orb"]);   // olumlu kural: etiketli daha İYİyse canlı (teyit) · gerisi olumsuz (uyarı)
+export const ZS_POS = new Set(["ucuziv", "orb", "ada", "direnc200", "yakit", "vixdon"]);   // olumlu kural: etiketli daha İYİyse canlı (teyit) · gerisi olumsuz (uyarı)
 export const ZS_ALWAYS = new Set(["spread"]);
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);
@@ -152,10 +154,24 @@ export function zsTags(x, ctx = {}) {
   const t0 = x.ts ?? (x.d0 ? Date.parse(x.d0 + "T14:30:00Z") : Date.now());
   if ((ctx.macro || []).some(ts => ts >= t0 - 6 * 3600e3 && ts <= t0 + ZS.MACRO_H * 3600e3)) t.push("makro");   // olay öncesi alım: IV olayda çöker
   if (x.ivr != null && x.ivr <= ZS.IVR_LOW) t.push("ucuziv");
-  if (x.orb) t.push("orb");                                                  // ani hareket: fiyat 09:30–10:00 aralığını sinyal yönünde kırmış (10:00 sonrası)
+  if (x.orb) t.push("orb");
+  if (x.bars && (x.dir === "P" ? x.bars.adaT : x.bars.adaB)) t.push("ada");             // 4 kaynak (Big Short/Stockton) → yalnız ALIM: kısa tezi PUT alımına çevrilir
+  if (x.bars?.r200 && x.dir === "P") t.push("direnc200");
+  if (num(x.si) != null && x.si >= ZS.SI_HI) t.push(x.dir === "P" ? "sqzrisk" : "yakit");
+  if (ctx.fear && x.dir !== "P") t.push("vixdon");                                                  // ani hareket: fiyat 09:30–10:00 aralığını sinyal yönünde kırmış (10:00 sonrası)
   return t;
 }
 
+// Günlük mum yapısı (son mum = fikir günü): adaT tepe adası (yukarı boşluk → 2–10 gün → aşağı boşluk, son 3 günde) · adaB dip adası ·
+// r200 200g ortalama 20 günde düşmüş ve kapanış onun %0–3 altında (düşen direnç; Big Short "200 SMA'ya sıçrama" kısa tezi → PUT)
+export function zsBars(r) {
+  const i = (r?.length || 0) - 1; if (i < 220) return null;
+  const isl = top => { for (let b = i - 2; b <= i; b++) for (let a = b - 10; a <= b - 2; a++) { if (a < 1) continue;
+    const w = r.slice(a, b), lo = Math.min(...w.map(x => x.low)), hi = Math.max(...w.map(x => x.high));
+    if (top ? r[a].low > r[a - 1].high && r[b].high < lo : r[a].high < r[a - 1].low && r[b].low > hi) return true; } return false; };
+  const sm = j => { let s = 0; for (let k = j - 199; k <= j; k++) s += r[k].close; return s / 200; }, m = sm(i), m0 = sm(i - 20), c = r[i].close;
+  return { adaT: isl(true), adaB: isl(false), r200: m < m0 && c <= m && c >= m * 0.97 };
+}
 // KARNE BÖLMESİ: kitap [{ zs:[...], v }] → her kural için etiketli / etiketsiz { n, avg, win }
 export function zsSplit(items) {
   const agg = xs => (xs.length ? { n: xs.length, avg: +(xs.reduce((s, x) => s + x.v, 0) / xs.length).toFixed(4), win: +(xs.filter(x => x.v > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null });

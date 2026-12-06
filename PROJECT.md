@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — 4 kaynak → yalnız ALIM
+- **2026-12-07** — Öneri seti 4 (4 kaynak → yalnız ALIM): vk etiketleri onay2/stoch20/yatay/korku, `shadowExits` (r3/gs/mh), `confCalib`, `elenSum` (st.elen ← oi spread/bilanço), zs PUT tarafı ada/direnc200/sqzrisk/yakit/vixdon (`zsBars`, yahoo `si`), paper `scaleTier`/`perfMetrics`/`mechOk`. Site Backtest + paper kartı, /egitim + /portfoy eşit. Piyasa sekmesi Nasdaq tarzı simge.
 - **2026-12-06** — Sosnoff BPR kuralı: freeOf/freeCash üç modelde
 - **2026-12-06** — Kök: Alpaca paper nakit −$63k (%66 kaldıraç) — üç model tek hesapta yalnız `cash`e bakıyordu, seans dışı piyasa emri dolana kadar nakitten düşmüyor → `paper.mjs` freeOf/freeCash (nakit · non_marginable_buying_power · varlık × PAPER_GROSS 0.9 − uzun değer) üç modelde.
 - **2026-12-06** — BIST'ten 8 madde; geriye dönük dosyalar artık saatte bir yeniden okunur

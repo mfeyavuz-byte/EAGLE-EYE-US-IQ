@@ -10,7 +10,7 @@
 import { scanAll, analyze, spyReturn60, loadUniverse, dailyCache, CFG, setMomCuts } from "../spot/scan.mjs";
 import { logSignals, score, fmtSpotReport, checkExits, fmtExits, tradingDays, HOLD_DAYS } from "./spotbook.mjs";
 import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
-import { paperEnabled, runPaper, paperSummary, account as paperAccount, paperState } from "./paper.mjs";
+import { paperEnabled, runPaper, paperSummary, scaleTier, account as paperAccount, paperState } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart } from "../data/yahoo.mjs";
@@ -565,7 +565,7 @@ export async function userCommand(st, cmd, args) {
   if (cmd === "/seviye") { const ix = readMarket().idxp, f = (k, v) => `${k} $${v.S}${v.em ? ` · beklenen ±$${v.em} (${(v.S - v.em).toFixed(2)}–${(v.S + v.em).toFixed(2)})` : ""}${v.pc != null ? ` · P/C ${v.pc}` : ""}\n   ${[v.putWall ? `put duvarı ${v.putWall}` : "", v.flip ? `gamma dönüş ${v.flip}` : "", v.callWall ? `call duvarı ${v.callWall}` : ""].filter(Boolean).join(" · ") || "gamma seviyesi yok"}`;
     await sendTG(ix && (ix.SPY || ix.QQQ) ? ["📊 SPY / QQQ SEVİYELERİ", ...["SPY", "QQQ"].filter(k => ix[k]).map(k => f(k, ix[k]))].join("\n") : "📊 Seviyeler seans içinde 15 dk'da bir hesaplanır."); return true; }
   if (cmd === "/endeks") { await sendTG(fmtIxSig(readMarket())); return true; }   // 🦾 endeks / metal bot sinyali + karne (site ile aynı)
-  if (cmd === "/egitim" || cmd === "/video") { const M = readMarket(); await sendTG(fmtVkKarne(M.vk, new Set(M.vk?.live || []))); return true; }
+  if (cmd === "/egitim" || cmd === "/video") { const M = readMarket(); await sendTG(fmtVkKarne(M.vk, new Set(M.vk?.live || []), M)); return true; }
   if (cmd === "/kural") { const r = ruleCmd(st, args.join(" "), readMarket()); await sendTG(r.msg); return true; }   // 🔔 canlı kural aç/kapat (karar kullanıcıda)
   if (cmd === "/sifir") { const M = readMarket(); await sendTG(fmtZsKarne(M.zs?.split, zsLiveOf(M), M.zs?.fsplit)); return true; }
   if (cmd === "/haftaozet") { const pOf = s => dailyCache.get(s)?.at(-1)?.close ?? null, tr = tradeSummary(st.tradeBook || [], pOf); tr.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end > shiftDays(nyDate(), -7)).map(t => ({ ret: t.ret }));
@@ -1321,7 +1321,7 @@ export async function main() {
     if (await sendTG(m, { panel: "hisse", buttons: Array.from({ length: Math.ceil(btn.length / 4) }, (_, k) => btn.slice(k * 4, k * 4 + 4)) })) {
       st.lastHeaderDay = today;
       logSignals((st.spotBook ||= []), fresh, today, spyPx);           // canlı spot karnesi
-      for (const x of fresh.filter(z => z.signal === "AL")) tb(st, { hz: "m", src: "Hisse AL", sym: x.sym, d: today, entry: x.price, target: x.target1, stop: x.stopLoss });
+      for (const x of fresh.filter(z => z.signal === "AL")) tb(st, { hz: "m", src: "Hisse AL", sym: x.sym, d: today, entry: x.price, target: x.target1, stop: x.stopLoss, conf: x.confidence ?? null });
       st.om ||= initOptModel(today);                                     // 3 aylık kol: en iyi 2 AL (call) + en iyi SAT (put)
       fresh.filter(x => x.signal === "AL").slice(0, 4).forEach(x => queue(st.om, today, "Q", x.sym, "C", "spot AL"));   // likit olan ilk 2 alınır
       fresh.filter(x => x.signal === "SAT").slice(0, 2).forEach(x => queue(st.om, today, "Q", x.sym, "P", "spot SAT"));  // likit olan ilk 1 alınır
@@ -1376,7 +1376,8 @@ export async function main() {
   // --- ALPACA PAPER (isteğe bağlı, PAPER_TRADE=1): aynı AL'leri gerçek dolumla sanal hesapta uygula ---
   if (paperEnabled()) {
     const newAls = (fresh || []).filter(s => s.signal === "AL" && st.sent.map[s.sym] === "AL");
-    const lines = await runPaper(st, today, newAls, tradingDays, { risk: RISK_SPOT, maxPos: MAX_POS, hold: HOLD_DAYS });
+    const tier = scaleTier((st.tradeBook || []).filter(t => t.src === "Hisse AL" && t.res && t.res !== "YOK" && t.ret != null).map(t => t.ret)); st.paperTier = tier;   // kanıtla → büyüt
+    const lines = await runPaper(st, today, newAls, tradingDays, { risk: RISK_SPOT * tier.mult, maxPos: MAX_POS, hold: HOLD_DAYS });
     if (lines.length) await sendTG("💼 MODEL PORTFÖY (paper)\n" + lines.join("\n"));
   }
 

@@ -121,7 +121,7 @@ export async function qualityStats(sym) {
   const r = j?.quoteSummary?.result?.[0];
   if (!r) return null;
   const f = r.financialData || {}, k = r.defaultKeyStatistics || {}, v = x => (x && typeof x === "object" ? x.raw : x) ?? null;
-  return { margin: v(f.profitMargins), roe: v(f.returnOnEquity), de: v(f.debtToEquity), fcf: v(f.freeCashflow), evEbitda: v(k.enterpriseToEbitda), rev: v(f.revenueGrowth) };
+  return { margin: v(f.profitMargins), roe: v(f.returnOnEquity), de: v(f.debtToEquity), fcf: v(f.freeCashflow), evEbitda: v(k.enterpriseToEbitda), rev: v(f.revenueGrowth), si: v(k.shortPercentOfFloat) };
 }
 // Anlık kotasyon: { price, time (ms), prevClose } | null — vadeli (ES=F, NQ=F) ve çapraz kontrol için.
 // prevClose = son TAMAMLANMIŞ günlük mumun kapanışı (meta.chartPreviousClose pencerenin başıdır, dün değil!).

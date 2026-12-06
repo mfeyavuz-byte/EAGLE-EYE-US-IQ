@@ -1,7 +1,7 @@
 // 💼 PORTFÖY KATMANI (run.mjs'ten ayrıldı): 🧠 Model 10 · 📊 Trade portföyü · 🎯 Opsiyon motoru + opsiyon karnesi · 🧾 Paper özeti
 // · 🗓️ Cuma haftalık özet · 🔔 Model 10 uyarıları · 🔎 /neden. Siteye readMarket/writeMarket ile yazar (piyasa açık da kapalı da).
 import { dailyCache } from "../spot/scan.mjs";
-import { fetchDaily, valuationQuotes, optionChain } from "../data/yahoo.mjs";
+import { fetchDaily, valuationQuotes, optionChain, qualityStats, riskFreeRate } from "../data/yahoo.mjs";
 import { alpacaEnabled, liveQuotes } from "../data/alpaca.mjs";
 import { reportDates } from "../data/nasdaq.mjs";
 import { optPaperEnabled, paperBuy, paperClose, paperFill } from "./optpaper.mjs";
@@ -16,17 +16,17 @@ import { isOn } from "./prefs.mjs";
 import { aiPick, aiEnabled, aiState } from "./ai.mjs";
 import { sendTG } from "./telegram.mjs";
 import { readMarket, writeMarket } from "./pazar.mjs";
-import { paperEnabled, account as paperAccount, positions as paperPositions, paperState } from "./paper.mjs";
+import { paperEnabled, account as paperAccount, positions as paperPositions, paperState, call as paperCall, perfMetrics, mechOk } from "./paper.mjs";
 import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
-import { VK, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE } from "./video.mjs";
+import { VK, confCalib, elenSum, shadowExits, fearTurn, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE } from "./video.mjs";
 import { loadFiles, READ_FAILED } from "./state.mjs";
 import { ruleOff, dropOff, freshLive, fmtRuleLive, ruleEx, RULE_LBL } from "./kural.mjs";
 import { fmtIxSig } from "./ixsig.mjs";
 import { VK_RULES } from "./video.mjs";
-import { ZS, ZS_ALWAYS, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
+import { ZS, ZS_ALWAYS, zsBars, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
 import { addOpt, settleOpt, optStats, variantChoice, VARS, badStop } from "./optbook.mjs";
 
 const FS = k => (process.env.FORCE_STEPS || "").split(",").includes(k);
@@ -37,16 +37,28 @@ export const VER = () => ({ sha: (process.env.GITHUB_SHA || "yerel").slice(0, 7)
 // 🎬 video kuralları: giriş anı etiketleri (bilanço yakın, stop sonrası yeniden giriş, RS ≥ 80, swing profili, yeni siparişler) — mum etiketleri sonuçlandırmada
 const earnMap = () => { const o = {}; for (const [d, l] of Object.entries(readMarket().cal?.earn || {})) for (const x of l || []) if (x?.sym && !(o[x.sym] <= d)) o[x.sym] = d; return o; };
 export const tb = (st, t) => addTrade((st.tradeBook ||= []), t?.sym ? { ...t, vt: vkEntryTags({ dir: "C", ...t }, { book: st.tradeBook, earn: earnMap(), rs: readRS(), ordersDown: readMarket().orders?.down }) } : t);
+// PUT/CALL ek bağlamı (4 kaynak): günlük mum yapısı (ada dönüşü, düşen 200g direnci) + açığa satış oranı (7 gün önbellek) · korku dönüşü (6 saat)
+let _fear = { t: 0, v: false };
+async function fearNow() { if (Date.now() - _fear.t > 6 * 3600e3) { const v = await fetchDaily("^VIX").catch(() => []); _fear = { t: Date.now(), v: v.length > 60 && fearTurn(v, v.length - 1) }; } return _fear.v; }
+async function zsExtra(st, sym) {
+  const rows = dailyCache.get(sym) || await fetchDaily(sym).catch(() => null), c = (st.siC ||= {});
+  if (!c[sym] || Date.now() - c[sym].t > 7 * 864e5) { const q = await qualityStats(sym).catch(() => null); c[sym] = { t: Date.now(), v: q?.si ?? null }; }
+  for (const k of Object.keys(c)) if (Date.now() - c[k].t > 30 * 864e5) delete c[k];
+  return { bars: rows?.length > 220 ? zsBars(rows) : null, si: c[sym].v };
+}
 export async function oi(st, o, opt = null) {
-  if (opt?.soon) return false;                                              // bilanço vadeden önce → opsiyon fikri yok (oynaklık çöküşü)
-  if (opt?.sp != null && opt.sp > ZS.SPREAD_MAX) opt = null;                // ♟ spread primin %8'inden geniş → opsiyon fikri yok (kesinti); hisse fikri kalır
+  const elen = why => { const up = o.dir !== "P", ok = o.stop > 0 && (up ? o.stop < o.S : o.stop > o.S);   // 📓 elenen fikir: sonradan dayanağı yönünde ne yaptı (ölçüm)
+    if (o.S > 0) { (st.elen ||= []).push({ why, src: o.src, sym: o.sym, dir: up ? "C" : "P", d: o.d || new Date().toISOString().slice(0, 10), hz: { short: "w", swing: "m", long: "q" }[o.hz] || "m",
+      entry: o.S, stop: ok ? o.stop : null, target: o.target > 0 ? o.target : null, res: null }); if (st.elen.length > 300) st.elen.splice(0, st.elen.length - 300); } };
+  if (opt?.soon) { elen("bilanço"); return false; }                          // bilanço vadeden önce → opsiyon fikri yok (oynaklık çöküşü)
+  if (opt?.sp != null && opt.sp > ZS.SPREAD_MAX) { elen("spread"); opt = null; }   // ♟ spread primin %8'inden geniş → opsiyon fikri yok (kesinti); hisse fikri kalır
   const f = opt?.K ? { K: opt.K, exp: opt.exp, prem: opt.prem, iv: opt.iv, occ: opt.occ ?? null, ivr: opt.ivr ?? null, ivhv: opt.ivhv ?? null, mid: opt.mid ?? null, sp: opt.sp ?? null } : {};
   const why = (o.why || "") + (opt?.ivhv >= 1.2 ? ` · ⚠️ opsiyon gerçekleşen oynaklıktan pahalı (IV/HV ${opt.ivhv})` : "") + (opt?.ivr >= 0.7 ? ` · ⚠️ opsiyon pahalı (IV sırası %${Math.round(opt.ivr * 100)})` : "") + (opt?.var ? ` · karneye göre ${opt.var === "OTM" ? "OTM" : "uzun vade"} kontrat` : "");
   (st.optIdeas ||= []).push({ ts: Date.now(), ...o, ...f, why });
   if (st.optIdeas.length > 120) st.optIdeas.splice(0, st.optIdeas.length - 120);
   if (!f.K) return true;
   const book = (st.optKarne ||= []);
-  if (addOpt(book, { ...o, ...f, ...(o.zs ? {} : { zs: zsTags({ ...o, ...f, ts: Date.now() }, zsCtx(readMarket())) }) })) {   // ♟ karne etiketi (ölçüm için; fikri değiştirmez)
+  if (addOpt(book, { ...o, ...f, ...(o.zs ? {} : { zs: zsTags({ ...o, ...f, ts: Date.now(), ...(await zsExtra(st, o.sym)) }, { ...zsCtx(readMarket()), fear: await fearNow() }) }) })) {   // ♟ karne etiketi (ölçüm için; fikri değiştirmez)
     const e = book.at(-1);                                                    // gerçek ölçüm: paper hesapta küçük sabit tutarla al (yalnız ALIM)
     if (optPaperEnabled() && e.occ) { const r = await paperBuy(e.occ, e.prem, `ok-${e.sym}-${e.hz}-${e.d}`).catch(() => null); if (r?.qty) { e.pq = r.qty; e.pid = r.id; if (f.mid) e.mid = f.mid; } }
   }
@@ -108,11 +120,14 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   if (st.vkBf?.dist?.best) VK.DIST_N = st.vkBf.dist.best;                    // dağıtım günü eşiği geriye dönük ölçümden (5/6/7)
   if (st.tbDay !== today) {                                                   // trade portföyü + opsiyon karnesi: günde 1 sonuçlandır
     const rowsOf = async s => dailyCache.get(s) || await fetchDaily(s).catch(() => null);
-    const spyR = await rowsOf("SPY");
+    const spyR = await rowsOf("SPY"), vixR = await rowsOf("^VIX");
     for (const t of (st.tradeBook || []).filter(x => !x.res)) { const r = await rowsOf(t.sym); if (!r) continue;
-      if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
+      if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR, vixR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
       if (settleTrade(t, r, today) && t.res && t.res !== "YOK" && t.vt) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }   // gölgeler: kademeli kâr (ret3) · ATR iz süren stop (ret4) — ret2 tradebook'un ölçülen çıkışıdır
     for (const o of (st.optKarne || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
+    let nx = 0; for (const t of (st.tradeBook || []).filter(x => x.res && x.res !== "YOK" && x.vt && x.dir !== "P" && x.sx === undefined)) {   // gölge çıkışlar (25 iş günü dolunca bir kez)
+      if (++nx > 60) break; const r = await rowsOf(t.sym); if (!r) continue; const s = shadowExits(t, r); if (s) t.sx = s; }
+    for (const e of (st.elen || []).filter(x => !x.res)) { const r = await rowsOf(e.sym); if (r) settleTrade(e, r, today); }   // elenen fikirler: sonradan ne yaptı
     st.tbDay = today;
   }
   // 🎓 BİR KEZ (kendi bayrağı): etiketsiz eski kayıtlara ileriye bakmayan etiket (girişte ölçülemeyenler vx) · ret2'yi ezmiş eski gölgeyi düzelt
@@ -142,7 +157,14 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
     const [acc, pos] = await Promise.all([paperAccount().catch(() => null), paperPositions().catch(() => [])]);
     if (!acc) pinfo.err = String(paperState.lastErr || "hesap okunamadı").replace(/[^\w .:/()-]/g, "").slice(0, 80);
     if (acc) {
-      paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity,
+      if (st.paperMD !== today) {                                              // 📏 günde bir: varlık geçmişi → faiz üstü, Sharpe, Sortino, düşüş, ROC
+        const h = await paperCall("GET", "/v2/account/portfolio/history?period=6M&timeframe=1D").catch(() => null), U = (st.paperUse ||= []);
+        if (!U.length || U.at(-1)[0] !== today) U.push([today, Math.max(0, +acc.long_market_value || 0)]); if (U.length > 130) U.splice(0, U.length - 130);
+        const rf = await riskFreeRate().catch(() => 0.04), use = U.reduce((s, x) => s + x[1], 0) / U.length;
+        if (h?.equity?.length) { st.paperM = perfMetrics(h.equity, rf, use); st.paperMD = today; } }
+      const mu = (st.paperMu ||= { n: 0, ok: 0 });                                // ⚙️ mekanik uyum: her Hisse AL paper pozisyonu bir kez
+      for (const p of pos || []) { const q = st.paper?.pos?.[p.symbol]; if (q && q.mu == null) { q.mu = mechOk(q.px, +p.avg_entry_price) ? 1 : 0; mu.n++; mu.ok += q.mu; } }
+      paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity, m: st.paperM || null, mu, tier: st.paperTier || null,
         pos: (pos || []).slice(0, 30).map(p => ({ sym: p.symbol, avg: +p.avg_entry_price, px: +p.current_price, plp: +p.unrealized_plpc, opt: p.asset_class === "us_option" })) };
       if (st.paperWk?.wk !== weekKey(today)) st.paperWk = { wk: weekKey(today), eq: paper.equity };
     }
@@ -166,6 +188,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   writeMarket({ ver: VER(), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),
     aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800), ...(aimPaper ? { paper: aimPaper } : {}) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), optk: ok, reg: st.reg ? { off: st.reg.off, vix: st.reg.vix } : null,
+    calib: { lv: confCalib(st.tradeBook || []), bf: st.vkBf?.calib || null }, elen: elenSum(st.elen || []),
     opts: withMarks(optBest({ fast: ideaBooks.fast?.ideas || [], exits: ideaBooks.fast?.exits || {}, morning: st.morning?.book || [], ideas: st.optIdeas || [],
       learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off, zs: { ctx: { ...zsCtx(M0, mins), decay }, live: zsLiveSet } }, Date.now(), today), mk), zs: zsPub, vk: vkPub,
     ...(st.earnW ? { earnw: st.earnW } : {}),

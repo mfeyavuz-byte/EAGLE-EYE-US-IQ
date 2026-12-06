@@ -5,7 +5,7 @@ description: EAGLE EYE US IQ sıfır toplam katmanı (options/zerosum.mjs) — "
 **Değişmez:** yalnız uzun CALL / PUT. Kural fikri SİLMEZ (spread hariç) → "ℹ️ bilgi" + geri sıra. Yeni kural = önce etiket + karne, sonra canlı.
 
 Harita (tek dosya, saf fonksiyonlar): `options/zerosum.mjs`
-- `ZS` eşikler · `ZS_RULES` 11 etiket (site `ZSL` ile birebir — test/zerosum.test.mjs denetler) · `ZS_ALWAYS` = spread (kesinti, baştan canlı).
+- `ZS` eşikler · `ZS_RULES` 19 etiket (+ orb · 4 kaynak PUT tarafı: ada dönüşü, direnc200 düşen 200g altında PUT, sqzrisk açığa satış ≥ %20 PUT'ta olumsuz, yakit CALL'da olumlu, vixdon korku dönüşünde CALL — `zsBars` günlük mum + `qualityStats.si` önbellek st.siC; call skew = kalaba, implied move = bil zaten var) (site `ZSL` ile birebir — test/zerosum.test.mjs denetler) · `ZS_ALWAYS` = spread (kesinti, baştan canlı).
 - `zsTags(fikir, ctx)` → etiketler · `zsSplit(kitap)` etiketli↔etiketsiz · `zsLive(split, gap)` (≥ 20 + 20 örnek, ≥ 5 puan / 0.2R fark) · `zsApply` · `fmtZs` · `fmtZsKarne` (/sifir).
 - Bağlam `zsCtx(readMarket())`: idxp.SPY/QQQ { gs gamma rejimi, pc, skew, pinK, pinDte } (bot/idx15.mjs `idxPanel` → `gexRegime`, `chainStats`) · news (bot/headlines.mjs) · zs.decay.
 Bağlantılar:

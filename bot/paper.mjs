@@ -32,6 +32,28 @@ export function freeOf(acc, gross = BPR.GROSS) {
   return Math.max(0, Math.min(f(acc.cash), f(acc.non_marginable_buying_power), eq * gross - lmv));
 }
 export const freeCash = async () => { const a = await account(); return a ? freeOf(a) : 0; };
+// 🪜 ÖLÇEKLEME MERDİVENİ (Sosnoff "kanıtla, sonra büyüt"): Hisse AL karnesinin son 100 sonucu — ≥ 30 sonuç, ortalama > 0 ve hesap
+// etkisiyle (pozisyon ≈ %10) birikimli düşüş > −%15 → ×1.5 · ortalama ≤ 0 → ×0.5 · aksi ×1. Paper işlem riski bu çarpanla.
+export const LADDER = { N: 100, MIN: 30, DD: -0.15, W: 0.1, UP: 1.5, DOWN: 0.5 };
+export function scaleTier(rets) {
+  const a = (rets || []).filter(x => isFinite(x)).slice(-LADDER.N); if (a.length < LADDER.MIN) return { tier: 1, mult: 1, n: a.length, avg: null, dd: null };
+  const avg = a.reduce((s, x) => s + x, 0) / a.length; let c = 0, pk = 0, dd = 0;
+  for (const x of a) { c += x * LADDER.W; pk = Math.max(pk, c); dd = Math.min(dd, c - pk); }
+  const tier = avg > 0 && dd > LADDER.DD ? 2 : avg <= 0 ? 0 : 1;
+  return { tier, mult: [LADDER.DOWN, 1, LADDER.UP][tier], n: a.length, avg: +avg.toFixed(4), dd: +dd.toFixed(4) };
+}
+// 📏 PERFORMANS (Sosnoff/Tendler): günlük varlık serisi → getiri, risksiz faiz, faiz üstü, Sharpe, Sortino, en büyük düşüş · use: ortalama kullanılan sermaye (ROC)
+export function perfMetrics(eq, rf = 0.04, use = null) {
+  const e = (eq || []).filter(x => x > 0); if (e.length < 10) return null;
+  const r = e.slice(1).map((x, k) => x / e[k] - 1), d = rf / 252, ex = r.map(x => x - d), m = ex.reduce((s, x) => s + x, 0) / ex.length;
+  const sd = Math.sqrt(ex.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, ex.length - 1)), dn = Math.sqrt(ex.reduce((s, x) => s + Math.min(0, x) ** 2, 0) / ex.length);
+  let pk = e[0], mdd = 0; for (const x of e) { pk = Math.max(pk, x); mdd = Math.min(mdd, x / pk - 1); }
+  const ret = e.at(-1) / e[0] - 1, rfR = (1 + d) ** r.length - 1, f = (v, k = 4) => +v.toFixed(k);
+  return { n: r.length, ret: f(ret), rf: f(rfR), ex: f(ret - rfR), sharpe: sd > 0 ? f(m / sd * Math.sqrt(252), 2) : null, sortino: dn > 0 ? f(m / dn * Math.sqrt(252), 2) : null,
+    mdd: f(mdd), roc: use > 0 ? f((e.at(-1) - e[0]) / use) : null };
+}
+// ⚙️ MEKANİK UYUM: dolum fikrin fiyatına ≤ %1 yakın ve braket (stop + hedef) ile girilmiş mi — sonuçtan bağımsız
+export const mechOk = (px, fill) => px > 0 && fill > 0 && Math.abs(fill / px - 1) <= 0.01;
 export const positions = async () => (await call("GET", "/v2/positions")) || [];
 export const closePosition = sym => call("DELETE", `/v2/positions/${encodeURIComponent(sym)}`);
 
@@ -87,5 +109,8 @@ export async function paperSummary(st) {
     (start ? ` · başlangıçtan (${start.d}) ${((eq / start.equity - 1) * 100).toFixed(1)}%` : "")];
   for (const p of ps) L.push(`• ${p.symbol} ${p.qty} adet · K/Z ${(+p.unrealized_plpc * 100).toFixed(1)}% ($${Math.round(+p.unrealized_pl)})`);
   if (!ps.length) L.push("Açık pozisyon yok.");
+  const m = st.paperM, mu = st.paperMu, T = st.paperTier, pc = v => `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`;   // site ile aynı
+  if (m) L.push(`📏 ${m.n} gün: getiri ${pc(m.ret)} ↔ risksiz ${pc(m.rf)} (faiz üstü ${pc(m.ex)}) · Sharpe ${m.sharpe ?? "—"} · Sortino ${m.sortino ?? "—"} · en büyük düşüş ${pc(m.mdd)}${m.roc != null ? ` · kullanılan sermayeye göre ${pc(m.roc)}` : ""}`);
+  if (mu?.n || T) L.push([mu?.n ? `⚙️ mekanik uyum %${Math.round(mu.ok / mu.n * 100)} (${mu.n} işlem)` : "", T ? `🪜 kademe ${["küçült ×0.5", "normal ×1", "büyüt ×1.5"][T.tier]}${T.n < 30 ? ` (${T.n}/30 sonuç)` : ""}` : ""].filter(Boolean).join(" · "));
   return L.join("\n");
 }

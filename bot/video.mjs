@@ -14,8 +14,10 @@ export const VK_RULES = {
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
   rs80: "RS ≥ 80 (12 ay)", swing: "Swing profili", utha: "Heikin-Ashi + UT Bot + EMA 8/21", fincan: "Fincan-kulp",
   sektorrs: "Güçlü sektör (sektör RS ilk 3)", squeeze: "TTM sıkışma yukarı çözüldü",
+  onay2: "Kırılım 2 kapanışla onaylı (20g tepe)", stoch20: "Yavaş Stokastik 20 üstüne döndü (destekte)",
+  yatay: "Yatay piyasa (SMA200 eğimi < %1 / 20 gün)", korku: "Korku dönüşü (VIX zirvesinden −%15)",
 };
-export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
+export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);
 const dayOf = ts => new Date(ts).toISOString().slice(0, 10);
@@ -69,6 +71,58 @@ export function squeezeFire(r, i, look = 5) {
   for (let j = i - look; j < i; j++) if (inside(j)) return r[i].close > sma(r, 20, i);
   return false;
 }
+// 4 KAYNAK (Stockton · Sosnoff, 2026-12-06) — hepsi ÖNCE ETİKET, ileriye bakmaz
+// Kırılım 2 kapanış onayı: son iki kapanış önceki 20 günün tepesinin üstünde, üçüncü gün değil (taze, sahte kırılım elenir)
+export function twoClose(r, i) {
+  if (i < 23) return false; const hi = Math.max(...r.slice(i - 21, i - 1).map(b => b.high));
+  return r[i].close > hi && r[i - 1].close > hi && !(r[i - 2].close > hi);
+}
+// Yavaş Stokastik (12,3): %K son 3 günde 20'nin üstüne döndü ve fiyat 50g ya da 200g ortalamanın −%1…+%3 bandında (destekte dönüş)
+export function stochTurn(r, i) {
+  if (i < 20) return false;
+  const raw = j => { const w = r.slice(j - 11, j + 1), hh = Math.max(...w.map(b => b.high)), ll = Math.min(...w.map(b => b.low)); return hh > ll ? (r[j].close - ll) / (hh - ll) * 100 : 50; };
+  const k = j => (raw(j) + raw(j - 1) + raw(j - 2)) / 3; let x = false;
+  for (let j = i - 2; j <= i; j++) if (k(j - 1) < 20 && k(j) >= 20) x = true;
+  const near = n => { const m = sma(r, n, i); return m != null && r[i].close >= m * 0.99 && r[i].close <= m * 1.03; };
+  return x && (near(50) || near(200));
+}
+// Yatay piyasa: 200g ortalama 20 günde %1'den az değişmiş (trend kuralları yatayda zayıflar — olumsuz)
+export function flat200(r, i) { const a = sma(r, 200, i), b = sma(r, 200, i - 20); return a != null && b != null && Math.abs(a / b - 1) < 0.01; }
+// Korku dönüşü (Sosnoff "korku ortalamaya döner"): son 10 günde VIX 1 yılın %90'lık değerini aştı ve şimdi o zirveden ≥ %15 aşağıda
+export function fearTurn(v, i) {
+  if (!v || i < 60) return false;
+  const w = v.slice(Math.max(0, i - 251), i + 1).map(b => b.close).sort((a, b) => a - b), p90 = w[Math.floor(0.9 * (w.length - 1))];
+  const pk = Math.max(...v.slice(i - 9, i + 1).map(b => b.high || b.close));
+  return pk >= p90 && v[i].close <= pk * 0.85;
+}
+// GÖLGE ÇIKIŞLAR (25 iş günü ufkunda, giriş stopu aynı): r3 hedef 3R · gs giriş günü yukarı boşluksa stop = o günün dibi ·
+// mh +1R görüldükten sonra MACD histogramı pozitif tepeden 2 gün üst üste düşerse kapanışta çık. Ufuk dolmadıysa null.
+export const SX = { H: 25, KEYS: ["r3", "gs", "mh"] };
+export function shadowExits(t, rows) {
+  if (t.dir === "P" || !(t.entry > 0) || !(t.stop > 0) || t.stop >= t.entry) return null;
+  const i0 = upTo(rows, t.d), jH = i0 + SX.H; if (i0 < 35 || jH >= rows.length) return null;
+  const E = t.entry, R = E - t.stop, tg = t.target > E ? t.target : E + 2 * R, f = v => +v.toFixed(4);
+  const run = (stop, tgt, exitAt) => { for (let j = i0 + 1; j <= jH; j++) { const b = rows[j];
+    if (b.low <= stop) return Math.min(b.open, stop) / E - 1; if (b.high >= tgt) return Math.max(b.open, tgt) / E - 1; if (exitAt && exitAt(j)) return b.close / E - 1; }
+    return rows[jH].close / E - 1; };
+  const c = rows.slice(0, jH + 1).map(b => b.close), e12 = emaArr(c, 12), e26 = emaArr(c, 26), ln = e12.map((x, k) => x - e26[k]), sg = emaArr(ln, 9), h = ln.map((x, k) => x - sg[k]);
+  const g = rows[i0].open > rows[i0 - 1].high ? rows[i0].low : null; let up = false;
+  return { r3: f(run(t.stop, E + 3 * R)), gs: g != null && g > t.stop && g < E ? f(run(g, tg)) : null,
+    mh: f(run(t.stop, tg, j => { if (rows[j].high >= E + R) up = true; return up && h[j] < h[j - 1] && h[j - 1] < h[j - 2] && h[j - 2] > 0; })) };
+}
+// GÜVEN KALİBRASYONU (Sosnoff büyük sayılar): motor güveni dilimlere → gerçekleşen isabet / ortalama · güven arttıkça sonuç iyileşmiyorsa puan yanıltıyor
+export const CAL_B = [[0, 60], [60, 70], [70, 80], [80, 101]];
+export function confCalib(items) {
+  const ok = (items || []).filter(t => num(t.conf) != null && num(t.ret) != null && t.res && t.res !== "YOK");
+  return CAL_B.map(([lo, hi]) => { const a = ok.filter(t => t.conf >= lo && t.conf < hi).map(t => t.ret);
+    return { lo, hi, n: a.length, win: a.length ? +(a.filter(x => x > 0).length / a.length).toFixed(3) : null, avg: a.length ? +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(4) : null }; });
+}
+// ELENEN FİKİR KARNESİ (Tendler günlüğü): kapı (spread / bilanço) tarafından elenen opsiyon fikrinin dayanağı yönünde sonradan ne yaptı — 90 gün
+export function elenSum(list, now = Date.now()) {
+  const lim = new Date(now - 90 * 864e5).toISOString().slice(0, 10), ok = (list || []).filter(x => x.res && x.res !== "YOK" && num(x.ret) != null && x.d >= lim), by = {};
+  for (const x of ok) (by[x.why] ||= []).push(x.ret);
+  return { open: (list || []).filter(x => !x.res).length, by: Object.fromEntries(Object.entries(by).map(([k, a]) => [k, { n: a.length, win: +(a.filter(v => v > 0).length / a.length).toFixed(3), avg: +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) }])) };
+}
 // ERKEN UYARI (BIST erken-uyari): piyasa genişliği = evrenin 50g ortalama üstündeki payı · SPY 52 hafta tepesine %3 yakınken
 // genişlik < %50 → negatif uyumsuzluk. Yalnız BİLGİ (trade mantığına girmez, yeni mesaj yok) — research/vkbf.mjs SPY 25 gün sonrasıyla ölçer.
 export const EW = { NEAR: 0.03, MIN: 0.5, FWD: 25 };
@@ -108,7 +162,7 @@ export function vkEntryTags(t, ctx = {}) {
   return out;
 }
 // Mum etiketleri (girişin kapanışına kadar olan veriyle — ileriye bakmaz)
-export function vkBarTags(t, rows, spy) {
+export function vkBarTags(t, rows, spy, vix = null) {
   if (t.dir === "P") return [];
   const i = upTo(rows, t.d); if (i < 60) return [];
   const out = [];
@@ -118,6 +172,10 @@ export function vkBarTags(t, rows, spy) {
   if (utBull(rows, i)) out.push("utha");
   if (cupHandle(rows, i)) out.push("fincan");
   if (squeezeFire(rows, i)) out.push("squeeze");
+  if (twoClose(rows, i)) out.push("onay2");
+  if (stochTurn(rows, i)) out.push("stoch20");
+  if (flat200(rows, i)) out.push("yatay");
+  if (vix?.length && fearTurn(vix, upTo(vix, t.d))) out.push("korku");
   return out;
 }
 // 8 · kademeli kâr alma (GÖLGE): %25 +1R'de (stop başa baş) · %25 +2R'de · kalan EMA21 altı kapanışta ya da trade bitiminde
@@ -159,7 +217,8 @@ export function vkSplit(book, D = 180, now = Date.now(), from = "") {
     return [k, { y: agg(e.filter(t => t.vt.includes(k)).map(t => t.ret)), n: agg(e.filter(t => !t.vt.includes(k)).map(t => t.ret)),
       ...gate(byD.filter(t => !(t.vx || []).includes(k)).map(t => ({ tag: t.vt.includes(k), v: t.ret })), VK_NEG.has(k) ? -1 : 1) }]; }));
   const so = ok.filter(t => num(t.ret3) != null), tr = ok.filter(t => num(t.ret4) != null);
-  return { split, so: so.length ? { n: so.length, base: agg(so.map(t => t.ret)).avg, alt: agg(so.map(t => t.ret3)).avg } : null,
+  const sx = Object.fromEntries(SX.KEYS.map(k => { const a = ok.filter(t => num(t.sx?.[k]) != null); return [k, a.length ? { n: a.length, base: agg(a.map(t => t.ret)).avg, alt: agg(a.map(t => t.sx[k])).avg } : null]; }));
+  return { split, sx, so: so.length ? { n: so.length, base: agg(so.map(t => t.ret)).avg, alt: agg(so.map(t => t.ret3)).avg } : null,
     tr: tr.length ? { n: tr.length, base: agg(tr.map(t => t.ret)).avg, alt: agg(tr.map(t => t.ret4)).avg } : null };
 }
 // Geriye dönük ölçüm (research/vkbf.mjs, abd_vkbf.json) + canlı karne: n toplanır, ortalama/isabet ağırlıklı
@@ -172,7 +231,7 @@ export function vkMerge(K, bf) {
   if (!bf?.split) return K;
   const g = (k, f) => bf.split[k]?.[f] ?? K.split?.[k]?.[f] ?? null;                  // plasebo / 3 dönem: büyük örnek (geriye dönük) öncelikli
   return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n), pl: g(k, "pl"), t3: g(k, "t3") }])),
-    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}) } };
+    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), sx: Object.fromEntries(SX.KEYS.map(k => [k, mSh(K.sx?.[k], bf.sx?.[k])])), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}) } };
 }
 export function vkLive(split) {
   const L = new Set();
@@ -181,13 +240,16 @@ export function vkLive(split) {
 }
 // Canlı kural notu (sinyal mesajına): ℹ️ uyarı / ✅ teyit — yalnız karnede kanıtlanmış kurallar
 export const vkNote = (tags, live) => tags.filter(k => live.has(k)).map(k => `${VK_NEG.has(k) ? "ℹ️" : "✅"} ${VK_RULES[k]}`).join(" · ");
-export function fmtVkKarne(K, live = new Set()) {
+export function fmtVkKarne(K, live = new Set(), M = null) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
   return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}`;
   }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
   K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}` : null,
+  ...[["bf", "geriye dönük"], ["lv", "canlı"]].map(([k, l]) => { const a = M?.calib?.[k]?.filter(x => x.n); return a?.length ? `🎚️ Güven kalibrasyonu (${l}): ${a.map(x => `${x.lo}–${Math.min(100, x.hi - 1)} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" | ")}` : null; }),
+  M?.elen?.by && Object.keys(M.elen.by).length ? `📓 Elenen opsiyon fikirleri (dayanak yönünde, 90 gün): ${Object.entries(M.elen.by).map(([k, x]) => `${k} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" · ")}` : null,
+  ...[["r3", "🎯 3R hedef"], ["gs", "🕳️ Gap dibi stop"], ["mh", "📉 MACD zayıflama çıkışı"]].map(([k, l]) => (K?.sx?.[k] ? `${l} (gölge): ${K.sx[k].n} fikir · mevcut ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}` : null)),
   K?.reg ? `📉 SPY dağıtım günü (25 gün): ${K.reg.dist}${K.reg.ftd ? " · takip günü geldi" : ""}${K.reg.off ? " · temkin" : ""}` : null,
   "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · yalnız ALIM"].filter(Boolean).join("\n");
 }

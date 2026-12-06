@@ -7,7 +7,7 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse, analyze, setMomCuts, CFG } from "../spot/scan.mjs";
 import { settleTrade } from "../bot/tradebook.mjs";
 import { gate, gateOk } from "../bot/gate.mjs";
-import { breadthAt, EW, VK, distRegime, VK_RULES, VKBF_FILE, vkEntryTags, vkBarTags, vkSplit, scaleOut, trailOut, rsScore, rsRank, secTop, swingProfile, ordersDown, upTo } from "../bot/video.mjs";
+import { confCalib, breadthAt, EW, VK, shadowExits, distRegime, VK_RULES, VKBF_FILE, vkEntryTags, vkBarTags, vkSplit, scaleOut, trailOut, rsScore, rsRank, secTop, swingProfile, ordersDown, upTo } from "../bot/video.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 
 const DAY = 864e5, iso = ts => new Date(ts).toISOString().slice(0, 10), today = iso(Date.now());
@@ -17,7 +17,7 @@ for (let i = 0; i < syms.length; i += 8) await Promise.all(syms.slice(i, i + 8).
   const r = (await fetchHistory(s, from).catch(() => [])).filter(b => b.close > 0 && b.high > 0 && b.low > 0);
   if (r.length >= 300) R[s] = r;
 }));
-const spy = (await fetchHistory("SPY", from).catch(() => [])).filter(b => b.close > 0);
+const spy = (await fetchHistory("SPY", from).catch(() => [])).filter(b => b.close > 0), vix = (await fetchHistory("^VIX", from).catch(() => [])).filter(b => b.close > 0);
 if (spy.length < 300) { console.log("SONUÇ\nSPY verisi yok → atlandı."); process.exit(0); }
 // Yeni siparişler (FRED AMTMNO, tarihli) — yayın gecikmesi ~35 gün: o gün bilinen veriyle
 const fred = (await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=AMTMNO", { signal: AbortSignal.timeout(20000) }).then(r => (r.ok ? r.text() : "")).catch(() => ""))
@@ -40,16 +40,17 @@ for (const d of step) {
   for (const [s] of mom.filter(([, m]) => m >= at(CFG.MOM_TOP))) {
     const r = R[s], i = idx[s], a = await analyze(s, { daily: r.slice(Math.max(0, i - 299), i + 1) }).catch(() => null);
     if (a?.pick !== "AL" || !(a.stopLoss > 0)) continue;
-    const t = { hz: "m", src: "Hisse AL", sym: s, d, entry: a.price, target: a.target1, stop: a.stopLoss };
+    const t = { hz: "m", src: "Hisse AL", sym: s, d, entry: a.price, target: a.target1, stop: a.stopLoss, conf: a.confidence ?? null };
     if (book.some(b => b.sym === s && !b.res)) continue;                         // canlıdaki gibi: aynı vadede açık olan tekrar girmez (600 sınırı yok)
     const x = { dir: "C", ...t, res: null }; book.push(x);
-    x.vt = [...new Set([...vkEntryTags(x, { book: closed, rs: { [s]: [RS[s] ?? null, swingProfile(r, i, mcapOf(s)) ? 1 : 0, ST.has(secOf(s)) ? 1 : 0] }, ordersDown: od }), ...vkBarTags(x, r, spy)])];
+    x.vt = [...new Set([...vkEntryTags(x, { book: closed, rs: { [s]: [RS[s] ?? null, swingProfile(r, i, mcapOf(s)) ? 1 : 0, ST.has(secOf(s)) ? 1 : 0] }, ordersDown: od }), ...vkBarTags(x, r, spy, vix)])];
     x.vx = ["bilonce", ...(od == null ? ["pmi"] : [])]; x.dr = distRegime(spy, upTo(spy, d));
   }
   for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) && x.res) { x.ret3 = scaleOut(x, R[x.sym]); x.ret4 = trailOut(x, R[x.sym]); }
 }
 for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) && x.res) { x.ret3 = scaleOut(x, R[x.sym]); x.ret4 = trailOut(x, R[x.sym]); }
 const done = book.filter(x => x.res && x.res !== "YOK" && x.ret != null);
+for (const x of done) { const s = shadowExits(x, R[x.sym]); if (s) x.sx = s; }      // gölge çıkışlar: 3R hedef · gap dibi stop · MACD zayıflama
 // Dağıtım günü eşiği (5/6/7): etiketli en çok kötüleşen eşik seçilir (her iki taraf ≥ 20) → canlı VK.DIST_N
 const am = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null), dist = { byN: {} };
 for (const N of [5, 6, 7]) { const y = done.filter(x => x.dr && x.dr.dist >= N && !x.dr.ftd).map(x => x.ret), n = done.filter(x => x.dr && !(x.dr.dist >= N && !x.dr.ftd)).map(x => x.ret);
@@ -64,12 +65,13 @@ for (let j = 260; j + EW.FWD < spy.length; j++) { const d = iso(spy[j].ts), b = 
   if (b?.n >= 20) ewR.push({ d, tag: b.ew, v: spy[j + EW.FWD].close / spy[j].close - 1 }); }
 const ewS = { y: { n: ewR.filter(x => x.tag).length, avg: am(ewR.filter(x => x.tag).map(x => x.v)) }, n: { n: ewR.filter(x => !x.tag).length, avg: am(ewR.filter(x => !x.tag).map(x => x.v)) }, ...gate(ewR, -1, 400, 7, EW.FWD) };
 ewS.live = ewS.y.n >= VK.LIVE_N && ewS.n.n >= VK.LIVE_N && ewS.y.avg < ewS.n.avg - VK.LIVE_GAP && gateOk(ewS, ewS.n.avg - ewS.y.avg);
-const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, dist, ew: ewS, v: 1 };
+const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, sx: K.sx, calib: confCalib(done), dist, ew: ewS, v: 1 };
 const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
 console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse`);
 for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)} · plasebo ${p(s.pl)} · 3 dönem ${s.t3 ?? "—"}`); }
 if (K.so) console.log(`Kademeli kâr: ${p(K.so.base)} ↔ ${p(K.so.alt)}`);
 console.log(`Dağıtım günü eşiği: ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)}`).join(" · ")} → seçilen ${dist.best}`);
 if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
+for (const [k, lab] of [["r3", "3R hedef"], ["gs", "Gap dibi stop"], ["mh", "MACD zayıflama çıkışı"]]) if (K.sx?.[k]) console.log(`${lab} (gölge): ${K.sx[k].n} · ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}`);
 console.log(`Erken uyarı (genişlik uyumsuzluğu): ${ewS.y.n} gün ${p(ewS.y.avg)} ↔ ${ewS.n.n} gün ${p(ewS.n.avg)} · plasebo ${p(ewS.pl)} · 3 dönem ${ewS.t3 ?? "—"}${ewS.live ? " ✅" : " ℹ"}`);
 if (gistEnabled() && done.length) console.log((await saveFiles({ [VKBF_FILE]: out })) ? "Gist'e yazıldı." : "⚠ Gist'e yazılamadı.");
