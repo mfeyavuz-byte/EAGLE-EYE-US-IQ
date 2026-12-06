@@ -21,6 +21,7 @@ const KUR = [
   [/öneri|öner\b|ne geliştir|fikir ver|skill öner/, ["oneri"]],
   [/backtest|ölç|test et|işe yarar|strateji|sinyal ekle|walk.?forward|karne/, ["olc-sonra-ac"]],
   [/sıfır toplam|sifir toplam|zero.?sum|karşı taraf|piyasa yapıcı|\bvrp\b|iv\/hv|spread|kayma|stop av|\bgex\b|gamma|\bpin\b|kalabalık|put.?call|çarpıklık|skew|kelly|aşınma|09:45|haber kovala|\/sifir/, ["sifir-toplam", "opsiyon-motoru"]],
+  [/(hisse|şirket|tüm|evren)\S* logo|logo\S* (yok|eksik|yanlış|görünmüyor|kapsam)|logolar/, ["logo"]],
   [/yazı tipi|font|simge|ikon|icon|logo|\u{1F916}|emoji/u, ["site-duzenle"]],
   [/opsiyon|kontrat|\bcall\b|\bput\b|strike|theta|delta|greek|ani hareket|stop/, ["opsiyon-motoru"]],
   [/paper|alpaca|nakit|marjin/, ["paper-denetim"]],

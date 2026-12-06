@@ -103,6 +103,8 @@
   nav .bx { width: 22px; height: 22px; display: block; margin: 0 auto; border-radius: 5px; }
   .lgw { position: relative; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; background: #f2f4f2; border: 1px solid var(--line); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--mut); }
   .lgw::before { content: attr(data-l); } .lgw img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 4px; background: #fff; }
+  .lgw.sm { width: 22px; height: 22px; flex: 0 0 22px; font-size: 10px; vertical-align: middle; margin: -3px 7px 0 0; } .lgw.sm img { padding: 2px; }
+  .lgw.lx { width: 40px; height: 40px; flex: 0 0 40px; font-size: 15px; vertical-align: middle; margin-right: 8px; } .lgw.lx img { padding: 5px; }
   .hl { display: flex; align-items: center; gap: 10px; min-width: 0; } .hn { min-width: 0; } .hn .nm { color: var(--mut); font-size: 13px; margin-left: 5px; }
   .hn .l1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hn .l2 { color: var(--mut); font-size: 11.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sess .ist { font-weight: 600; color: var(--mut); }
@@ -253,7 +255,7 @@ function render(p) {
           <span class="sub">${x.dir === "P" ? "put" : "call"} toplam ${fK(x.tot)} · açık poz. ${fK(x.oi)}${x.pc != null ? ` · P/C ${x.pc}` : ""}${x.wide ? ` · <span class="P">spread geniş</span>` : ""}${x.fk ? ` · ♟ ${x.fk}` : ""}${ivTag(x.ivr)} · hisse ${esc(x.sig)} $${(+x.px).toFixed(2)}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}</span></div>`).join("") + `</div>`
         : `<div class="empty">Seans içinde 15 dk'da bir güncellenir (Telegram'a da gelir).</div>`); })() + ewHtml + hdHtml +
     `<p class="note" style="margin-top:4px">Yalnız alım (CALL / PUT alımı) · ölçülmüş beklenti + kendi karnesine göre sıralı · sektör başına en çok 2 · bilanço öncesi opsiyon fikri yok${O.paused?.length ? ` · ⏸️ durdurulan: ${esc(O.paused.join(", "))}` : ""}</p>` + okHtml +
-    `<h2>Açık opsiyon fikirleri</h2>` + (open.length ? `<div class="card">${open.map(o => `<div class="row"><span class="sym ${o.dir}">${esc(o.sym)} ${o.dir === "C" ? "CALL" : "PUT"}</span>
+    `<h2>Açık opsiyon fikirleri</h2>` + (open.length ? `<div class="card">${open.map(o => `<div class="row"><span class="sym ${o.dir}">${LOGO(o.sym, "sm")}${esc(o.sym)} ${o.dir === "C" ? "CALL" : "PUT"}</span>
       <span>${esc(o.contract || "")}</span><span class="sub" style="grid-column:auto">${ago(o.ts)}</span>
       <span class="sub">Giriş ${o.S?.toFixed?.(2) ?? "—"} · Hedef ${o.target ?? "—"} · Stop ${o.stop ?? "—"}</span></div>`).join("")}</div>` : `<div class="empty">Şu an açık fikir yok.</div>`) +
     block(feed, "plan", "15 dakikalık işlem planı") +
@@ -299,7 +301,7 @@ function render(p) {
     th.map(t => `<div class="row" style="${G}"><span><b>${esc(t.lab)}</b> <span class="sub" style="display:inline">${esc(t.etf)}</span></span>` +
       ["d1", "w1", "m1", "m3"].map(k => `<span style="text-align:right" class="${(t[k] ?? 0) >= 0 ? "C" : "P"}">${p1t(t[k])}</span>`).join("") + `</div>`).join("") + `</div>` : `<div class="empty">Seans içinde güncellenir.</div>`);
   const mv = MK.movers || {}, R3 = "grid-template-columns:1fr auto auto";
-  const mvRow = (a, f) => (a && a.length ? a.map(x => `<div class="row" style="${R3}"><span class="sym">${esc(x.sym)}</span><span>$${(+x.px).toFixed(2)}</span><span class="${x.chg >= 0 ? "C" : "P"}">${f(x)}</span></div>`).join("") : `<div class="empty">—</div>`);
+  const mvRow = (a, f) => (a && a.length ? a.map(x => `<div class="row" style="${R3}"><span class="sym">${LOGO(x.sym, "sm")}${esc(x.sym)}</span><span>$${(+x.px).toFixed(2)}</span><span class="${x.chg >= 0 ? "C" : "P"}">${f(x)}</span></div>`).join("") : `<div class="empty">—</div>`);
   mk += "<!--§har-->";
   mk += `<h2>Günün hareketlileri</h2><div class="card"><div class="t"><span>📈 En çok yükselen</span></div>${mvRow(mv.up, x => pct(x.chg))}</div>` +
     `<div class="card"><div class="t"><span>📉 En çok düşen</span></div>${mvRow(mv.dn, x => pct(x.chg))}</div>` +
@@ -309,7 +311,7 @@ function render(p) {
   const ers = Object.entries(cal.earn || {}).map(([d, l]) => `<div class="row" style="${R2}"><span class="sym">💼 ${dd(new Date(d + "T15:00:00Z"))}</span><span>${l.map(x => esc(x.sym) + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")}</span></div>`);
   { const EM = MK.emtia || [], pc = v => (v != null ? pct(v) : "—"), dirL = d => (d === "up" ? `<span class="C">▲ yükseliş</span>` : d === "dn" ? `<span class="P">▼ düşüş</span>` : `<span style="color:var(--mut)">● yatay</span>`);
     mk += "<!--§emtia-->" + `<h2>Emtialardan etkilenen hisseler</h2>` + (EM.length ? EM.map(c => `<div class="card"><div class="t"><span><b style="color:var(--tx)">${esc(c.lab)}</b> <span class="tg">${c.ms?.pass ? "✅ ölçüldü" : "ℹ️ bilgi"}</span> · ${esc(c.px)} ${pc(c.d1)} · 5g ${pc(c.w1)} · 1a ${pc(c.m1)}</span>${dirL(c.dir)}</div>` +
-      c.stocks.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span><a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a>${x.u ? " ⭐" : ""} <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : ""}${x.k != null && x.s !== c.px ? ` · ρ ${(+x.k).toFixed(2)}` : ""}</span></span><span class="kv">${x.sig ? esc(x.sig) : ""}</span><span class="${x.c >= 0 ? "C" : "P"}">${pc(x.c)}</span></div>`).join("") + `</div>`).join("") +
+      c.stocks.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${LOGO(x.s, "sm")}<a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a>${x.u ? " ⭐" : ""} <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : ""}${x.k != null && x.s !== c.px ? ` · ρ ${(+x.k).toFixed(2)}` : ""}</span></span><span class="kv">${x.sig ? esc(x.sig) : ""}</span><span class="${x.c >= 0 ? "C" : "P"}">${pc(x.c)}</span></div>`).join("") + `</div>`).join("") +
       `<div class="t" style="margin:0 2px 8px"><span>⭐ senin listen · ρ = emtiayla 60 günlük bağ</span></div>` : `<div class="empty">Bot 30 dk içinde doldurur.</div>`) + block(feed, "emtia", "Emtia yön değişimleri", "Emtia yönü dönünce gelir."); }
   { const NW = MK.news || [];
     mk += "<!--§haber-->" + `<h2>📰 Haberler</h2><p class="note" style="margin-top:-4px">FT · WSJ · Bloomberg · BBC</p>` + (NW.length ? `<div class="card">${NW.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr)"><span><a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--tx);font-weight:600;text-decoration:none">${esc(x.t)}</a><span class="sub" style="display:block">${esc(x.src)} · ${ago(x.ts)}${x.s > 0.2 ? ' · <span class="C">olumlu</span>' : x.s < -0.2 ? ' · <span class="P">olumsuz</span>' : ""}${(x.sy || []).map(y => ` · <a class="sym-l" href="#/h/${esc(y)}">${esc(y)}</a>`).join("")}</span></span></div>`).join("")}</div><p class="note">Yalnız başlık + bağlantı, bilgi amaçlı — motor kararına girmez. 30 dk'da bir.</p>` : `<div class="empty">Başlıklar botun bir sonraki taramasında (≤ 30 dk) gelir.</div>`); }
@@ -325,7 +327,7 @@ function render(p) {
   const rc = p.recent || [], RES = { HEDEF: "🎯 hedef", STOP: "🛑 stop", "SÜRE": "⏱️ süre" };
   const sum = {}; for (const x of rc) { const k = x.src.replace(/ [A-Z0-9]+$/, ""); const o = (sum[k] ||= { n: 0, w: 0, r: 0, open: 0 }); if (x.res && x.r != null) { o.n++; o.r += x.r; if (x.r > 0) o.w++; } else o.open++; }
   const recentHtml = rc.length ? `<h2>Son gün içi fikirler</h2><div class="card"><div class="stats">${Object.entries(sum).map(([k, o]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${o.n ? (o.r / o.n >= 0 ? "+" : "") + (o.r / o.n).toFixed(2) + "R" : "—"}</div><div class="k">${o.n ? `isabet %${Math.round(o.w / o.n * 100)} · ` : ""}açık ${o.open}</div></div>`).join("")}</div>` +
-    rc.map(x => `<div class="row"><span class="sym ${x.dir}">${esc(x.sym)} ${x.dir === "C" ? "CALL" : "PUT"}</span><span>${esc(x.src)}</span><span>${x.res ? `${RES[x.res] || esc(x.res)} ${x.r >= 0 ? "+" : ""}${(+x.r).toFixed(2)}R` : "açık"}</span><span class="sub">${trTime(x.ts)}</span></div>`).join("") + `</div>` : "";
+    rc.map(x => `<div class="row"><span class="sym ${x.dir}">${LOGO(x.sym, "sm")}${esc(x.sym)} ${x.dir === "C" ? "CALL" : "PUT"}</span><span>${esc(x.src)}</span><span>${x.res ? `${RES[x.res] || esc(x.res)} ${x.r >= 0 ? "+" : ""}${(+x.r).toFixed(2)}R` : "açık"}</span><span class="sub">${trTime(x.ts)}</span></div>`).join("") + `</div>` : "";
   const TR = MK.trades || {}, trK = ["intra", "d3", "w", "m", "q"].filter(k => TR[k]?.n);
   const pfHtml = trK.length || MK.aim?.hist?.length ? `<h2>Portföy karnesi</h2><div class="card">` + trK.map(k => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">📊 ${esc(TR[k].lab)}</span><span class="kv">${TR[k].n} işlem · kazanan %${Math.round(TR[k].win * 100)}</span><span class="${sg(TR[k].avg)}">ort ${pct(TR[k].avg)}</span></div>`).join("") +
     (MK.aim?.hist?.length ? (h => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">🧠 Model 10</span><span class="kv">${h.length} hafta · SPY'ı geçen ${h.filter(x => x.spy != null && x.ret > x.spy).length}</span><span class="${sg(h.reduce((s, x) => s + x.ret, 0))}">top ${pct(h.reduce((s, x) => s + x.ret, 0))}</span></div>`)(MK.aim.hist) : "") + `</div>` : "";
@@ -371,7 +373,7 @@ function render(p) {
 }
 
 // ---------- PORTFÖY: 🧠 Model 10 · 📊 Trade (vadeye göre) · 🧾 Alpaca paper ----------
-const symA = x => `<a class="sym-l" href="#/h/${esc(x)}">${esc(x)}</a>`;
+const symA = x => `${LOGO(x, "sm")}<a class="sym-l" href="#/h/${esc(x)}">${esc(x)}</a>`;
 const pxNow = s => SCAN?.rows?.find(r => r.s === s)?.p ?? null;
 const stat = (k, v, cls = "") => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
 const occ = s => { const m = String(s).match(/^([A-Z.]{1,6})(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/); return m ? `${m[1]} ${m[4]}.${m[3]} ${+m[6] / 1000}${m[5]}` : s; };
@@ -514,7 +516,7 @@ function renderScan() {
   let rows = SCAN.rows.filter(x => (q ? x.s.startsWith(q) : scanMatch(x)));          // arama varken filtre uygulanmaz
   rows.sort((a, b) => (k === "r" ? (a.r ?? 99) - (b.r ?? 99) : (b[k] ?? -9) - (a[k] ?? -9)));
   $("#scanInfo").innerHTML = `<span>${scanF.startsWith("sec:") ? `🗺️ ${esc(scanF.slice(4))} · <a href="#" id="secX">✕ filtreyi kaldır</a> · ` : ""}${rows.length} / ${SCAN.rows.length} hisse · ${ago(SCAN.ts)} güncellendi</span><span>${k === "r" ? "RSI düşükten" : "büyükten"} sıralı</span>`;
-  el.innerHTML = rows.slice(0, 120).map(x => `<div class="srow" data-s="${esc(x.s)}"><span><b>${star(x.s)}${esc(x.s)}</b>${x.sig ? `<span class="tg">${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</span>` : ""}${x.ta?.length ? `<span class="tg">📐</span>` : ""}${(x.f || "").includes("M") ? `<span class="tg">M</span>` : ""}${(x.f || "").includes("O") ? `<span class="tg">O</span>` : ""}</span>
+  el.innerHTML = rows.slice(0, 120).map(x => `<div class="srow" data-s="${esc(x.s)}"><span>${LOGO(x.s, "sm")}<b>${star(x.s)}${esc(x.s)}</b>${x.sig ? `<span class="tg">${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</span>` : ""}${x.ta?.length ? `<span class="tg">📐</span>` : ""}${(x.f || "").includes("M") ? `<span class="tg">M</span>` : ""}${(x.f || "").includes("O") ? `<span class="tg">O</span>` : ""}</span>
     <span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}" style="min-width:58px;text-align:right">${pct(x.c)}</span></div>`).join("") +
     (scanF === "fav" && rows.length && favLink() ? `<div class="t" style="margin:8px 2px"><a class="sym-l" href="${favLink()}" target="_blank" rel="noopener">📲 İzleme listeni Telegram'a bağla</a> — bu hisselerde mesaj gelince telefonuna ayrıca bildirim</div>` : "") +
     (!rows.length ? `<div class="empty">${q ? `"${esc(q)}" bulunamadı — botun evreni S&P 500 + Nasdaq'ın likit hisseleri.` : scanF === "fav" ? "Henüz izlediğin hisse yok — hisse sayfasında ☆'a dokun." : "Bu filtrede hisse yok."}</div>` : "") +
@@ -652,7 +654,7 @@ async function openStock(sym) {
   const op = (last?.open || []).filter(o => o.sym === sym), MK = last?.market || {};
   const inAim = MK.aim?.picks?.find(z => z.sym === sym), trs = Object.values(MK.trades || {}).filter(t => t?.open).flatMap(t => t.open.filter(z => z.sym === sym).map(z => ({ ...z, lab: t.lab })));
   const ops = Object.values(MK.opts || {}).filter(Array.isArray).flat().filter(z => z?.sym === sym);
-  el.innerHTML = `<div class="sp-top"><button id="spBack">← Geri</button><div style="flex:1;min-width:0"><b style="font-size:20px">${esc(sym)}</b> <span id="spName" style="font-weight:600"></span><div class="t" style="margin:0;display:block">${x?.sec ? esc(x.sec) : ""}</div></div><button id="spFav">${FAV.has(sym) ? "⭐ İzleniyor" : "☆ İzle"}</button></div><div id="spFavNote"></div>
+  el.innerHTML = `<div class="sp-top"><button id="spBack">← Geri</button><div style="flex:1;min-width:0">${LOGO(sym, "lx")}<b style="font-size:20px">${esc(sym)}</b> <span id="spName" style="font-weight:600"></span><div class="t" style="margin:0;display:block">${x?.sec ? esc(x.sec) : ""}</div></div><button id="spFav">${FAV.has(sym) ? "⭐ İzleniyor" : "☆ İzle"}</button></div><div id="spFavNote"></div>
     <div id="spHead"><div class="sp-px">${x ? "$" + x.p : "—"}</div></div><div id="spChart" class="empty">Grafik yükleniyor…</div>
     <div class="ranges">${RANGES.map(([k, d]) => `<button data-d="${d}" class="${k === "1Y" ? "on" : ""}">${k}</button>`).join("")}</div>
     <div class="ov">${sym === "SPY" ? "" : `<button data-o="spy" class="${OV.spy ? "on" : ""}">SPY ile karşılaştır</button>`}<button data-o="ma" class="${OV.ma ? "on" : ""}">50/200 gün ort.</button></div><div id="spLg"></div><div id="spFund"></div>
@@ -702,7 +704,10 @@ document.addEventListener("click", e => { const b = e.target.closest(".dseg butt
   box.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); box.parentElement.querySelectorAll(":scope > .dsv").forEach(x => x.classList.toggle("on", x.dataset.k === k));
   try { localStorage.setItem("seg_" + box.dataset.g, k); } catch {} });
 // LOGO (Midas gibi yuvarlak; kaynak FMP herkese açık görsel, yüklenmezse baş harf) + şirket adı
-const LOGO = s => `<span class="lgw" data-l="${esc(String(s)[0])}"><img loading="lazy" alt="" src="https://financialmodelingprep.com/image-stock/${encodeURIComponent(String(s).replace(".", "-"))}.png" onerror="this.remove()"></span>`;
+// zincir: FMP (%99) → Elbstream → baş harf · kapsam: node tools/logos.mjs · skill: logo
+const LSRC = [s => `https://financialmodelingprep.com/image-stock/${encodeURIComponent(s.replace(".", "-"))}.png`, s => `https://api.elbstream.com/logos/symbol/${encodeURIComponent(s)}`];
+function lgErr(i) { const k = +i.dataset.i + 1; if (LSRC[k]) { i.dataset.i = k; i.src = LSRC[k](i.dataset.s); } else i.remove(); }
+const LOGO = (s, c = "") => { s = String(s); return `<span class="lgw${c ? " " + c : ""}" data-l="${esc(s[0])}"><img loading="lazy" alt="" data-s="${esc(s)}" data-i="0" src="${LSRC[0](s)}" onerror="lgErr(this)"></span>`; };
 const NAME = s => { const n = FUND?.s?.[s]?.[0]; return n ? String(n).replace(/,? (Inc|Corp|Corporation|Incorporated|Company|Co|Ltd|plc|N\.V|S\.A|Holdings?|Group)\.?$/i, "").replace(/,? (Inc|Corp|Corporation)\.?$/i, "") : ""; };
 const needFund = () => { if (!FUND && !FUND_P && RAW) fundOf("").then(() => { if (FUND) { renderHome(); renderSig(); } }); };
 const sRow = (r, right) => `<a class="hrow" href="#/h/${esc(r.s)}"><span class="hl">${LOGO(r.s)}<span class="hn"><div class="l1"><b>${esc(r.s)}</b><span class="nm">${esc(NAME(r.s))}</span></div><div class="l2">${right}</div></span></span><span class="${r.c >= 0 ? "C" : "P"}" style="font-weight:700;white-space:nowrap;padding-left:8px">${r.c != null ? pct(r.c) : "—"}</span></a>`;
@@ -744,7 +749,7 @@ function openIx(k) {
 // PORTFÖY → 10X ADAYLARI
 function renderX10(MK, feed) {
   const el = $("#pX"); if (!el) return; const L = MK.x10 || [];
-  el.innerHTML = `<h2>🚀 10X ADAYLARI</h2>` + (L.length ? `<div class="card">${L.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span><a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a> <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : "—"}</span></span><span class="kv">${x.sig ? `<b>${esc(x.sig)}</b>${x.st ? " · stop " + x.st : ""}` : x.in ? "sinyal yok" : "taranamadı"}</span><span class="${x.c >= 0 ? "C" : "P"}">${x.c != null ? pct(x.c) : "—"}</span></div>`).join("")}<div class="t" style="margin:6px 0 0"><span>Motor sinyali değişince Telegram + telefon bildirimi${MK.x10Ts ? " · " + ago(MK.x10Ts) : ""}</span></div></div>`
+  el.innerHTML = `<h2>🚀 10X ADAYLARI</h2>` + (L.length ? `<div class="card">${L.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${LOGO(x.s, "sm")}<a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a> <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : "—"}</span></span><span class="kv">${x.sig ? `<b>${esc(x.sig)}</b>${x.st ? " · stop " + x.st : ""}` : x.in ? "sinyal yok" : "taranamadı"}</span><span class="${x.c >= 0 ? "C" : "P"}">${x.c != null ? pct(x.c) : "—"}</span></div>`).join("")}<div class="t" style="margin:6px 0 0"><span>Motor sinyali değişince Telegram + telefon bildirimi${MK.x10Ts ? " · " + ago(MK.x10Ts) : ""}</span></div></div>`
     : `<div class="empty">Liste botun bir sonraki taramasında (≤ 20 dk) dolar.</div>`) + block(feed, "x10", "Sinyal değişimleri");
 }
 // TEMEL VERİ (günde bir, panel gist fund.json): [ad, F/K, PD/DD, piyasa değeri B$, 52h dip, 52h tepe, gün dip, gün tepe, ileri F/K]
@@ -783,7 +788,7 @@ const gq = $("#gq"), gd = $("#gdrop");
 const isIdx = x => String(x?.sec || "").startsWith("Endeks");
 const gMatches = q => (SCAN?.rows || []).filter(x => x.s.startsWith(q) || (q.length >= 3 && isIdx(x) && x.sec.toLocaleUpperCase("tr-TR").replace(/İ/g, "I").includes(q.replace(/İ/g, "I")))).sort((a, b) => (a.s === q ? -1 : b.s === q ? 1 : a.s.length - b.s.length)).slice(0, 8);
 gq.oninput = () => { const q = gq.value.trim().toUpperCase(); if (!q) { gd.style.display = "none"; return; }
-  const m = gMatches(q); gd.innerHTML = m.length ? m.map(x => `<a href="#/h/${esc(x.s)}"><b>${esc(x.s)}</b><span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}">${pct(x.c)}</span></a>`).join("")
+  const m = gMatches(q); gd.innerHTML = m.length ? m.map(x => `<a href="#/h/${esc(x.s)}">${LOGO(x.s, "sm")}<b>${esc(x.s)}</b><span>$${x.p}</span><span class="${(x.c ?? 0) >= 0 ? "C" : "P"}">${pct(x.c)}</span></a>`).join("")
     : `<div class="empty" style="padding:10px 12px">${SCAN?.rows?.length ? "Bulunamadı" : "Tarama verisi yükleniyor…"}</div>`; gd.style.display = "block"; };
 gq.onkeydown = e => { if (e.key === "Enter") { const q = gq.value.trim().toUpperCase(), m = gMatches(q); if (q) location.hash = "#/h/" + (m[0]?.s || q); } };
 gd.onclick = () => { gd.style.display = "none"; gq.value = ""; gq.blur(); };
@@ -1018,7 +1023,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v43";
+const SITE_V = "v44";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

@@ -39,6 +39,7 @@ ui-bilesen: kart, satır, iç sekme, grafik kalıpları
 telefon-onizleme: telefon boyutunda ekran kontrolü
 bist-esitle: BIST projesinden özellik taşıma
 oneri: istek defterinden (ISTEKLER.md) geliştirme/skill önerisi
+logo: hisse/şirket logoları (FMP → Elbstream → baş harf), kapsam: node tools/logos.mjs
 sifir-toplam: spread/kayma, pahalı oynaklık, stop avı, gamma, pin, kalabalık, Kelly, aşınma, açılış, haber (yalnız ALIM)
 ```
 
