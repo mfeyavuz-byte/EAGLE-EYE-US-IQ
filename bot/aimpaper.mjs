@@ -2,7 +2,7 @@
 // çıkanlar yalnız Model 10'un aldığı adet kadar satılır). Getiri GERÇEK dolum fiyatlarıyla ölçülür.
 // Çakışma koruması: aynı hesaptaki "Hisse AL" paper modelinin tuttuğu hisse alınmaz (onun tam kapatması Model 10 lotunu silmesin);
 // o model de Model 10'un tuttuğu hisseyi almaz (Alpaca pozisyonunda görür).
-import { call, paperEnabled } from "./paper.mjs";
+import { call, paperEnabled, freeCash } from "./paper.mjs";
 
 export const AP = { PER: +(process.env.AIM_PAPER_PER || 2000) };
 const order = (symbol, qty, side, id) => call("POST", "/v2/orders", { symbol, qty: String(qty), side, type: "market", time_in_force: "day", client_order_id: id });
@@ -16,7 +16,7 @@ export async function aimRebalance(st, picks, pxOf, today, spotHeld = new Set())
     if (o?.id) { ap.closed.push({ ...l, sellId: o.id, sd: today, sx: pxOf(l.sym) }); lines.push(`📕 ${l.sym} ×${l.qty} satıldı`); }
   }
   ap.lots = ap.lots.filter(l => keep.has(l.sym));
-  let cash = +((await call("GET", "/v2/account").catch(() => null))?.cash) || 0;
+  let cash = await freeCash().catch(() => 0);                                 // alım gücü tavanı (bekleyen emir + brüt tavan)
   for (const p of picks) {
     if (ap.lots.some(l => l.sym === p.sym) || spotHeld.has(p.sym)) continue;
     const px = pxOf(p.sym), qty = px > 0 ? Math.floor(Math.min(AP.PER, Math.max(0, cash)) / px) : 0;   // NAKİT KORUMASI: marjine girme

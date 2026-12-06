@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-06** — Sosnoff BPR kuralı: freeOf/freeCash üç modelde
+- **2026-12-06** — Kök: Alpaca paper nakit −$63k (%66 kaldıraç) — üç model tek hesapta yalnız `cash`e bakıyordu, seans dışı piyasa emri dolana kadar nakitten düşmüyor → `paper.mjs` freeOf/freeCash (nakit · non_marginable_buying_power · varlık × PAPER_GROSS 0.9 − uzun değer) üç modelde.
 - **2026-12-06** — BIST'ten 8 madde; geriye dönük dosyalar artık saatte bir yeniden okunur
 - **2026-12-06** — BIST'ten: plasebo + 3 dönem kapısı (`bot/gate.mjs` gate/gateOk/sampleP95 → vkLive, zsLive, ixAgg), squeeze (vk), orb (zs, fast cand), erken uyarı `breadthAt` (run scanPublishStep → market.breadth; vkbf out.ew, dairesel plasebo), vk.lv (canlı pay), tools/pano.mjs + kenar/uzlastir/karne, favori mini grafik. Kök: vkBf/ixsig bt günlük tek deneme → saatlik.
 - **2026-12-06** — Öneri seti 3: /endeks (site = Telegram), ALt varyantı (ölçüldü, pasifi geçmiyor → ℹ), dağıtım günü 5/6/7 geriye dönük seçim → VK.DIST_N, ana sayfa kart rozeti AL/SAT + VIX temkin, VIX altında rejim, haftalık özet satırları.

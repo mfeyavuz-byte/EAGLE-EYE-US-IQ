@@ -22,6 +22,16 @@ export async function call(method, path, body) {
 }
 
 export const account = () => call("GET", "/v2/account");
+// 🛡️ ALIM GÜCÜ TAVANI (Sosnoff "çok büyük işlem açma" · 2026-12-06): üç model TEK hesapta. Yalnız `cash`e bakmak yetmiyordu —
+// seans dışı verilen piyasa emri dolana kadar nakitten düşmüyor, sonraki model aynı nakdi yeniden harcıyordu → nakit −$63k (%66 kaldıraç).
+// Boş alım gücü = en küçüğü: nakit · nakit temelli alım gücü (Alpaca bekleyen emirleri ayırır) · brüt tavan (varlık × GROSS − uzun pozisyon değeri).
+export const BPR = { GROSS: +(process.env.PAPER_GROSS || 0.9) };
+export function freeOf(acc, gross = BPR.GROSS) {
+  const f = v => (v == null || v === "" || !isFinite(+v) ? Infinity : +v), eq = +acc?.equity, lmv = isFinite(+acc?.long_market_value) ? Math.max(0, +acc.long_market_value) : 0;
+  if (!(eq > 0)) return 0;
+  return Math.max(0, Math.min(f(acc.cash), f(acc.non_marginable_buying_power), eq * gross - lmv));
+}
+export const freeCash = async () => { const a = await account(); return a ? freeOf(a) : 0; };
 export const positions = async () => (await call("GET", "/v2/positions")) || [];
 export const closePosition = sym => call("DELETE", `/v2/positions/${encodeURIComponent(sym)}`);
 
@@ -47,7 +57,7 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
   st.paper ||= { pos: {} };
   st.paper.start ||= { d: today, equity: +acc.equity };
   const held = new Set((await positions()).map(p => p.symbol));
-  let cash = +acc.cash || 0;
+  let cash = freeOf(acc);                                                    // alım gücü tavanı (bekleyen emir + brüt tavan)
   const lines = [];
   // Süre dolanlar (braket hâlâ açıksa) → kapat
   for (const [sym, p] of Object.entries(st.paper.pos)) {

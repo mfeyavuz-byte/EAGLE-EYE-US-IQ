@@ -69,3 +69,11 @@ test("sanal karne vadeye göre ayrılır (0DTE / 1–3 gün / 4+ gün)", async (
     o("buy", 2, "2026-11-27T15:00:00Z", "SPY261204C00726000"), o("sell", 1, "2026-11-27T16:00:00Z", "SPY261204C00726000")]);
   assert.equal(s.byTenor["0DTE"].n, 1); assert.equal(s.byTenor["4+ gün"].n, 1); assert.ok(s.byTenor["0DTE"].pnl > 0 && s.byTenor["4+ gün"].pnl < 0);
 });
+
+test("🛡️ alım gücü tavanı: eksi nakit, bekleyen emir ve brüt tavan alımı keser", async () => {
+  const { freeOf } = await import("../bot/paper.mjs");
+  assert.equal(freeOf({ equity: "95456", cash: "-62918", long_market_value: "158374" }), 0);                       // canlıdaki durum → yeni alım YOK
+  assert.equal(freeOf({ equity: "100000", cash: "50000", non_marginable_buying_power: "20000", long_market_value: "50000" }), 20000);   // bekleyen emir ayrılmış
+  assert.equal(freeOf({ equity: "100000", cash: "60000", long_market_value: "85000" }), 5000);                       // brüt %90 tavanı
+  assert.equal(freeOf(null), 0);
+});

@@ -72,6 +72,7 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Site akışı** (2026-12-06): panel akışı yalnız 36 saat tutuyordu → haftalık mesajlar (orta vade, değer, içeriden) düşüp Sinyaller boş kaldı; tür başına son mesaj 8 gün tutulur. Sinyal listesi eski mesaja değil canlı taramaya (SCAN.sig) bağlı.
 - **Yeni ticker** (2026-12-06): kod sahibi değişebilir (GOLD artık Gold.com, Barrick = B) → emtia listesine eklerken fund.json adını kontrol et; çalışırken 60 g korelasyon (ρ < 0.3) düşürür.
 - **Günlük tek okuma** (2026-12-06): "günde bir yükle" bayrağı (st.xD = today) dosya YOKKEN de konursa haftalık sonuç ertesi güne kadar görünmez → bayrağı yalnız başarılı okumada koy, yoksa saatlik yeniden dene.
+- **Paylaşılan hesap nakdi** (2026-12-06): aynı Alpaca hesabında birden çok model → yalnız `cash` yetmez (bekleyen emir düşmez) → her alım `freeCash()` (paper.mjs) üzerinden; yeni alıcı eklersen de.
 
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
