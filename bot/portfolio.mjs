@@ -21,9 +21,10 @@ import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
-import { vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE } from "./video.mjs";
+import { VK, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE } from "./video.mjs";
 import { loadFiles, READ_FAILED } from "./state.mjs";
-import { ruleOff, dropOff, freshLive, fmtRuleLive, ruleEx } from "./kural.mjs";
+import { ruleOff, dropOff, freshLive, fmtRuleLive, ruleEx, RULE_LBL } from "./kural.mjs";
+import { fmtIxSig } from "./ixsig.mjs";
 import { VK_RULES } from "./video.mjs";
 import { ZS, ZS_ALWAYS, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
 import { addOpt, settleOpt, optStats, variantChoice, VARS, badStop } from "./optbook.mjs";
@@ -104,6 +105,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
       console.log(`[Model 10] ${by} · ${st.aim.picks.map(p => p.sym).join(" ")}`);
     }
   }
+  if (st.vkBf?.dist?.best) VK.DIST_N = st.vkBf.dist.best;                    // dağıtım günü eşiği geriye dönük ölçümden (5/6/7)
   if (st.tbDay !== today) {                                                   // trade portföyü + opsiyon karnesi: günde 1 sonuçlandır
     const rowsOf = async s => dailyCache.get(s) || await fetchDaily(s).catch(() => null);
     const spyR = await rowsOf("SPY");
@@ -244,13 +246,18 @@ export function fmtWeekly({ aim, perf, trades, optk, paper, paperWk, today }) {
   if (paper) L.push(`🧾 Paper: sanal bakiye $${Math.round(paper.equity).toLocaleString("en-US")}${paperWk?.eq ? ` · bu hafta ${P(paper.equity / paperWk.eq - 1)}` : ""}`);
   return L.join("\n");
 }
+// Haftalık özete: eğitim/sıfır toplam canlı ve kapalı kurallar + endeks sinyalleri
+function weekExtra(st, M) {
+  const live = [...(M.vk?.live || []), ...(M.zs?.live || []).filter(k => k !== "spread")], off = st.ruleOff || [], ix = fmtIxSig(M, true);
+  return ["", `🎓 Canlı kurallar: ${live.length ? live.map(k => RULE_LBL[k] || k).join(", ") : "yok (ölçülüyor)"}${off.length ? ` · ⛔ kapattıkların: ${off.map(k => RULE_LBL[k] || k).join(", ")}` : ""}`, ...(ix ? ["", ix] : [])].join("\n");
+}
 async function weeklySummary(st, today, mins, wd, priceOf, spyNow, paper) {
   if (!FS("haftaozet") && (wd !== "Fri" || mins < 965 || mins > 1140 || st.wsumDay === today)) return;
   if (!isOn(st.prefs, "haftaozet")) return;
   st.wsumDay = today;
   const trades = tradeSummary(st.tradeBook || [], priceOf);
   trades.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end && t.end > shiftDays(today, -7)).map(t => ({ ret: t.ret }));
-  await sendTG(fmtWeekly({ aim: st.aim, perf: st.aim ? aimPerf(st.aim, priceOf, spyNow) : null, trades, optk: optStats(st.optKarne || []), paper, paperWk: st.paperWk, today }), { panel: "haftaozet" });
+  await sendTG(fmtWeekly({ aim: st.aim, perf: st.aim ? aimPerf(st.aim, priceOf, spyNow) : null, trades, optk: optStats(st.optKarne || []), paper, paperWk: st.paperWk, today }) + weekExtra(st, readMarket()), { panel: "haftaozet" });
 }
 
 // 🔎 /neden SEMBOL — botun bu hisse hakkındaki görüşü tek mesajda

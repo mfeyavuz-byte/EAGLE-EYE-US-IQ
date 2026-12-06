@@ -21,14 +21,15 @@ for (const [k, y, lab] of IXSIG.SYMS) {
     const a = await analyze(y, { daily: r.slice(i - 299, i + 1) }).catch(() => null), s = a?.engSignal || null;
     if ((s === "AL" || s === "SAT") && s !== prev && a.price > 0 && d > lastEnd) {        // canlıdaki gibi: açık işlem varken yenisi yok
       const dir = s === "AL" ? "C" : "P", ok = dir === "C" ? a.stopLoss < a.price : a.stopLoss > a.price;
-      const t = { hz: "m", sym: y, d, dir, entry: a.price, stop: ok ? a.stopLoss : null, target: a.target1 ?? null, res: null };
+      const t = { htf: a.htf, hz: "m", sym: y, d, dir, entry: a.price, stop: ok ? a.stopLoss : null, target: a.target1 ?? null, res: null };
       if (settleTrade(t, r, today) && t.res) { T.push(t); lastEnd = t.end; }
     }
     prev = s;
   }
   const done = T.filter(t => t.res && t.ret != null);
-  out.s[k] = { AL: ixAgg(done.filter(t => t.dir === "C"), B), SAT: ixAgg(done.filter(t => t.dir === "P"), B.map(x => ({ d: x.d, f: -x.f }))), from: done[0]?.d || null };
+  out.s[k] = { AL: ixAgg(done.filter(t => t.dir === "C"), B), ALt: ixAgg(done.filter(t => t.dir === "C" && t.htf === "YUKARI"), B),   // varyant: yalnız haftalık trend yukarıyken AL
+    SAT: ixAgg(done.filter(t => t.dir === "P"), B.map(x => ({ d: x.d, f: -x.f }))), from: done[0]?.d || null };
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`), f = x => `${x.n} · isabet %${Math.round((x.win ?? 0) * 100)} · ort ${p(x.avg)} (eğitim ${p(x.tr.avg)} ↔ pasif ${p(x.tr.base)} · test ${p(x.te.avg)} ↔ pasif ${p(x.te.base)})${x.pass ? " ✅" : ""}`;
-  console.log(`${lab}: AL ${f(out.s[k].AL)} | SAT ${f(out.s[k].SAT)}`);
+  console.log(`${lab}: AL ${f(out.s[k].AL)} | AL (trend yukarı) ${f(out.s[k].ALt)} | SAT ${f(out.s[k].SAT)}`);
 }
 if (gistEnabled() && Object.keys(out.s).length) console.log((await saveFiles({ [IXSIG_FILE]: out })) ? "Gist'e yazıldı." : "⚠ Gist'e yazılamadı.");

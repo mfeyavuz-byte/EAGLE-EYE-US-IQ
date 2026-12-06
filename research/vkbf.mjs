@@ -6,7 +6,7 @@
 import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse, analyze, setMomCuts, CFG } from "../spot/scan.mjs";
 import { settleTrade } from "../bot/tradebook.mjs";
-import { VK_RULES, VKBF_FILE, vkEntryTags, vkBarTags, vkSplit, scaleOut, trailOut, rsScore, rsRank, secTop, swingProfile, ordersDown, upTo } from "../bot/video.mjs";
+import { distRegime, VK_RULES, VKBF_FILE, vkEntryTags, vkBarTags, vkSplit, scaleOut, trailOut, rsScore, rsRank, secTop, swingProfile, ordersDown, upTo } from "../bot/video.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 
 const DAY = 864e5, iso = ts => new Date(ts).toISOString().slice(0, 10), today = iso(Date.now());
@@ -43,16 +43,25 @@ for (const d of step) {
     if (book.some(b => b.sym === s && !b.res)) continue;                         // canlıdaki gibi: aynı vadede açık olan tekrar girmez (600 sınırı yok)
     const x = { dir: "C", ...t, res: null }; book.push(x);
     x.vt = [...new Set([...vkEntryTags(x, { book: closed, rs: { [s]: [RS[s] ?? null, swingProfile(r, i, mcapOf(s)) ? 1 : 0, ST.has(secOf(s)) ? 1 : 0] }, ordersDown: od }), ...vkBarTags(x, r, spy)])];
-    x.vx = ["bilonce", ...(od == null ? ["pmi"] : [])];
+    x.vx = ["bilonce", ...(od == null ? ["pmi"] : [])]; x.dr = distRegime(spy, upTo(spy, d));
   }
   for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) && x.res) { x.ret3 = scaleOut(x, R[x.sym]); x.ret4 = trailOut(x, R[x.sym]); }
 }
 for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) && x.res) { x.ret3 = scaleOut(x, R[x.sym]); x.ret4 = trailOut(x, R[x.sym]); }
-const done = book.filter(x => x.res && x.res !== "YOK" && x.ret != null), K = vkSplit(done, 9999, Date.now());
-const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, v: 1 };
+const done = book.filter(x => x.res && x.res !== "YOK" && x.ret != null);
+// Dağıtım günü eşiği (5/6/7): etiketli en çok kötüleşen eşik seçilir (her iki taraf ≥ 20) → canlı VK.DIST_N
+const am = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null), dist = { byN: {} };
+for (const N of [5, 6, 7]) { const y = done.filter(x => x.dr && x.dr.dist >= N && !x.dr.ftd).map(x => x.ret), n = done.filter(x => x.dr && !(x.dr.dist >= N && !x.dr.ftd)).map(x => x.ret);
+  dist.byN[N] = { y: { n: y.length, avg: am(y) }, n: { n: n.length, avg: am(n) } }; }
+const ok = Object.entries(dist.byN).filter(([, v]) => v.y.n >= 20 && v.n.n >= 20).sort((a, b) => (b[1].n.avg - b[1].y.avg) - (a[1].n.avg - a[1].y.avg));
+dist.best = ok.length ? +ok[0][0] : 5;
+for (const x of done) if (x.dr) { x.vt = x.vt.filter(k => k !== "dagitim"); if (x.dr.dist >= dist.best && !x.dr.ftd) x.vt.push("dagitim"); }
+const K = vkSplit(done, 9999, Date.now());
+const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, dist, v: 1 };
 const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
 console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse`);
 for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)}`); }
 if (K.so) console.log(`Kademeli kâr: ${p(K.so.base)} ↔ ${p(K.so.alt)}`);
+console.log(`Dağıtım günü eşiği: ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)}`).join(" · ")} → seçilen ${dist.best}`);
 if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
 if (gistEnabled() && done.length) console.log((await saveFiles({ [VKBF_FILE]: out })) ? "Gist'e yazıldı." : "⚠ Gist'e yazılamadı.");

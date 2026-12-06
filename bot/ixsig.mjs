@@ -26,3 +26,16 @@ export async function ixSignals() {
   finally { setMomCuts(mc); }
   return out;
 }
+// Ölçülmüş karne seçimi: AL'de haftalık trend yukarıysa trend filtreli varyant (ALt) · SAT endekste yalnız bilgi (karne gösterilir)
+export const ixSide = (s, b) => (s?.sig === "AL" ? (s.htf === "YUKARI" && b?.ALt ? b.ALt : b?.AL) : s?.sig === "SAT" ? b?.SAT : null);
+// Telegram /endeks ve haftalık özet: canlı sinyal + geriye dönük karne (site ile aynı)
+export function fmtIxSig(M, short = false) {
+  const S = M?.ixsig; if (!S?.s) return short ? null : "🦾 Endeks / metal bot sinyali henüz hesaplanmadı (günde bir).";
+  const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`), H = { YUKARI: "yukarı", ASAGI: "aşağı", YAN: "yatay" };
+  const L = IXSIG.SYMS.map(([k, , lab]) => { const s = S.s[k]; if (!s) return null; const sd = ixSide(s, S.bt?.s?.[k]);
+    return `${s.sig === "AL" ? "🟢" : s.sig === "SAT" ? "🔴" : "⚪"} ${lab}: ${s.sig === "NÖTR" ? "Nötr" : s.sig}${s.conf ? ` (güven ${s.conf})` : ""} · trend ${H[s.htf] || "—"}` +
+      (s.sig !== "NÖTR" && !short ? ` · ${s.sig === "AL" ? "CALL" : "PUT"} alımı yönü · stop ${s.st} · hedef ${s.tg}` : "") +
+      (sd?.n ? ` · geçmiş ${sd.n} işlem ort ${p(sd.avg)} ↔ pasif ${p(sd.te?.base)} ${sd.pass ? "✅" : "ℹ"}` : ""); }).filter(Boolean);
+  return [short ? "🦾 Endeks / metal sinyalleri" : "🦾 ENDEKS / METAL BOT SİNYALİ (günlük · 25 iş günü · yalnız ALIM)", ...L,
+    ...(short ? [] : ["✅ ölçülmüş (2008–2019 ve 2020 sonrası kârlı + pasif tutuştan iyi) · ℹ bilgi"])].join("\n");
+}

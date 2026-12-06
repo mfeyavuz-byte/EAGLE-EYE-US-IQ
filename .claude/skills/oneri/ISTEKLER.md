@@ -61,6 +61,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-06 Öneri seti 2 (P serisi tamamı, 9fe4593): grafik geçmişi her gün garanti (cron hiç çalışmıyordu) · eğitim kuralları geriye dönük (research/vkbf.mjs) · veri bekçisi · /kural düğmeleri · makro olay + ucuz IV (zs) · sektör RS + ATR iz süren stop (vk) · Backtest katlanır + örnekler · skill etiket-kurali + canli-durum eşikleri. Kullanıcı: PANEL_KEY / TradingView örneği şimdilik YAPILMAYACAK.
 - ✅ 2026-12-06 XAU/XAG 1G + fiyat (Yahoo vadeli 1d boş → 5d + son seans) · endeks/metal bot sinyali grafiğin altında + 2008 → geriye dönük eğitim (research/ixsig.mjs; hiçbir yön pasif tutuşu iki dönemde geçmedi → ℹ bilgi) · ana sayfa kartları BIST gibi (gün içi çizgi + ▲▼ % ve puan) · her grafik kullanıcı seçmediyse 1G (5 dk mum, seçim hatırlanır) · beyaz-şeffaf logolar koyu zeminde (13 büyük şirket görünmüyordu).
 - 📌 Kural (12-06): grafik açılışı varsayılan 1G; kullanıcı başka aralık seçerse cihazda hatırlanır.
+- ✅ 2026-12-06 Öneri seti 3 (hepsi): /endeks komutu · endeks AL trend filtreli varyant (ölçüldü: pasifi geçmiyor → ℹ) · dağıtım günü eşiği 5/6/7 geriye dönük seçilir (VK.DIST_N) · kart rozeti AL/SAT + VIX temkin · VIX grafiğinin altında piyasa rejimi · haftalık özete canlı/kapalı kurallar + endeks sinyalleri.
 
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.

@@ -55,7 +55,7 @@ import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs";
 import { ruleCmd, ruleOff, dropOff } from "./kural.mjs";
 import { rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkLive, vkNote, ordersDown, parseFredCsv, fmtVkKarne } from "./video.mjs";
-import { ixSignals, IXSIG_FILE } from "./ixsig.mjs";
+import { ixSignals, IXSIG_FILE, fmtIxSig } from "./ixsig.mjs";
 import { IXQ, ixWeekly, X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
 import { tradeSummary, fmtTrades } from "./tradebook.mjs";
@@ -562,6 +562,7 @@ export async function userCommand(st, cmd, args) {
     await sendTG(fmtOptBest(withMarks(optBest({ fast: CUR_FAST, exits: CUR_EXITS, morning: st.morning?.book || [], ideas: st.optIdeas || [], learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off: !!st.reg?.off, zs: { ctx: zsCtx(readMarket()), live: zsLiveOf(readMarket()) } }), mk)) + "\n\n" + fmtOptKarne({ ...ok, tp: tpStudy(st.optKarne || []) }) + (st.hedge?.calm ? `\n🛡️ Ucuz koruma testi (SPY put, VIX < 14): ${st.hedge.pass ? "GEÇTİ — sakin piyasada uyarı açık" : "geçmedi — uyarı kapalı (bilgi)"} · sakin ${Math.round(st.hedge.calm.avg * 100)}% vs tüm günler ${Math.round(st.hedge.all.avg * 100)}% (1 ay)` : "")); return true; }
   if (cmd === "/seviye") { const ix = readMarket().idxp, f = (k, v) => `${k} $${v.S}${v.em ? ` · beklenen ±$${v.em} (${(v.S - v.em).toFixed(2)}–${(v.S + v.em).toFixed(2)})` : ""}${v.pc != null ? ` · P/C ${v.pc}` : ""}\n   ${[v.putWall ? `put duvarı ${v.putWall}` : "", v.flip ? `gamma dönüş ${v.flip}` : "", v.callWall ? `call duvarı ${v.callWall}` : ""].filter(Boolean).join(" · ") || "gamma seviyesi yok"}`;
     await sendTG(ix && (ix.SPY || ix.QQQ) ? ["📊 SPY / QQQ SEVİYELERİ", ...["SPY", "QQQ"].filter(k => ix[k]).map(k => f(k, ix[k]))].join("\n") : "📊 Seviyeler seans içinde 15 dk'da bir hesaplanır."); return true; }
+  if (cmd === "/endeks") { await sendTG(fmtIxSig(readMarket())); return true; }   // 🦾 endeks / metal bot sinyali + karne (site ile aynı)
   if (cmd === "/egitim" || cmd === "/video") { const M = readMarket(); await sendTG(fmtVkKarne(M.vk, new Set(M.vk?.live || []))); return true; }
   if (cmd === "/kural") { const r = ruleCmd(st, args.join(" "), readMarket()); await sendTG(r.msg); return true; }   // 🔔 canlı kural aç/kapat (karar kullanıcıda)
   if (cmd === "/sifir") { const M = readMarket(); await sendTG(fmtZsKarne(M.zs?.split, zsLiveOf(M), M.zs?.fsplit)); return true; }
@@ -773,7 +774,7 @@ const HELP = [
   "/bildirim KOD — telefona doğrudan bildirim (sitede Backtest → 🔔) · /bildirim test · /bildirim kapat",
   "/model10 — yapay zekâ model portföyü (10 hisse, haftalık) · /trade — trade portföyü (vadeye göre) · /opsiyonlar — vadeye göre en iyi opsiyon fikirleri + opsiyon karnesi",
   "/lig — strateji ligi (bütün motorların son 90 gün gerçek sonucu) · /izle [SEMBOL…] — izleme listen (bildirim) · /izlebirak SEMBOL",
-  "/zincir SEMBOL — opsiyon zinciri özeti (en yakın 2 vade, ATM ± 2 strike) · /sifir — sıfır toplam kuralları karnesi (spread, pahalı oynaklık, gamma, pin, kalabalık…) · /egitim — trade motoru eğitimi kuralları karnesi (uzama, RS, dağıtım günü, fincan-kulp, kademeli kâr…) · /kural — canlı kurallar (/kural KOD kapat · ac) · /seviye — SPY/QQQ gamma seviyeleri, beklenen hareket, P/C",
+  "/zincir SEMBOL — opsiyon zinciri özeti (en yakın 2 vade, ATM ± 2 strike) · /sifir — sıfır toplam kuralları karnesi (spread, pahalı oynaklık, gamma, pin, kalabalık…) · /egitim — trade motoru eğitimi kuralları karnesi (uzama, RS, dağıtım günü, fincan-kulp, kademeli kâr…) · /kural — canlı kurallar (/kural KOD kapat · ac) · /endeks — S&P 500, NASDAQ 100, Russell, altın, gümüş bot sinyali + geçmiş karne · /seviye — SPY/QQQ gamma seviyeleri, beklenen hareket, P/C",
   "/degerle SEMBOL SEMBOL … — dışarıdan bir hisse listesini motordan geçir (ucuz mu, trend, momentum, büyüme, AL/SAT)",
   "/neden SEMBOL — botun o hisse hakkındaki görüşü (sinyal, trend, portföy, opsiyon fikri) · /haftaozet — haftalık özet (Cuma kapanışta kendiliğinden gelir)",
   "/karnem — senin işlemlerinin sonucu (bot fikriyle / kendi kararınla) · haftalık karar raporu her Cuma otomatik gelir",

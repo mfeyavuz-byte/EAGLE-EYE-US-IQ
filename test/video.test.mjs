@@ -110,3 +110,12 @@ test("🥇 vadeli son seans (5 dk, boşluk doldurma) + endeks sinyali karnesi pa
   const B = [{ d: "2015-01-01", f: 0.01 }, { d: "2021-01-01", f: 0.01 }];
   assert.equal(ixAgg(T, B).pass, true); assert.equal(ixAgg(T, [{ d: "2015-01-01", f: 0.05 }, { d: "2021-01-01", f: 0.01 }]).pass, false);
 });
+
+test("🦾 /endeks metni: trend yukarıda AL → trend filtreli karne, SAT bilgi; kısa sürüm haftalık özete", async () => {
+  const { fmtIxSig, ixSide } = await import("../bot/ixsig.mjs");
+  const b = { AL: { n: 10, avg: 0.01, te: { base: 0.02 } }, ALt: { n: 5, avg: 0.03, te: { base: 0.02 }, pass: true } };
+  assert.equal(ixSide({ sig: "AL", htf: "YUKARI" }, b), b.ALt); assert.equal(ixSide({ sig: "AL", htf: "YAN" }, b), b.AL);
+  const M = { ixsig: { s: { NDX: { sig: "AL", conf: 80, htf: "YUKARI", st: 1, tg: 2 } }, bt: { s: { NDX: b } } } };
+  assert.match(fmtIxSig(M), /NASDAQ 100: AL.*CALL alımı yönü.*5 işlem.*✅/);
+  assert.doesNotMatch(fmtIxSig(M, true), /CALL alımı/);
+});

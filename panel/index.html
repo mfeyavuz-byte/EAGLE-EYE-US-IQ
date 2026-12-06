@@ -104,6 +104,7 @@
   .dsv { display: none; } .dsv.on { display: block; }
   .ixs { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 0 4px; scrollbar-width: none; } .ixs::-webkit-scrollbar { display: none; }
   .ixc { flex: 0 0 44%; scroll-snap-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--tx); text-decoration: none; }
+  .ixb { float: right; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #eef3ee; } .ixb.P { background: #fbeeee; }
   .ixsp { display: block; width: 100%; height: 30px; margin-top: 6px; }
   .ixl { font-size: 11.5px; color: var(--mut); font-weight: 700; letter-spacing: .3px; } .ixp { font-size: 19px; font-weight: 700; margin: 2px 0; }
   .hrow { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); color: var(--tx); text-decoration: none; } .hrow:first-child { border-top: 0; }
@@ -752,6 +753,8 @@ function renderSig() {
 }
 document.addEventListener("click", e => { const a = e.target.closest("[data-sigall]"); if (!a) return; e.preventDefault(); scanF = "sig" + a.dataset.sigall;
   document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("on", x.dataset.f === scanF)); segTo("hisse", "scan"); renderScan(); scrollTo(0, 0); });
+const ixBadge = k => { const MK = last?.market || {}, s = MK.ixsig?.s?.[k]?.sig; if (k === "VIX") return MK.reg?.off ? ` <span class="ixb P">temkin</span>` : "";
+  return s === "AL" || s === "SAT" ? ` <span class="ixb ${s === "AL" ? "C" : "P"}">${s}</span>` : ""; };
 // Endeks kartı önizlemesi: son seansın 5 dk çizgisi + önceki kapanış (kesikli taban)
 const ixSpark = x => { const v = (x.it || []).filter(c => c > 0); if (v.length < 2) return ""; const b = x.pc > 0 ? x.pc : v[0], lo = Math.min(b, ...v), hi = Math.max(b, ...v), w = 120, h = 30,
   Y = c => (h - 1 - (hi > lo ? (c - lo) / (hi - lo) : 0.5) * (h - 2)).toFixed(1);
@@ -759,20 +762,21 @@ const ixSpark = x => { const v = (x.it || []).filter(c => c > 0); if (v.length <
 // Endeks / metal bot sinyali (grafiğin altında): canlı sinyal + geriye dönük karne (2008 →, eğitim/test, pasif tutuşa karşı)
 const SIGL = { AL: "AL", SAT: "SAT", "NÖTR": "Nötr" }, HTFL = { YUKARI: "yukarı", ASAGI: "aşağı", YAN: "yatay" };
 function ixSigHtml(k) {
-  const S = last?.market?.ixsig, s = S?.s?.[k]; if (k === "VIX") return "";
+  const S = last?.market?.ixsig, s = S?.s?.[k], RG = last?.market?.reg;
+  if (k === "VIX") return RG ? `<h2>🛡️ Piyasa Rejimi</h2><div class="card"><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span>Risk ${RG.off ? "kapalı — temkin (fikirler silinmez, not düşer)" : "açık"}</span><b class="${RG.off ? "P" : "C"}">VIX ${RG.vix != null ? (+RG.vix).toFixed(1) : "—"}</b></div></div>` : "";
   const H = `<h2>🦾 Bot Sinyali</h2>`;
   if (!s) return H + `<div class="empty">Bot sinyali günde bir hesaplanır — botun bir sonraki çalışmasında gelir.</div>`;
-  const nf = v => (v == null ? "—" : (+v).toLocaleString("en-US", { maximumFractionDigits: 2 })), b = S.bt?.s?.[k], side = s.sig === "AL" ? b?.AL : s.sig === "SAT" ? b?.SAT : null;
+  const nf = v => (v == null ? "—" : (+v).toLocaleString("en-US", { maximumFractionDigits: 2 })), b = S.bt?.s?.[k], side = s.sig === "AL" ? (s.htf === "YUKARI" && b?.ALt ? b.ALt : b?.AL) : s.sig === "SAT" ? b?.SAT : null;   // bot/ixsig.mjs ixSide ile aynı
   const f = x => (x?.n ? `${x.n} işlem · isabet %${Math.round((x.win ?? 0) * 100)} · ort ${pct(x.avg)} · son dönem ${pct(x.te.avg)} ↔ pasif ${pct(x.te.base)}${x.pass ? " ✅" : ""}` : "—");
   return H + `<div class="card"><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span><b class="${s.sig === "AL" ? "C" : s.sig === "SAT" ? "P" : ""}" style="font-size:16px">${SIGL[s.sig] || esc(s.sig)}</b>${s.conf ? ` · güven ${s.conf}` : ""} · haftalık trend ${HTFL[s.htf] || "—"}</span><span class="${side?.pass ? "C" : ""}">${s.sig === "NÖTR" ? "" : side?.pass ? "✅ ölçülmüş" : "ℹ bilgi"}</span></div>` +
     (s.sig !== "NÖTR" ? `<div class="t" style="margin:6px 0 0"><span>${s.sig === "AL" ? "CALL alımı yönü" : "PUT alımı yönü"} · stop ${nf(s.st)} · hedef ${nf(s.tg)} · 25 iş günü</span></div>` : "") +
-    (b ? `<div class="t" style="margin:6px 0 0"><span>Geçmiş AL: ${f(b.AL)}</span></div><div class="t" style="margin:2px 0 0"><span>Geçmiş SAT: ${f(b.SAT)}</span></div><div class="t" style="margin:2px 0 0"><span>Ölçülmüş = 2008–2019 ve 2020 sonrası ikisinde de kârlı ve pasif tutuştan iyi</span></div>` : "") + `</div>`;
+    (b ? `<div class="t" style="margin:6px 0 0"><span>Geçmiş AL: ${f(b.AL)}</span></div>${b.ALt ? `<div class="t" style="margin:2px 0 0"><span>Geçmiş AL (haftalık trend yukarı): ${f(b.ALt)}</span></div>` : ""}<div class="t" style="margin:2px 0 0"><span>Geçmiş SAT: ${f(b.SAT)}</span></div><div class="t" style="margin:2px 0 0"><span>Ölçülmüş = 2008–2019 ve 2020 sonrası ikisinde de kârlı ve pasif tutuştan iyi</span></div>` : "") + `</div>`;
 }
 // ANA SAYFA: endeks kartları (kaydır · dokun → canlı grafik) + S&P 500 ilk 100
 function renderHome() {
   const el = $("#home"); if (!el) return;
   const MK = last?.market || {}, IX = MK.ixq || [], R = new Map((SCAN?.rows || []).map(r => [r.s, r])), nf = v => (+v).toLocaleString("en-US", { maximumFractionDigits: 2 });
-  const cards = IX.length ? `<div class="ixs">${IX.map(x => `<a class="ixc" href="#/i/${x.k}"><div class="ixl">${esc(x.lab)}</div><div class="ixp">${x.p != null ? nf(x.p) : "—"}</div><div class="${x.c >= 0 ? "C" : "P"}" style="font-weight:700;font-size:12.5px">${x.c != null ? `${x.c >= 0 ? "▲" : "▼"} ${pct(x.c)}${x.p > 0 && x.pc > 0 ? ` · ${x.p >= x.pc ? "+" : "−"}${nf(Math.abs(x.p - x.pc))}` : ""}` : ""}</div>${ixSpark(x)}</a>`).join("")}</div>`
+  const cards = IX.length ? `<div class="ixs">${IX.map(x => `<a class="ixc" href="#/i/${x.k}"><div class="ixl">${esc(x.lab)}${ixBadge(x.k)}</div><div class="ixp">${x.p != null ? nf(x.p) : "—"}</div><div class="${x.c >= 0 ? "C" : "P"}" style="font-weight:700;font-size:12.5px">${x.c != null ? `${x.c >= 0 ? "▲" : "▼"} ${pct(x.c)}${x.p > 0 && x.pc > 0 ? ` · ${x.p >= x.pc ? "+" : "−"}${nf(Math.abs(x.p - x.pc))}` : ""}` : ""}</div>${ixSpark(x)}</a>`).join("")}</div>`
     : `<div class="empty">Endeks kartları botun bir sonraki yayınında gelir.</div>`;
   const H = (MK.home || []).map(s => R.get(s) || { s }); needFund();
   el.innerHTML = cards + `<h2>S&P 500 · İlk 100</h2><div class="card">` + (H.length ? H.map(r => sRow(r, `${r.p ? "$" + (+r.p).toFixed(2) : ""}${r.sec ? " · " + esc(r.sec) : ""}`)).join("") : `<div class="empty">Liste botun bir sonraki taramasında gelir.</div>`) + `</div>`;
@@ -1082,7 +1086,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v50";
+const SITE_V = "v51";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

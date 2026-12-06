@@ -20,6 +20,7 @@ gr    → grafik kontrolü (1G … 15Y, endeks/metal, hisse)
 md    → metin denetimi (başlık, tekrar, Türkçe)
 id    → istek denetimi (komutlarım eksiksiz yapıldı mı)
 /kural → canlı kurallar · /kural KOD kapat · /kural KOD ac
+/endeks → S&P 500, NASDAQ 100, Russell, altın, gümüş bot sinyali + geçmiş karne
 ```
 
 ## Tüm skill'ler (prompta yapıştır)
