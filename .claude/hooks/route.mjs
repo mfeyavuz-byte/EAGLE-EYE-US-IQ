@@ -13,12 +13,15 @@ const KISA = {
   karne: ["opsiyon/paper/strateji karnesi özeti", "opsiyon-motoru", "paper-denetim", "olc-sonra-ac"],
   pd: ["paper hesabı denetimi", "paper-denetim"],
   bt: ["backtest / walk-forward ölçüm", "olc-sonra-ac"],
+  zs: ["sıfır toplam kuralları (spread, VRP, gamma, pin, kalabalık, Kelly…)", "sifir-toplam", "opsiyon-motoru"],
 };
 const KUR = [
   [/fix|bug|hata|bozuk|çalışmıyor|düzelt|genel tarama|uyum kontrol|son kontrol/, ["kod-inceleme", "hata-gunlugu"]],
   [/gelmedi|çalışıyor mu|güncellenmedi|push ettim|durdu|canlı durum|workflow/, ["canli-durum"]],
   [/öneri|öner\b|ne geliştir|fikir ver|skill öner/, ["oneri"]],
   [/backtest|ölç|test et|işe yarar|strateji|sinyal ekle|walk.?forward|karne/, ["olc-sonra-ac"]],
+  [/sıfır toplam|sifir toplam|zero.?sum|karşı taraf|piyasa yapıcı|\bvrp\b|iv\/hv|spread|kayma|stop av|\bgex\b|gamma|\bpin\b|kalabalık|put.?call|çarpıklık|skew|kelly|aşınma|09:45|haber kovala|\/sifir/, ["sifir-toplam", "opsiyon-motoru"]],
+  [/yazı tipi|font|simge|ikon|icon|logo|\u{1F916}|emoji/u, ["site-duzenle"]],
   [/opsiyon|kontrat|\bcall\b|\bput\b|strike|theta|delta|greek|ani hareket|stop/, ["opsiyon-motoru"]],
   [/paper|alpaca|nakit|marjin/, ["paper-denetim"]],
   [/rejim|\bvix\b|risk|korku|temkin|radar/, ["rejim"]],
@@ -42,4 +45,5 @@ if (big) out.add("is-plani");
 if (!out.size) process.exit(0);
 const kod = [...out].some(s => !["canli-durum", "oneri", "telefon-onizleme"].includes(s));
 const L = [...out]; if (big) L.unshift(L.splice(L.indexOf("is-plani"), 1)[0]);
+if (/yazı tipi|font|simge|ikon|icon|logo|\u{1F916}/u.test(t)) console.log("🔒 Kilit: yazı tipi (The New Money · Mona Sans), kartallı simge/logo ve yasak robot emojisi .claude/kilit.json + hooks/kilit.mjs ile korunur — kullanıcı AÇIKÇA istemedikçe değiştirme.");
 console.log(`↪ Otomatik yönlendirme${not ? " (" + not + ")" : ""}: skill → ${L.slice(0, 8).join(", ")}${kod ? " · kod değişirse bitişte yayinla" : ""}. Yalnız ilgili olanı yükle.`);

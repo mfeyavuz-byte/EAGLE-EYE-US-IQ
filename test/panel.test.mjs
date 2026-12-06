@@ -17,14 +17,16 @@ test("panel: kontrat sayısı / hesap yüzdesi satırları silinir, fikir kalır
 test("panel: kayıt → okuma → yeni makinede doldurma; eski kayıt atılır", () => {
   const f = join(tmpdir(), `panel_test_${process.pid}.jsonl`), now = Date.now();
   seedFeed([], f);
-  panelRecord("plan", "⏱ plan", now - 60e3, f);
+  panelRecord("plan", "⏱️ plan", now - 60e3, f);
   panelRecord("fikir", "🎯 fikir\n   Boyut: 2 kontrat (x)", now, f);
   panelRecord("", "etiketsiz", now, f);
-  panelRecord("eski", "eski", now - 40 * 3600e3, f);
+  panelRecord("plan", "eski plan", now - 40 * 3600e3, f);          // aynı türün yenisi var → atılır
+  panelRecord("tutus", "haftalık liste", now - 3 * 864e5, f);       // türün tek/son mesajı → 8 güne kadar kalır
+  panelRecord("deger", "çok eski", now - 9 * 864e5, f);             // 8 günü aştı → atılır
   const r = readFeed(f, now);
-  assert.deepEqual(r.map(x => x.cat), ["plan", "fikir"]);
-  assert.equal(r[1].text, "🎯 fikir");
-  seedFeed(r, f); assert.equal(readFeed(f, now).length, 2);
+  assert.deepEqual(r.map(x => x.cat), ["tutus", "plan", "fikir"]);
+  assert.equal(r[2].text, "🎯 fikir");
+  seedFeed(r, f); assert.equal(readFeed(f, now).length, 3);
 });
 
 test("panel: özet yalnız piyasa verisi taşır", () => {

@@ -102,5 +102,5 @@ test("durdurulmuş tür gönderilmez; karne raporunda görünür", () => {
   const ideas = mk(Array(12).fill(-1), { src: "fast", kind: "burst" });
   const g = guardDecision({ src: "fast", kind: "burst", sym: "TSLA", dir: "C" }, { ideas, open: [], now: NOW });
   assert.equal(g.ok, false); assert.match(g.why, /durdurulmuş/);
-  assert.match(fmtIdeaReport({ fast: { ideas } }, NOW), /⏸ Ani hareket CALL alarmı durdurulmuş/);
+  assert.match(fmtIdeaReport({ fast: { ideas } }, NOW), /⏸️ Ani hareket CALL alarmı durdurulmuş/);
 });

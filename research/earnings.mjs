@@ -3,7 +3,7 @@
 // Olaylar: Nasdaq bilanço takvimi (gün gün tarama) ∩ likit büyük hisse listesi. Saat:
 //   bmo → giriş D−1 kapanışı, çıkış D kapanışı · amc → giriş D, çıkış D+1 · saat yok → giriş D−1, çıkış D+1 (iki olasılığı da kapsar).
 // Kontrat: çıkış gününden sonraki ilk Cuma (yoksa Perşembe) vadesi, girişteki fiyata en yakın, iki bacağı da işlem görmüş strike.
-// Maliyet: iki bacağın kapanış fiyatı + %2 kayma (girişte), değer: kapanış − %2 (çıkışta). ⚠ Günlük kapanış = son işlem
+// Maliyet: iki bacağın kapanış fiyatı + %2 kayma (girişte), değer: kapanış − %2 (çıkışta). ⚠️ Günlük kapanış = son işlem
 //   fiyatıdır (alış-satış ortası değil) → gerçek dolum biraz farklı olabilir.
 // Kural testi: fiyatlanan hareket ≤ 0.8 × aynı hissenin ÖNCEKİ (≥ 2) olaylarının ortalama gerçek tepkisi → "ucuz" alt kümesi.
 import { dailyBars, optionBars, alpacaEnabled } from "../data/alpaca.mjs";

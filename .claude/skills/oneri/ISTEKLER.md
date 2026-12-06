@@ -14,11 +14,15 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - Gizlilik: açık depo; /hesap, kontrat adedi, /aldim panelde yok (Alpaca paper hariç); e-posta dış isteğe girmez.
 - API: site/elle yalnız raw gist. Yayın verisi şifreli (PANEL_KEY), site anahtarla açılır. Push sonrası döngü kendini yeniler.
 - BIST projesiyle (~/Desktop/bist-bot) özellik eşitliği istenir ("BIST'teki gibi").
+- 🔒 KİLİTLER (kullanıcı AÇIKÇA demedikçe değişmez): yazı tipi = The New Money (Mona Sans) · uygulama/site simgesi + üst başlık = kartallı ABD bayraklı logo (borsa binası yalnız Ana Sayfa sekmesinde) · robot emojisi yasak (🦾) · `.claude/kilit.json`.
+- Gereksiz açıklama/kaynak yazısı yok ("Temel veri: Yahoo…", "10 dk önce", "TR" saat, boş blok açıklamaları); tekrar eden başlık yok; başlıklar düzenli Türkçe.
 
 ## Kararlar
 - Tekrarlar (2026-12-06): Piyasa'daki iki sektör görünümü BİRLEŞTİRİLDİ; opsiyon karnesi (Opsiyon+Backtest), SPY/QQQ grafiği ↔ endeks kartları, Model 10 (Portföy+Backtest) KALSIN.
 - Emtia: kullanıcının EMTIA SHORT/LONG listesi; ölçüm yalnız Gümüş'te geçti (2026-12-06) → diğerleri bilgi.
 - 10X listesi kullanıcınındır (30 sembol), sorulmadan değişmez.
+- Sıfır toplam 12 kuralı (12-06): hepsi etiket + karne; canlıya yalnız karne kararıyla (zsLive); spread > %8 baştan canlı (kesinti).
+- Bant: aynı 104 sembol, alfabetik akar (12-06). Saat: NY + IST, ayrı TR yok.
 
 ## İstek geçmişi (durum)
 - ✅ Bildirim (web push) çalışıyor, teşhis /durum + panel (12-05)
@@ -37,6 +41,12 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ Skill/kanca dosyaları depoda (.claude + CLAUDE.md, CLAUDE.local.md birleşti) + SKILLS.md kopyalanabilir liste (12-06)
 - ✅ Gizlilik: yayın şifreli (PANEL_KEY, AES-256-GCM + gzip), sitede anahtar ekranı, noindex; depo açık kalır (gizli depo = Pro + Actions kotası botu durdurur) (12-06)
 - ✅ Hız: şifreli yayın gzip ile %60 küçük; grafik geçmişi gzip (508→186 KB), servis çalışanı önbelleği (tekrar açılış ~12 ms), dokunuşta ön yükleme, grafik taramayı beklemez (12-06)
+- ✅ Sıfır toplam katmanı (options/zerosum.mjs, 12 kural, /sifir, Backtest tablosu) + skill sifir-toplam + kısa kod zs (12-06)
+- ✅ Kilit kancası (yazı tipi/simge/robot emojisi) + check.mjs kilitleri; kartal logosu geri; Portföy 📈; iç sekme "Genel piyasa görünümü" (12-06)
+- ✅ Ana sayfa: logo (FMP) + şirket adı + küçük sektör; Sinyaller canlı AL/SAT listesi; akış tür başına 8 gün; tekrar başlık/açıklama temizliği; emtia listesi düzeltildi (GOLD→B) + korelasyon denetimi + Çelik/Tarım; "Emtialardan etkilenen hisseler" (12-06)
+- ✅ Sol menü BIST gibi (başlık+bant altında); anında güncelleme (sayfa HTTP önbelleğini atlar, açılışta beklemeden sürüm denetimi); emoji FE0F (iPhone renkli) (12-06)
+- ⏳ CLAUDE.md/SKILLS.md'ye sifir-toplam + kilit satırı: kullanıcı onayı bekleniyor
+- 💡 Öneri adayları (12-06, video/Cuma Çevik/Bora Özkent): uzama koruması (ATR·50SMA ≥ 7), RS sıralaması, dağıtım günü + takip günü rejimi, fincan-kulp, bilanço sonrası 3 gün, yeniden giriş kilidi, kademeli kâr alma ölçümü, sayı denetçisi
 - ⏳ PANEL_KEY secret kullanıcı ekleyecek (eklenene kadar yayın düz)
 - ⏳ İndikatör farkı TradingView: kullanıcıdan örnek bekleniyor (sembol+tarih+TV değeri)
 - ⏳ Ani hareket yeni stopu: canlı karnede izleniyor (guard/tune otomatik)

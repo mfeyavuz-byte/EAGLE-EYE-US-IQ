@@ -6,6 +6,7 @@
 // (ana kontrat · OTM · uzun vade — "gölge" kayıtlar yalnız ölçülür, öneri olarak gönderilmez).
 // Öğrenme: kaynak başına son 90 gün sonucu → motor iyi kaynağı öne alır, kötüsünü durdurur; daha iyi çıkan kontrat türü seçilir.
 import { bs } from "../options/bs.mjs";
+import { zsSplit } from "../options/zerosum.mjs";
 
 export const OB = { HOLD: { swing: 15, long: 30, short: 5 }, MAX: 800, LEARN_N: 8, PAUSE_N: 12, PAUSE_AVG: -0.15, PAUSE_WIN: 0.35, VAR_N: 10, VAR_EDGE: 0.05 };
 const dayOf = ts => new Date(ts).toISOString().slice(0, 10);
@@ -35,7 +36,7 @@ export function addOpt(book, o) {
   if (!o?.sym || !(o.K > 0) || !(o.prem > 0) || !(o.iv > 0) || !o.exp || !OB.HOLD[o.hz]) return false;
   if (book.some(b => b.sym === o.sym && b.hz === o.hz && b.dir === o.dir && b.src === (o.src || "?") && !b.res)) return false;
   book.push({ src: o.src || "?", hz: o.hz, sym: o.sym, dir: o.dir === "P" ? "P" : "C", d: o.d, S: o.S, K: o.K, exp: o.exp, prem: o.prem, iv: o.iv,
-    target: o.target ?? null, stop: o.stop ?? null, occ: o.occ ?? null, ivr: o.ivr ?? null, ivhv: o.ivhv ?? null, ...(o.shadow ? { shadow: true } : {}), res: null });
+    target: o.target ?? null, stop: o.stop ?? null, occ: o.occ ?? null, ivr: o.ivr ?? null, ivhv: o.ivhv ?? null, ...(o.zs?.length ? { zs: o.zs } : {}), ...(o.sp != null ? { sp: o.sp } : {}), ...(o.mid > 0 ? { mid: o.mid } : {}), ...(o.shadow ? { shadow: true } : {}), res: null });
   if (book.length > OB.MAX) book.splice(0, book.length - OB.MAX);
   return true;
 }
@@ -63,9 +64,11 @@ const val = o => o.rret ?? o.ret;
 // Son 90 gün: tümü / vade / kaynak / IV dilimi / kontrat türü — { n, real, win, avg }
 export function optStats(book, now = Date.now()) {
   const done = book.filter(o => o.res && val(o) != null && Date.parse(o.d) >= now - 90 * 864e5), main = done.filter(o => !o.shadow);
-  const agg = xs => (xs.length ? { n: xs.length, real: xs.filter(o => o.rret != null).length, win: +(xs.filter(o => val(o) > 0).length / xs.length).toFixed(3), avg: +(xs.reduce((s, o) => s + val(o), 0) / xs.length).toFixed(4) } : { n: 0, real: 0, win: null, avg: null });
+  const mean = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null);
+  const agg = xs => (xs.length ? { n: xs.length, real: xs.filter(o => o.rret != null).length, win: +(xs.filter(o => val(o) > 0).length / xs.length).toFixed(3), avg: +(xs.reduce((s, o) => s + val(o), 0) / xs.length).toFixed(4),
+    aw: mean(xs.map(val).filter(v => v > 0)), al: mean(xs.map(val).filter(v => v <= 0)) } : { n: 0, real: 0, win: null, avg: null });
   const by = (xs, f) => { const g = {}; for (const o of xs) { const k = f(o); if (k != null) (g[k] ||= []).push(o); } return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, agg(v)])); };
-  return { all: agg(main), hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)), ivhvb: by(main, o => ivhvBucket(o.ivhv)),
+  return { all: agg(main), hz: by(main, o => o.hz), src: by(done, o => o.src), ivb: by(main, o => ivBucket(o.ivr)), ivhvb: by(main, o => ivhvBucket(o.ivhv)), zsb: zsSplit(main.map(o => ({ zs: o.zs, v: val(o) }))), slip: (s => (s.length ? { n: s.length, avg: +(s.reduce((a, v) => a + v, 0) / s.length).toFixed(4) } : null))(book.filter(o => o.slip != null && Date.parse(o.d) >= now - 90 * 864e5).map(o => o.slip)),
     open: book.filter(o => !o.res && !o.shadow).length, last: main.slice(-6).reverse().map(o => ({ sym: o.sym, dir: o.dir, src: o.src, res: o.res, ret: val(o), real: o.rret != null })) };
 }
 // Öğrenme: kaynağın ölçülmüş sonucu → puan katkısı (yeterli örnek yoksa 0) · çok kötüyse "durdur"
@@ -75,7 +78,7 @@ export function learnAdj(st) {
   return { adj: +((st.win - 0.5) + Math.max(-0.5, Math.min(0.5, st.avg))).toFixed(3), pause };
 }
 // Kontrat türü seçimi: aynı kaynağın "· OTM" / "· uzun vade" gölgesi yeterli örnekte ana kontrattan belirgin iyiyse onu seç
-export const VARS = { OTM: " · OTM", uzun: " · uzun vade" };
+export const VARS = { OTM: " · OTM", uzun: " · uzun vade", ITM: " · ITM" };
 export function variantChoice(srcStats, base) {
   const b = srcStats?.[base]; if (!b || b.n < OB.VAR_N) return null;
   let best = null;
@@ -87,7 +90,7 @@ export function fmtOptKarne(s) {
   if (!s.all.n) return `🎯 OPSİYON KARNESİ (opsiyon üzerinden, son 90 gün): henüz kapanan yok · açık ${s.open}`;
   const L = [`🎯 OPSİYON KARNESİ (opsiyon üzerinden, son 90 gün) · ${s.all.n} fikir (${s.all.real} gerçek fiyatla) · kazanan %${Math.round(s.all.win * 100)} · ort ${P(s.all.avg)} · açık ${s.open}`,
     ...Object.entries(s.src).filter(([k]) => !Object.values(VARS).some(v => k.endsWith(v))).sort((a, b) => b[1].n - a[1].n)
-      .map(([k, v]) => `${k}: ${v.n} · kazanan %${Math.round(v.win * 100)} · ort ${P(v.avg)}${learnAdj(v).pause ? " · ⏸ durduruldu" : ""}` +
+      .map(([k, v]) => `${k}: ${v.n} · kazanan %${Math.round(v.win * 100)} · ort ${P(v.avg)}${learnAdj(v).pause ? " · ⏸️ durduruldu" : ""}` +
         Object.entries(VARS).map(([lab, suf]) => (s.src[k + suf]?.n ? ` · ${lab} ${P(s.src[k + suf].avg)} (${s.src[k + suf].n})` : "")).join(""))];
   const iv = Object.entries(s.ivb || {}); if (iv.length) L.push("IV sırasına göre: " + iv.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));
   const ih = Object.entries(s.ivhvb || {}); if (ih.length) L.push("IV/HV'ye göre: " + ih.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));

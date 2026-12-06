@@ -18,6 +18,6 @@ test("denetim: hepsi taze → sorun yok; bayat/uyumsuz kaynak → sorun listelen
   const bad = { ...good, iex: { SPY: { price: 600, ageMs: 600e3 } }, barAgeMs: 900e3, diffPct: 0.5, parityGap: 0.004 };
   const r = judgeAudit(bad, true);
   assert.ok(r.bad.length >= 4);
-  assert.ok(r.lines.some(l => l.startsWith("⚠") && /QQQ: veri gelmedi/.test(l)));
+  assert.ok(r.lines.some(l => l.startsWith("⚠️") && /QQQ: veri gelmedi/.test(l)));
   assert.equal(judgeAudit(bad, false).bad.filter(x => !/veri gelmedi/.test(x)).length, 0);   // seans dışında yaş sorun sayılmaz
 });

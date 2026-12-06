@@ -18,6 +18,6 @@ test("VIX yönü: yalnız testi geçen koşullar; çelişkide yön yok; mesaj sa
   assert.equal(vixCall(["SPIKE"], st).dir, -1);
   assert.equal(vixCall(["CALM"], st).dir, 0);                              // test geçmedi
   assert.equal(vixCall(["SPIKE", "LOWLEVEL"], st).dir, 0);                 // çelişki
-  assert.match(fmtVix(30.2, vixCall(["SPIKE"], st)), /^🌡 VIX 30\.2 · 2–3 gün olası yön: ↓ düşüş \(hisseler için olumlu, CALL lehine\)\n   Neden: sıçrama sonrası .* %66 tuttu$/);
+  assert.match(fmtVix(30.2, vixCall(["SPIKE"], st)), /^🌡️ VIX 30\.2 · 2–3 gün olası yön: ↓ düşüş \(hisseler için olumlu, CALL lehine\)\n   Neden: sıçrama sonrası .* %66 tuttu$/);
   assert.match(fmtVix(19, vixCall([], st)), /→ belirgin yön yok/);
 });

@@ -1,4 +1,4 @@
-// 🛡 UCUZ KORUMA (yalnız ALIM: SPY put) — "satıcının en sinsi dönemi, alıcının en ucuz koruma dönemi".
+// 🛡️ UCUZ KORUMA (yalnız ALIM: SPY put) — "satıcının en sinsi dönemi, alıcının en ucuz koruma dönemi".
 // Ölçüm (1993'ten bugüne, SPY + VIX günlük): her 5 işlem gününde bir, 45 gün vadeli, fiyatın %5 altındaki put alınmış sayılır
 // (fiyat Black-Scholes, oynaklık = VIX + 3 puan put çarpıklığı payı); 21 işlem günü sonra o günkü VIX ile değerlenir.
 // Sakin dönem (VIX < 14) alımlarının ortalama getirisi TÜM günlerinkinden iyiyse VE bu, geçmişin ÜÇ ayrı döneminin HER BİRİNDE
@@ -35,7 +35,7 @@ function hedgeOne(spy, vix) {
 const P = x => `${x >= 0 ? "+" : "−"}%${Math.abs(Math.round(x * 100))}`;
 export function fmtHedge(h, vixNow, contract) {
   if (!h?.calm) return null;
-  return [`🛡 UCUZ KORUMA DÖNEMİ · VIX ${vixNow.toFixed(1)} (< ${HG.CALM})`,
+  return [`🛡️ UCUZ KORUMA DÖNEMİ · VIX ${vixNow.toFixed(1)} (< ${HG.CALM})`,
     `SPY PUT AL${contract ? ` — ${contract}` : ` — ~${HG.DTE} gün vade, fiyatın ~%${HG.OTM * 100} altı`} (portföy sigortası, yalnız alım)`,
     `Ölçüm ${h.from?.slice(0, 4)}–bugün: sakin dönemde alınan koruma 1 ayda ort ${P(h.calm.avg)} (tüm günler ${P(h.all.avg)}) · %${Math.round(h.calm.hit * 100)} kârda · %${Math.round(h.calm.big * 100)} en az 2 katı`,
     "Koruma çoğu zaman sigorta primi gibi erir; amaç ani düşüşte portföyü korumak. Küçük tut."].join("\n");

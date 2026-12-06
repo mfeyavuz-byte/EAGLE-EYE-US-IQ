@@ -53,5 +53,5 @@ export function vixCall(conds, stats) {
 export function fmtVix(x, call) {
   const arrow = call.dir > 0 ? "↑ yükseliş" : call.dir < 0 ? "↓ düşüş" : "→ belirgin yön yok";
   const eff = call.dir > 0 ? " (hisseler için olumsuz, PUT lehine)" : call.dir < 0 ? " (hisseler için olumlu, CALL lehine)" : "";
-  return `🌡 VIX ${x.toFixed(1)} · 2–3 gün olası yön: ${arrow}${eff}` + (call.dir ? `\n   Neden: ${call.why} · geçmişte bu durumda %${Math.round(call.hit * 100)} tuttu` : ` (${call.why})`);
+  return `🌡️ VIX ${x.toFixed(1)} · 2–3 gün olası yön: ${arrow}${eff}` + (call.dir ? `\n   Neden: ${call.why} · geçmişte bu durumda %${Math.round(call.hit * 100)} tuttu` : ` (${call.why})`);
 }

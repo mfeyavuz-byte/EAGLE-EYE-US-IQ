@@ -4,7 +4,8 @@
 // Zamanlama: bugün kapanış sonrası (amc) ya da yarın açılış öncesi (bmo) açıklayanlar → bugün 15:00–15:50 NY'de alınır,
 //   tepki günü 10:00 NY'de satılır (çıkış mesajı + sanal pozisyon kapanışı). Saat Nasdaq'ta yoksa Yahoo zaman damgası.
 // Evren: piyasa değeri ≥ $20 milyar, botun evrenindeki hisseler, en çok 12 aday. Sanal hesapta (paper) gerçek emir.
-// ⚠ Geriye dönük test: Actions → "Bilanço straddle testi" (research/earnings.mjs, Alpaca geçmiş opsiyon fiyatları).
+// ⚠️ Geriye dönük test: Actions → "Bilanço straddle testi" (research/earnings.mjs, Alpaca geçmiş opsiyon fiyatları).
+import { straddleEdge } from "../options/zerosum.mjs";
 import { nyParts } from "../data/market.mjs";
 
 export const ER = { CHEAP: 0.8, MIN_MCAP: 20e9, MAX: 12, EXIT_MIN: 600 };
@@ -61,15 +62,16 @@ export async function buildEarnings(today, nextDay, deps) {
     if (!st || st.spread > 0.15) continue;                                   // spread geniş → gerçek maliyet belirsiz, alma
     const dates = (await deps.reportDates(r.sym).catch(() => [])).filter(d => d < today);
     const moves = realizedMoves(await deps.fetchDaily(r.sym).catch(() => []), dates);
-    const real = moves.length >= 2 ? moves.reduce((a, b) => a + b, 0) / moves.length : null;
-    const implied = st.cost / S, ratio = real ? implied / real : null;
-    res.push({ sym: r.sym, when, S, exp: ex.d, expTs: ex.e, reactD: nextDay, ...st, implied, real, ratio, n: moves.length, cheap: ratio != null && ratio <= ER.CHEAP });
+    // ♟ medyan (tek bir uç bilanço ortalamayı şişirip pahalı straddle'ı "ucuz" göstermesin)
+    const real = moves.length >= 2 ? moves.reduce((a, b) => a + b, 0) / moves.length : null, implied = st.cost / S, se = straddleEdge(implied, moves);
+    const ratio = se ? se.ratio : null;
+    res.push({ sym: r.sym, when, S, exp: ex.d, expTs: ex.e, reactD: nextDay, ...st, implied, real, med: se?.med ?? null, ratio, n: moves.length, cheap: ratio != null && ratio <= ER.CHEAP });
   }
   const buys = res.filter(x => x.cheap), skip = res.filter(x => !x.cheap);
   // SADE: yalnız alınacaklar (yoksa mesaj yok); pahalılar tek satır
   const L = [];
   for (const x of buys) L.push(`🎯 ${x.sym} STRADDLE AL — ${x.K}C + ${x.K}P ${x.exp.slice(8, 10)}.${x.exp.slice(5, 7)} · maliyet ~$${x.cost}`,
-    `   Giriş bugün kapanıştan önce · Çıkış ${x.reactD.slice(8, 10)}.${x.reactD.slice(5, 7)} 10:00 NY · kâr için hisse ±%${(x.implied * 100).toFixed(1)} oynamalı (geçmiş ort. %${(x.real * 100).toFixed(1)})`);
+    `   Giriş bugün kapanıştan önce · Çıkış ${x.reactD.slice(8, 10)}.${x.reactD.slice(5, 7)} 10:00 NY · kâr için hisse ±%${(x.implied * 100).toFixed(1)} oynamalı (geçmiş medyan %${(x.med * 100).toFixed(1)})`);
   if (buys.length && skip.length) L.push(`   Pahalı, alınmadı: ${skip.map(x => x.sym).join(", ")}`);
   return { text: L.length ? L.join("\n") : null, buys, all: res };
 }

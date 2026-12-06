@@ -44,6 +44,6 @@ test("içeriden alımlar: tablo ayrıştırma (araç ipuçlu hücre), süzme, ca
 
 test("takvim: makro + bilanço; boşsa null", () => {
   const t = fmtCalendar([{ ts: Date.parse("2026-12-10T19:00:00Z"), title: "FOMC faiz kararı" }], { "2026-12-09": [{ sym: "ORCL", time: "amc" }] }, Date.parse("2026-12-07T12:00:00Z"));
-  assert.match(t, /🏛 .* FOMC faiz kararı/); assert.match(t, /💼 .* bilanço: ORCL↓/);
+  assert.match(t, /🏛️ .* FOMC faiz kararı/); assert.match(t, /💼 .* bilanço: ORCL↓/);
   assert.equal(fmtCalendar([], {}), null);
 });

@@ -10,6 +10,8 @@ test("site/Telegram eşitliği: her mesaj türünün sitede etiketi ve yeri var"
   const lab = html.slice(html.indexOf("const LAB = {"), html.indexOf("};", html.indexOf("const LAB = {")));
   const shown = new Set([...html.matchAll(/block\((?:feed|last\?\.feed \|\| \[\]), "([a-z0-9]+)"/g)].map(m => m[1]));
   for (const t of ["fikir", "cikis", "karne"]) if (html.includes(`x.cat === "${t}"`)) shown.add(t);           // Opsiyon/Backtest listeleri
+  const live = html.match(/const LIVE = \{([^}]+)\}/)?.[1] || "";                                      // canlı kartta gösterilenler
+  for (const m of live.matchAll(/(\w+): "(\w+)"/g)) if (html.includes(m[2])) shown.add(m[1]);
   assert.ok(tags.length >= 25, "tür sayısı: " + tags.length);
   for (const t of tags) {
     assert.ok(new RegExp(`\\b${t}:`).test(lab), `sitede etiket yok: ${t}`);

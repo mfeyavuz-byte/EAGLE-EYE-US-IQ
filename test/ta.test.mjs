@@ -54,7 +54,7 @@ test("mesajlar sade; ayarlar var", () => {
   const w = fmtWma([{ sym: "AAPL", ev: "DN", dir: "P", px: 170, wma: 175, d: -0.0286 }], { DN: { n: 2127, x13: -0.0018 } });
   assert.match(w, /🔴 AAPL PUT AL — 200 haftalık ortalamayı AŞAĞI kırdı/);
   assert.match(w, /stop: haftalık kapanış 180\.3 üstü/);
-  assert.match(w, /⚠ zayıf sinyal, küçük tut$/);
+  assert.match(w, /⚠️ zayıf sinyal, küçük tut$/);
   assert.equal(fmtTa([]), null);
   assert.ok(PREF_KEYS.formasyon && PREF_KEYS.wma200);
   assert.equal(TA.WMA_SIDE, 8);

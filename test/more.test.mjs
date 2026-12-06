@@ -74,3 +74,12 @@ test("Greek'ler: ATM CALL Δ ~0.5, PUT Δ negatif, theta negatif; eksik veri nul
   assert.ok(c.d > 0.45 && c.d < 0.6 && c.th < 0); assert.ok(p.d < -0.4 && p.th < 0);
   assert.equal(optGreeks({ K: 100, S: 100, dir: "C" }, "2026-12-07"), null);
 });
+
+test("emtia bağ denetimi: vekille birlikte hareket eden yüksek, ilgisiz düşük korelasyon; GOLD (Gold.com) altın listesinde yok", async () => {
+  const T = await import("../bot/terminal.mjs");
+  let a = 100, b = 50, z = 70; const px = [], st = [], nz = [];
+  for (let i = 0; i < 80; i++) { const r = Math.sin(i * 1.7) * 0.02, w = Math.cos(i * 2.9) * 0.02, ts = Date.UTC(2026, 0, 1) + i * 864e5;
+    a *= 1 + r; b *= 1 + r * 1.5 + w * 0.1; z *= 1 + w; px.push({ ts, close: a }); st.push({ ts, close: b }); nz.push({ ts, close: z }); }
+  assert.ok(T.commodCorr(st, px) > 0.9); assert.ok(Math.abs(T.commodCorr(nz, px)) < T.EM_CORR); assert.equal(T.commodCorr(st.slice(0, 10), px), null);
+  const g = T.COMMOD.find(c => c.k === "gold"); assert.ok(!g.s.includes("GOLD") && g.s.includes("B"));
+});

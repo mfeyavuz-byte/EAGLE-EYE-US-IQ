@@ -40,7 +40,7 @@ export function myStats(trades) {
   const t = (trades || []).filter(x => Number.isFinite(x.ret));
   if (!t.length) return null;
   const line = (lab, a) => a.length ? `${lab}: ${a.length} işlem · ort ${sP(a.reduce((p, x) => p + x.ret, 0) / a.length)} · kazanan %${Math.round(a.filter(x => x.ret > 0).length / a.length * 100)}` : null;
-  return ["👤 SENİN İŞLEMLERİN (/aldim → /sattim fiyatlı)", line("Tümü", t), line("🤖 Bot fikriyle", t.filter(x => x.bot)), line("🧠 Kendi kararınla", t.filter(x => !x.bot))].filter(Boolean).join("\n");
+  return ["👤 SENİN İŞLEMLERİN (/aldim → /sattim fiyatlı)", line("Tümü", t), line("🦾 Bot fikriyle", t.filter(x => x.bot)), line("🧠 Kendi kararınla", t.filter(x => !x.bot))].filter(Boolean).join("\n");
 }
 
 // /aldim anında: aynı sembol ve yönde son 2 günde bot fikri var mı (gün içi defter, formasyon/200 WMA, tutuş listesi)

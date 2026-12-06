@@ -26,4 +26,4 @@ console.log(`SONUÇ — TEMA ROTASYONU (${rows[0]?.d} → ${rows.at(-1)?.d}; ${T
 console.log(`Tümü ${A.n} ay: ayda ${p(A.m)} fazla (t ${A.t.toFixed(1)}, ayların %${Math.round(A.w * 100)}'i) · 2015–2020 ${p(H0.m)} · 2021+ ${p(H1.m)} → ${use ? "CANLIDA" : "yalnız bilgi"}`);
 console.log(["ÖZET", `🧪 Tema rotasyonu testi (${A.n} ay)`, use ? `✅ En güçlü 3 tema ayda ortalamadan ${p(A.m)} fazla, iki dönemde de → sabah mesajında ⭐ rotasyon satırı` : `ℹ Rotasyon tutarlı fazla getiri vermedi (ayda ${p(A.m)}; 2015–2020 ${p(H0.m)} · 2021+ ${p(H1.m)}) → temalar yalnız bilgi`].join("\n"));
 if (gistEnabled() && process.env.THEME_SAVE !== "0")
-  console.log((await saveFiles({ [THEME_FILE]: { d: day(Date.now()), use, ex: +A.m.toFixed(4), t: +A.t.toFixed(2), n: A.n, h0: +H0.m.toFixed(4), h1: +H1.m.toFixed(4) } })) ? "Sonuç Gist'e yazıldı." : "⚠ Sonuç yazılamadı.");
+  console.log((await saveFiles({ [THEME_FILE]: { d: day(Date.now()), use, ex: +A.m.toFixed(4), t: +A.t.toFixed(2), n: A.n, h0: +H0.m.toFixed(4), h1: +H1.m.toFixed(4) } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");

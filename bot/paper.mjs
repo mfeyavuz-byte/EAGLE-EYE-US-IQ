@@ -43,7 +43,7 @@ export async function buyBracket(sym, qty, stop, target) {
 export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, hold }) {
   if (!paperEnabled()) return [];
   const acc = await account();
-  if (!acc) return ["⚠ Model portföy: Alpaca paper hesabına erişilemedi."];
+  if (!acc) return ["⚠️ Model portföy: Alpaca paper hesabına erişilemedi."];
   st.paper ||= { pos: {} };
   st.paper.start ||= { d: today, equity: +acc.equity };
   const held = new Set((await positions()).map(p => p.symbol));

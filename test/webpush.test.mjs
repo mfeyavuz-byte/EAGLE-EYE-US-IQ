@@ -44,5 +44,5 @@ test("yük ≤ 3000 bayt (emoji/Türkçe dahil), teşhis korunur, durum uç nokt
   assert.ok(Buffer.byteLength(p) <= 3000); assert.equal(JSON.parse(p).tag, "fikir");
   const st = pushStatus({ subs: [{ endpoint: "https://web.push.apple.com/XYZ", keys: {} }], last: { ts: 1, res: [{ h: "a", st: 403, why: "BadJwtToken" }] } });
   assert.equal(st.n, 1); assert.deepEqual(st.h, [subHash("https://web.push.apple.com/XYZ")]); assert.ok(!JSON.stringify(st).includes("XYZ"));
-  assert.equal(pushResTxt([{ status: 201 }, { status: 403, why: "BadJwtToken" }]), "✅ ⚠ 403 BadJwtToken");
+  assert.equal(pushResTxt([{ status: 201 }, { status: 403, why: "BadJwtToken" }]), "✅ ⚠️ 403 BadJwtToken");
 });

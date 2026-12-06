@@ -106,7 +106,7 @@ export const insiderFilter = (rows, today, minVal = 250e3) => rows.filter(r => r
 export function fmtCalendar(ev, earn, fromTs = Date.now()) {
   const L = ["📅 TAKVİM (bu hafta)"], d = ts => new Date(ts).toLocaleDateString("tr-TR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "America/New_York" });
   const mac = (ev || []).filter(e => e.ts >= fromTs - 864e5 && e.ts <= fromTs + 7 * 864e5);
-  if (mac.length) L.push(...mac.map(e => `🏛 ${d(e.ts)} ${e.title}`));
+  if (mac.length) L.push(...mac.map(e => `🏛️ ${d(e.ts)} ${e.title}`));
   for (const [day, list] of Object.entries(earn || {})) if (list?.length) L.push(`💼 ${d(Date.parse(day + "T15:00:00Z"))} bilanço: ${list.slice(0, 10).map(x => x.sym + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")}`);
   return L.length > 1 ? L.join("\n") + "\n(↑ açılış öncesi · ↓ kapanış sonrası)" : null;
 }

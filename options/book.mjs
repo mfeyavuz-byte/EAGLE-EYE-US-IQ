@@ -180,7 +180,7 @@ export function fmtStats(st) {
       `Toplam K/Z ${sg(st.pnl)} · modelin tahmini EV ${sg(st.predEv)}`,
       ...Object.entries(st.by).map(([k, g]) => `• ${k}: ${g.n} işlem · kazanan ${g.w} (tahmin ${p(g.pop / g.n)}) · K/Z ${sg(g.pnl)} (EV tahmini ${sg(g.ev)})`),
       st.n < 30 ? "ℹ 30 işlemden az — istatistik henüz güvenilir değil."
-        : (st.winRate < st.predPop - 0.08 ? "⚠ Model kazanma oranını abartıyor → eğimi/oynaklık avantajını düşürmek gerekebilir." : "✓ Tahmin ile gerçekleşen uyumlu."));
+        : (st.winRate < st.predPop - 0.08 ? "⚠️ Model kazanma oranını abartıyor → eğimi/oynaklık avantajını düşürmek gerekebilir." : "✓ Tahmin ile gerçekleşen uyumlu."));
   }
   return L.join("\n");
 }

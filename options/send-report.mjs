@@ -15,4 +15,4 @@ else {
 }
 if (!tgEnabled()) { console.log("Telegram ayarlı değil — rapor gönderilmedi."); process.exit(0); }
 const ok = await sendTG(body);
-console.log(ok ? "Rapor Telegram'a gönderildi." : "⚠ Rapor Telegram'a gönderilemedi.");
+console.log(ok ? "Rapor Telegram'a gönderildi." : "⚠️ Rapor Telegram'a gönderilemedi.");

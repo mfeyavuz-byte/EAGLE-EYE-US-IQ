@@ -223,7 +223,7 @@ export function rulesFor(i) {
 
 export function manageRules(i) {
   const r = i.rules || rulesFor(i);
-  const earn = r.exitBy ? ` · ⚠ bilançodan önce, en geç ${r.exitBy.slice(8, 10)}.${r.exitBy.slice(5, 7)} kapanışında kapat (IV çöküşü)` : "";
+  const earn = r.exitBy ? ` · ⚠️ bilançodan önce, en geç ${r.exitBy.slice(8, 10)}.${r.exitBy.slice(5, 7)} kapanışında kapat (IV çöküşü)` : "";
   return manageText(i, r) + earn;
 }
 function manageText(i, r) {

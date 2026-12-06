@@ -38,5 +38,20 @@ if (existsSync(R + ".claude")) {
   for (const f of [...cf, "CLAUDE.md", "AGENTS.md", "PROJECT.md"].filter(f => existsSync(R + f))) { const t = readFileSync(R + f, "utf8"), m = t.match(SECRET), em = t.match(/[\w.+-]+@(?!anthropic\.com)[\w-]+\.[a-z]{2,}/i);
     if (m) ok(false, `${f}: sır olabilecek değer (${m[0].slice(0, 8)}…)`); if (em) ok(false, `${f}: e-posta adresi (depo açık — kişisel veri yazma)`); }
 }
+// 🔒 KULLANICI KİLİTLERİ (.claude/kilit.json): yazı tipi (The New Money) · simge/logo dosyaları + üst başlık kartal logosu · yasak emoji.
+// Kullanıcı AÇIKÇA istemeden değişmez; onaylı değişiklikte kilit.json da güncellenir.
+if (existsSync(R + ".claude/kilit.json")) {
+  const K = JSON.parse(readFileSync(R + ".claude/kilit.json", "utf8")), { createHash } = await import("node:crypto");
+  ok(html.includes(K.font.link) && html.includes(K.font.body) && /YAZI TİPİ KİLİDİ/.test(html), "🔒 yazı tipi kilidi: Mona Sans (The New Money) bağlantısı/gövde yazı tipi değişmiş — kullanıcı istemeden değiştirme");
+  for (const [f, h] of Object.entries(K.simge.dosyalar)) ok(existsSync(R + "panel/" + f) && createHash("sha256").update(readFileSync(R + "panel/" + f)).digest("hex").slice(0, 16) === h, `🔒 simge kilidi: panel/${f} değişmiş — kartallı ABD bayraklı simge kullanıcı istemeden değişmez`);
+  ok(html.includes(K.simge.baslik), "🔒 simge kilidi: üst başlıkta kartal logosu (logo.png) yok");
+  const files = [...mjs.filter(f => !f.startsWith("test/")), "panel/index.html", "panel/sw.js"];
+  for (const e of K.yasak_emoji) for (const f of files) if (readFileSync(R + f, "utf8").includes(e)) ok(false, `🔒 yasak emoji ${e}: ${f} (${K.yasak_not})`);
+}
+// ♟ yalnız ALIM: sıfır toplam katmanı ve opsiyon motoru satış/yazma önermez
+for (const f of ["options/zerosum.mjs", "bot/optbest.mjs"].filter(f => existsSync(R + f))) {
+  const code = readFileSync(R + f, "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+  ok(!/side: "sell"|opsiyon sat(ışı|)\b|PUT SAT|CALL SAT|yaz(ar|ma)k\b|credit spread|naked/i.test(code), `♟ ${f}: yalnız ALIM kuralı — satış/yazma önerisi olamaz`);
+}
 console.log(fail ? `\n❌ ${fail}/${n} BAŞARISIZ` : `\n✅ KONTROL GEÇTİ (${n} madde)`);
 process.exit(fail ? 1 : 0);

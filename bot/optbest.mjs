@@ -8,17 +8,19 @@
 // Aynı sektörden vade başına en çok 2 fikir. Risk kapalı rejimde (SPY 200g altı + VIX yüksek) yalnız TEMKİN notu düşülür — CALL fikirleri de gelir.
 import { learnAdj, isLottery } from "./optbook.mjs";
 import { bs, impliedVol } from "../options/bs.mjs";
+import { zsTags, zsApply, fmtZs, kellyFrac, ZS_ALWAYS } from "../options/zerosum.mjs";
 export const OPT_HZ = { intra: "Gün içi (0–7 gün vade)", idx: "SPY / QQQ", swing: "Swing (2–6 hafta vade)", long: "Uzun vade (1–3 ay)" };
 export const OPT_MAX = 6, PER_SEC = 2;
 const fmtExp = d => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : "");
 
-export function optBest({ fast = [], exits = {}, morning = [], ideas = [], learn = {}, secOf = () => null, off = false }, now = Date.now(), today = new Date(now).toISOString().slice(0, 10)) {
+// zs: sıfır toplam bağlamı { ctx, live:Set } — her fikre kural etiketi; canlı kural → ℹ️ bilgi + geri sıra (silinmez), geniş spread → elenir
+export function optBest({ fast = [], exits = {}, morning = [], ideas = [], learn = {}, secOf = () => null, off = false, zs = null }, now = Date.now(), today = new Date(now).toISOString().slice(0, 10)) {
   const out = { intra: [], idx: [], swing: [], long: [] }, paused = new Set();
   for (const it of fast) {
     if (now - it.ts > 6 * 3600e3 || exits[it.id] || it.res) continue;
     if (isLottery({ prem: it.prem, K: it.K, S: it.S, exp: it.exp, today })) continue;                  // piyango opsiyonu önerilmez
     const x = { sym: it.sym, dir: it.dir, contract: it.K ? `${fmtExp(it.exp)} ${it.K}${it.dir}${it.prem ? ` ~$${it.prem}` : ""}` : null, S: it.S, target: it.target, stop: it.stop,
-      K: it.K ?? null, exp: it.exp ?? null, prem: it.prem ?? null, iv: it.iv ?? null,
+      K: it.K ?? null, exp: it.exp ?? null, prem: it.prem ?? null, iv: it.iv ?? null, kind: it.kind, src: it.src === "setup" ? "Kurulum" : "Ani hareket", zs: it.zs, sp: it.sp ?? null,
       why: it.src === "setup" ? `ölçülmüş kurulum: ${it.setup}` : it.kind === "burst" ? "ani hareket" : "dönüş", score: it.src === "setup" ? 2 : 1, ts: it.ts };
     out[["SPY", "QQQ"].includes(it.sym) ? "idx" : "intra"].push(x);
   }
@@ -30,6 +32,9 @@ export function optBest({ fast = [], exits = {}, morning = [], ideas = [], learn
     if (L.pause) { paused.add(o.src); continue; }                                          // kendi karnesi çok kötü → kaynak durdu
     out[o.hz].push({ ...o, score: (o.score ?? 1) + L.adj, learned: L.adj || null });
   }
+  const live = zs?.live || ZS_ALWAYS;
+  for (const k of Object.keys(out)) out[k] = out[k].map(x => { const t = x.zs?.length ? x.zs : zsTags({ ...x, d0: today, hz: k }, zs?.ctx || {});
+    const y = zsApply(x, t, live); if (y && learn[x.src]) { const f = kellyFrac(learn[x.src]); if (f != null) y.kel = f; } return y; }).filter(Boolean);
   for (const k of Object.keys(out)) {
     const sorted = out[k].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.ts ?? 0) - (a.ts ?? 0)), c = {}, keep = [], seen = new Set();
     for (const x of sorted) {
@@ -63,14 +68,14 @@ export function optGreeks(x, today) {
 export const fmtGreeks = g => (g ? ` · Δ ${g.d.toFixed(2)} · Θ ${g.th < 0 ? "−" : ""}$${Math.abs(g.th)}/gün` : "");
 export function fmtOptBest(b) {
   const L = ["🎯 EN İYİ OPSİYON FİKİRLERİ (vadeye göre)"];
-  if (b.off) L.push("⚠ Temkin: piyasa risk kapalı (SPY 200g altında + VIX yüksek) — CALL ve PUT fikirleri birlikte; kısa vadede stoplara sadık kal");
+  if (b.off) L.push("⚠️ Temkin: piyasa risk kapalı (SPY 200g altında + VIX yüksek) — CALL ve PUT fikirleri birlikte; kısa vadede stoplara sadık kal");
   const head = L.length;
   for (const [k, lab] of Object.entries(OPT_HZ)) {
     const a = b[k] || []; if (!a.length) continue;
     L.push(`— ${lab}`, ...a.slice(0, 3).map(x => { const m = optMath(x);
-      return `${x.dir === "P" ? "🔴" : "🟢"} ${x.sym} ${x.dir === "P" ? "PUT" : "CALL"}${x.contract ? " · " + x.contract : ""}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}${m ? ` · başa baş ${m.be}` : ""}${fmtGreeks(x.g)} (${x.why})`; }));
+      return `${x.dir === "P" ? "🔴" : "🟢"} ${x.sym} ${x.dir === "P" ? "PUT" : "CALL"}${x.contract ? " · " + x.contract : ""}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}${m ? ` · başa baş ${m.be}` : ""}${fmtGreeks(x.g)} (${x.why})${x.kel != null ? ` · Kelly ¼ %${(x.kel * 100).toFixed(1)}` : ""}${fmtZs(x.zs, new Set(x.info || []))}`; }));
   }
-  if (L.length === head) return "🎯 Şu an açık opsiyon fikri yok — fikirler seans içinde ve kapanışa yakın gelir." + (b.paused?.length ? `\n⏸ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}` : "");
-  if (b.paused?.length) L.push(`⏸ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}`);
+  if (L.length === head) return "🎯 Şu an açık opsiyon fikri yok — fikirler seans içinde ve kapanışa yakın gelir." + (b.paused?.length ? `\n⏸️ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}` : "");
+  if (b.paused?.length) L.push(`⏸️ Karnesi kötü olduğu için durdurulan: ${b.paused.join(", ")}`);
   return L.join("\n");
 }

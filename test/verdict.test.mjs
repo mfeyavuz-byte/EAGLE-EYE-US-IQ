@@ -19,7 +19,7 @@ test("karar raporu: kaynaklar ayrı gruplanır, eski kayıt sayılmaz", () => {
   assert.deepEqual(g.map(x => [x.lab, x.r.length]).sort(), [["Ani hareket CALL", 1], ["Formasyon EW2 CALL", 1], ["Kurulum RECLAIM CALL", 1]]);
   const t = fmtVerdict(g, [{ ret: 0.5, bot: true }, { ret: -0.3, bot: false }]);
   assert.match(t, /^🧮 HAFTALIK KARAR/); assert.match(t, /veri az \(≥ 15 gerekli\)/);
-  assert.match(t, /🤖 Bot fikriyle: 1 işlem · ort \+%50/); assert.match(t, /🧠 Kendi kararınla: 1 işlem · ort −%30/);
+  assert.match(t, /🦾 Bot fikriyle: 1 işlem · ort \+%50/); assert.match(t, /🧠 Kendi kararınla: 1 işlem · ort −%30/);
   assert.equal(myStats([]), null);
 });
 
@@ -28,8 +28,8 @@ test("bot fikri mi: gün içi, formasyon ya da tutuş listesinde son 2 gün ayn�
   assert.ok(isBotIdea({ sym: "NVDA", type: "C" }, { fast: [{ sym: "NVDA", dir: "C", ts: now - 3600e3 }] }, now));
   assert.ok(!isBotIdea({ sym: "NVDA", type: "P" }, { fast: [{ sym: "NVDA", dir: "C", ts: now - 3600e3 }] }, now));
   assert.ok(isBotIdea({ sym: "AAPL", type: "C" }, { ta: [{ sym: "AAPL", dir: "C", d: "2026-11-30" }] }, now));
-  assert.ok(isBotIdea({ sym: "MRNA", type: "C" }, { holdTxt: "📈 1–2 AY TUTUŞ (x)\nMRNA ~228.64 · stop 207" }, now));
-  assert.ok(!isBotIdea({ sym: "MRN", type: "C" }, { holdTxt: "📈 1–2 AY TUTUŞ (x)\nMRNA ~228.64 · stop 207" }, now));
+  assert.ok(isBotIdea({ sym: "MRNA", type: "C" }, { holdTxt: "📈 ORTA VADELİ TREND HİSSELERİ (x)\nMRNA ~228.64 · stop 207" }, now));
+  assert.ok(!isBotIdea({ sym: "MRN", type: "C" }, { holdTxt: "📈 ORTA VADELİ TREND HİSSELERİ (x)\nMRNA ~228.64 · stop 207" }, now));
 });
 
 test("piyasa rejimi: SPY 50 günlük ortalamanın altı ya da VIX > 25 → risk kapalı", () => {

@@ -3,6 +3,7 @@
 // Kaynak: motor sinyalleri (run.mjs her taramada yerel dosyaya yazar) + Yahoo opsiyon zinciri (en yakın vade; 7 günden kısaysa bir sonraki de).
 // İşaretler: ⚡ yeni pozisyon (bugünkü hacim > açık pozisyon) · put/call hacim oranı · geniş spread uyarısı. Ölçüm: run.mjs bu listeyi
 // opsiyon karnesine "Hacim ⚡" / "Hacim" kaynağıyla (5 işlem günü) yazar → ⚡ işaretinin öngörü gücü ayrıca ölçülür.
+import { flowKind } from "../options/zerosum.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -42,7 +43,7 @@ export function flowOf(sig, chains, nowSec = Date.now() / 1e3, r = 0.04) {
   const ivOf = (x, sec) => { const v = sig.price > 0 ? impliedVol(dir, x.mid, sig.price, x.K, Math.max(1 / 365, (sec + 20 * 3600 - nowSec) / (365 * 864e2)), r, 0) : null; return v > 0 ? +v.toFixed(4) : null; };
   const lot = lotto ? (({ expSec: ls, ...l }) => ({ ...l, iv: ivOf(lotto, ls) }))(lotto) : null;
   return { sym: sig.sym, dir, sig: sig.signal, px: sig.price, target: sig.target1 ?? null, stop: sig.stopLoss ?? null, tot, ...b,
-    iv: iv > 0 ? +iv.toFixed(4) : null, newPos: b.vol > b.oi, pc: ctot > 0 ? +(ptot / ctot).toFixed(2) : null, wide: b.spr > OF.WIDE, ...(lot ? { lotto: lot } : {}) };
+    iv: iv > 0 ? +iv.toFixed(4) : null, fk: flowKind({ dte: Math.round((expSec - nowSec) / 864e2), K: b.K, S: sig.price, vol: b.vol }), newPos: b.vol > b.oi, pc: ctot > 0 ? +(ptot / ctot).toFixed(2) : null, wide: b.spr > OF.WIDE, ...(lot ? { lotto: lot } : {}) };
 }
 export const rankFlow = rows => rows.filter(Boolean).sort((a, b) => b.tot - a.tot).slice(0, OF.TOP);
 
@@ -51,7 +52,7 @@ export function fmtFlowSig(rows, hm) {
   if (!rows?.length) return null;
   return [`🔥 OPSİYON HACMİ · motorun AL/SAT hisseleri · ${hm} NY`, ...rows.map(x =>
     `${x.dir === "P" ? "🔴" : "🟢"} ${x.newPos ? "⚡" : ""}${x.sym} ${x.dir === "P" ? "PUT" : "CALL"} · ${x.exp.slice(8, 10)}.${x.exp.slice(5, 7)} ${x.K}${x.dir} ~$${x.mid.toFixed(2)} · hacim ${K(x.vol)}/açık ${K(x.oi)} (${x.dir === "P" ? "put" : "call"} toplam ${K(x.tot)}${x.pc != null ? ` · P/C ${x.pc}` : ""})` +
-    `${x.wide ? " · ⚠ spread geniş" : ""} · hisse ${x.sig} $${(+x.px).toFixed(2)}${x.target ? ` h${x.target}` : ""}${x.stop ? ` s${x.stop}` : ""}`), "⚡ = bugünkü hacim açık pozisyondan büyük (yeni pozisyon açılıyor)"].join("\n");
+    `${x.wide ? " · ⚠️ spread geniş" : ""}${x.fk ? " · ♟ " + x.fk : ""} · hisse ${x.sig} $${(+x.px).toFixed(2)}${x.target ? ` h${x.target}` : ""}${x.stop ? ` s${x.stop}` : ""}`), "⚡ = bugünkü hacim açık pozisyondan büyük (yeni pozisyon açılıyor)"].join("\n");
 }
 // deps: { chain(sym, exp?) → optionChain sonucu } · dönüş: { rows (en hacimli 8), chains: { SYM: zincir özeti } }
 export async function buildFlowSig(sigs, deps, now = Date.now()) {

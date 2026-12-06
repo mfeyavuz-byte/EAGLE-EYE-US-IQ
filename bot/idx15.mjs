@@ -1,6 +1,7 @@
 // SPY/QQQ/GLD/SLV — 15 DAKİKALIK İŞLEM PLANI (her çeyrek, nötrde de) + en yüksek hacimli 25 hisse için SAATLİK liste.
 // Yalnız ALIM (call ya da put alımı). Trend: VWAP + EMA9/21 → CALL: son 30 dk tepesi + 0.1 ATR üstü giriş · PUT: dibi altı giriş ·
 // R = max(ATR(5 dk), 30 dk aralığın yarısı) · hedef 2R. Kontrat seçimi ve kontrat sayısı ortak (contractIdea, /hesap).
+import { gexRegime, chainStats } from "../options/zerosum.mjs";
 import { pathToFileURL } from "node:url";
 import { nyParts, isMarketOpen, fmtTR, nyTs, closeTsOf } from "../data/market.mjs";
 import { intradayBars, liveQuotes, alpacaEnabled } from "../data/alpaca.mjs";
@@ -28,7 +29,8 @@ async function idxPanel(sym, S, lv) {
   const ch = await optionChain(sym).catch(() => null);
   const st = ch && atmStraddle(ch.calls, ch.puts, S), cv = (ch?.calls || []).reduce((a, o) => a + (o.vol || 0), 0), pv = (ch?.puts || []).reduce((a, o) => a + (o.vol || 0), 0);
   return { S: +S.toFixed(2), flip: lv?.flip ?? null, callWall: lv?.callWall ?? null, putWall: lv?.putWall ?? null,
-    em: st ? +st.cost.toFixed(2) : null, emExp: ch?.exp ? new Date(ch.exp * 1e3).toISOString().slice(0, 10) : null, pc: cv > 0 ? +(pv / cv).toFixed(2) : null };
+    em: st ? +st.cost.toFixed(2) : null, emExp: ch?.exp ? new Date(ch.exp * 1e3).toISOString().slice(0, 10) : null, pc: cv > 0 ? +(pv / cv).toFixed(2) : null,
+    gs: gexRegime(lv?.netNow), ...(chainStats(ch, S) || {}) };                  // ♟ gamma rejimi + çarpıklık + pin (sıfır toplam katmanı)
 }
 
 export const IDX = { SYMS: ["SPY", "QQQ"], START: 585, END: 950, ODTE_UNTIL: 870, MIN_SCORE: 3, R_ATR: 1.5, R_MIN: 0.0015, RR: 2, SLIP: 0.3, MAX_SPREAD: 0.15 };
@@ -89,7 +91,7 @@ export async function contractIdea({ sym, dir, S, stop, target, r = 0.04, today,
   const contract = pick ? `${expD === today ? "0DTE" : trD(expD)} ${pick.K}${dir} ~$${f2(pick.prem)}` : "kontrat yok (dayanakla izle)";
   const size = pick ? sizeLine(SIZING, pick.prem, pick.atStop, mult) : null;
   const L = [`   Giriş ${sym} ~${f2(S)} · Hedef ${f2(target)} · Stop ${f2(stop)} · süre ${ts} dk`];
-  if (pick) L.push(`   Opsiyon hedefte ~$${f2(pick.atTgt)} · stopta ~$${f2(pick.atStop)}${Math.abs(pick.gap) > 0.003 ? " · ⚠ kotasyon bayat olabilir" : ""}`);
+  if (pick) L.push(`   Opsiyon hedefte ~$${f2(pick.atTgt)} · stopta ~$${f2(pick.atStop)}${Math.abs(pick.gap) > 0.003 ? " · ⚠️ kotasyon bayat olabilir" : ""}`);
   if (size) L.push("   " + size + (multTag ? ` · ${multTag}` : ""));
   else if (pick && multTag) L.push(`   Adet ${mult === 1 ? "normal" : "×" + mult} — ${multTag}`);
   return { pick, expD, expClose, timeStop: ts, contract, size, lines: L };
@@ -140,7 +142,7 @@ export async function buildPlans(now = new Date(), extra = {}) {
   }
   const near = fmtNear(nearEvent(extra.ev, t), t), inn = fmtInternals(readInternals(t));
   const hm = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
-  return [`⏱ ${hm} NY (${fmtTR(now).split(" ")[1]?.slice(0, 5) || ""} TR)`, ...(inn ? [inn] : []), ...(near ? [near] : []), ...blocks].join("\n");
+  return [`⏱️ ${hm} NY (${fmtTR(now).split(" ")[1]?.slice(0, 5) || ""} TR)`, ...(inn ? [inn] : []), ...(near ? [near] : []), ...blocks].join("\n");
 }
 
 export async function buildHourly(now = new Date()) {
@@ -150,7 +152,7 @@ export async function buildHourly(now = new Date()) {
   const lines = syms.map(s => ({ s, p: tradePlan(data[s].bars, data[s].S) }))
     .filter(x => x.p && (x.p.call.entry - x.p.call.stop) / x.p.S >= 0.001).slice(0, PLAN.TOP_N).map(x => fmtPlanLine(x.s, x.p));
   const hm = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
-  return lines.length ? [`🕐 ${hm} NY · En hacimli ${lines.length} hisse (↑/↓ eğilim · h hedef · s stop)`, ...lines].join("\n") : null;
+  return lines.length ? [`🕐️ ${hm} NY · En hacimli ${lines.length} hisse (↑/↓ eğilim · h hedef · s stop)`, ...lines].join("\n") : null;
 }
 
 // Çıkış kodu: 0 = gönderildi · 3 = seans dışı · 1 = gönderilemedi

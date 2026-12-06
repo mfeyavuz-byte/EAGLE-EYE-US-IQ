@@ -57,6 +57,9 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Zaman**: NY saat dilimi, tatil/erken kapanış, hafta sonu (kapalı yol), 23/5 gece seansı (opsiyon yalnız 09:30–16:00 ET).
 - **Opsiyon**: vade/strike geçerli, likidite, IV rank/IV-HV uyarısı, piyango filtresi, gerçek zincir fiyatı.
 - **Hızlı tarama**: önbellekli günlük mum + bugünün mumu (`mergeBars`) çift gün üretmez; motor değişince önbellekli ve önbelleksiz çıktı aynı olmalı.
+- **Toplu regex düzenleme** (2026-12-06): metin için yazılan regex değişken adını da yer (` TR` → `const TR =` silindi) → yalnız metin/şablon parçasında değiştir, sonra `node tools/check.mjs`.
+- **Site akışı** (2026-12-06): panel akışı yalnız 36 saat tutuyordu → haftalık mesajlar (orta vade, değer, içeriden) düşüp Sinyaller boş kaldı; tür başına son mesaj 8 gün tutulur. Sinyal listesi eski mesaja değil canlı taramaya (SCAN.sig) bağlı.
+- **Yeni ticker** (2026-12-06): kod sahibi değişebilir (GOLD artık Gold.com, Barrick = B) → emtia listesine eklerken fund.json adını kontrol et; çalışırken 60 g korelasyon (ρ < 0.3) düşürür.
 
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").

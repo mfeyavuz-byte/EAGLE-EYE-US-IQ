@@ -27,4 +27,4 @@ const used = Object.entries(stats).filter(([, s]) => s.use);
 console.log(["ÖZET", `🧪 VIX yön testi (${day(vx[0].ts).slice(0, 4)} sonrası, ${VIX.H} gün; son %40 hiç görülmeden sınandı)`,
   ...(used.length ? used.map(([k, s]) => `✅ ${VIX_RULES[k].dir > 0 ? "↑" : "↓"} ${VIX_RULES[k].lab}: testte %${Math.round(s.hit * 100)} tuttu → sabah mesajında`) : ["❌ Hiçbir koşul güvenilir çıkmadı → sabah mesajında 'belirgin yön yok' yazar."])].join("\n"));
 if (gistEnabled() && process.env.VIX_SAVE !== "0")
-  console.log((await saveFiles({ [VIX_FILE]: { d: day(Date.now()), stats } })) ? "Sonuç Gist'e yazıldı." : "⚠ Sonuç yazılamadı.");
+  console.log((await saveFiles({ [VIX_FILE]: { d: day(Date.now()), stats } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");

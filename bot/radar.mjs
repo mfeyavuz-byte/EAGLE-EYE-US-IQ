@@ -1,5 +1,5 @@
-// 🛰 RİSK RADARI (BIST botundaki radarın ABD karşılığı) — piyasa geneli stres göstergeleri, eşikler ÖNCEDEN sabit (standart değerler).
-// Günlük kapanışlar (Yahoo), tarih hizalı. Her gösterge eşiği aştıysa ⚠. research/radar.mjs, alarmların SPY'da sonraki 20 günde
+// 🛰️ RİSK RADARI (BIST botundaki radarın ABD karşılığı) — piyasa geneli stres göstergeleri, eşikler ÖNCEDEN sabit (standart değerler).
+// Günlük kapanışlar (Yahoo), tarih hizalı. Her gösterge eşiği aştıysa ⚠️. research/radar.mjs, alarmların SPY'da sonraki 20 günde
 // ≥ %7 düşüşü önceden haber verip vermediğini 2010 sonrası ölçer → abd_radar.json. Ölçüm "işe yarıyor" demedikçe yalnız BİLGİ.
 export const RADAR_FILE = "abd_radar.json";
 export const RADAR_SYMS = ["SPY", "HYG", "IEF", "^MOVE", "^VIX", "^VIX3M", "KRE", "RSP", "^TNX", "^IRX", "UUP"];
@@ -31,8 +31,8 @@ export function fmtRadar(items, stats) {
   if (!items?.length) return null;
   const n = items.filter(x => x.a).length, k = n >= 3 ? "3" : n >= 2 ? "2" : n >= 1 ? "1" : "0", s = stats?.byCount?.[k];
   const hot = items.filter(x => x.a && stats?.ind?.[x.k]?.ok);                     // ölçümde güvenilir çıkan göstergelerden alarm verenler
-  const verdict = hot.length ? `⚠ DİKKAT — ${hot.map(x => `${x.n.split(" (")[0]} (geçmişte düşüş riski ×${stats.ind[x.k].lift})`).join(", ")} · küçük pozisyon, CALL'larda temkin`
+  const verdict = hot.length ? `⚠️ DİKKAT — ${hot.map(x => `${x.n.split(" (")[0]} (geçmişte düşüş riski ×${stats.ind[x.k].lift})`).join(", ")} · küçük pozisyon, CALL'larda temkin`
     : n ? "bilgi (alarm veren göstergeler ölçümde güvenilir değil)" : "sakin";
-  return [`🛰 RİSK RADARI: ${n}/${items.length} alarm → ${verdict}`,
-    `   ${items.filter(x => x.a).map(x => `⚠ ${x.n} ${x.v}`).join(" · ") || "alarm yok"}` + (s?.n ? `\n   Geçmişte ${k === "3" ? "3+" : k} alarmlı günlerden sonra 20 günde ≥%7 düşüş: %${Math.round(s.p * 100)} (normal %${Math.round(stats.base * 100)})` : "")].join("\n");
+  return [`🛰️ RİSK RADARI: ${n}/${items.length} alarm → ${verdict}`,
+    `   ${items.filter(x => x.a).map(x => `⚠️ ${x.n} ${x.v}`).join(" · ") || "alarm yok"}` + (s?.n ? `\n   Geçmişte ${k === "3" ? "3+" : k} alarmlı günlerden sonra 20 günde ≥%7 düşüş: %${Math.round(s.p * 100)} (normal %${Math.round(stats.base * 100)})` : "")].join("\n");
 }

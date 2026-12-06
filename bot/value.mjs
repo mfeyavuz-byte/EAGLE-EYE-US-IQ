@@ -1,5 +1,5 @@
 // DEĞER ("UCUZ HİSSE") MODEL PORTFÖYÜ — kazancına, defterine, nakit akışına göre UCUZ ama KÂRLI ve borcu makul hisseler.
-// ⚠ Geçmiş temel veriler ücretsiz değil → bu kol GERİYE DÖNÜK TEST EDİLEMEDİ; canlı karnesiyle (SPY'a göre) ölçülür.
+// ⚠️ Geçmiş temel veriler ücretsiz değil → bu kol GERİYE DÖNÜK TEST EDİLEMEDİ; canlı karnesiyle (SPY'a göre) ölçülür.
 // Evren: S&P 500 + piyasa değeri ≥ $10 milyar Nasdaq hisseleri, fiyat ≥ $10.
 // Kalite kapıları (değer tuzağına karşı): izleyen EPS > 0 · kâr marjı > %5 · özsermaye kârlılığı > %8 ·
 //   borç/özsermaye < 200 · serbest nakit akışı > 0 · bot SAT seçimi değil · 52 haftalık zirvenin ≥ %60'ı (çöken hisse yok).

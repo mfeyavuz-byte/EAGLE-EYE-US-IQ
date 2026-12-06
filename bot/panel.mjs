@@ -12,7 +12,7 @@ import { seal, unseal, sealOn, statusOf, SEAL } from "./seal.mjs";
 
 export const PANEL_FEED = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_panel_feed.jsonl");
 export const PANEL_FILE = "panel.json";
-export const PANEL = { KEEP_H: 36, MAX: 400, PUB_MS: 60e3, PUB_IDLE_MS: 15 * 60e3 };
+export const PANEL = { KEEP_H: 36, KEEP_CAT_D: 8, MAX: 400, PUB_MS: 60e3, PUB_IDLE_MS: 15 * 60e3 };
 const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
 export const panelEnabled = () => !!(TOKEN && PID);
 // Formasyon/200 WMA karnesi tarama sürecinin durumunda → yerel dosya; yayıncı (fast.mjs) okuyup panele ekler
@@ -47,7 +47,11 @@ export function readFeed(file = PANEL_FEED, now = Date.now()) {
   let raw = "";
   try { raw = readFileSync(file, "utf8"); } catch { return []; }
   const out = [];
-  for (const l of raw.split("\n")) { if (!l) continue; try { const x = JSON.parse(l); if (x?.ts && now - x.ts < PANEL.KEEP_H * 3600e3) out.push(x); } catch {} }
+  // son 36 saat HEPSİ + her türün EN SON mesajı 8 güne kadar (haftalık/aylık listeler — orta vade, değer, içeriden alım — hafta sonu da görünsün)
+  const lastOf = new Map();
+  for (const l of raw.split("\n")) { if (!l) continue; try { const x = JSON.parse(l); if (!x?.ts || now - x.ts >= PANEL.KEEP_CAT_D * 864e5) continue;
+    if (now - x.ts < PANEL.KEEP_H * 3600e3) out.push(x); else if (!lastOf.has(x.cat) || lastOf.get(x.cat).ts < x.ts) lastOf.set(x.cat, x); } catch {} }
+  for (const [c, x] of lastOf) if (!out.some(y => y.cat === c)) out.push(x);
   return out.sort((a, b) => a.ts - b.ts).slice(-PANEL.MAX);
 }
 // Makine yeniden başlayınca (zincir her ~5,5 saatte yeni makine) yerel kayıt boştur → yayındaki son panelden doldurulur

@@ -28,11 +28,11 @@ export function checkWatch(st, analyses, today) {
     const once = (key, msg) => { if (w.alerted[key] !== today) { w.alerted[key] = today; out.push(msg); } };
     if (a.pick === "SAT") once("sat", `🔴 ${sym}: bot SAT seçimi verdi (teyitli düşüş + zayıf momentum) · $${a.price}`);
     const above = a.a200 != null ? a.a200 > 0 : null;
-    if (w.above200 === true && above === false) once("ma200", `⚠ ${sym}: 200 günlük ortalamanın altına indi · $${a.price} (${(a.a200 * 100).toFixed(1)}%)`);
+    if (w.above200 === true && above === false) once("ma200", `⚠️ ${sym}: 200 günlük ortalamanın altına indi · $${a.price} (${(a.a200 * 100).toFixed(1)}%)`);
     if (above != null) w.above200 = above;
     const dd = a.price / w.hi - 1;
     // iz süren stop: aynı zirve için bir kez (yeni zirve yapılırsa yeniden kurulur)
-    if (dd <= -TRAIL && w.trailAt !== w.hi) { w.trailAt = w.hi; out.push(`⚠ ${sym}: takipteki zirvesinden ${(dd * 100).toFixed(1)}% geri çekildi ($${w.hi} → $${a.price})`); }
+    if (dd <= -TRAIL && w.trailAt !== w.hi) { w.trailAt = w.hi; out.push(`⚠️ ${sym}: takipteki zirvesinden ${(dd * 100).toFixed(1)}% geri çekildi ($${w.hi} → $${a.price})`); }
   }
   return out;
 }
@@ -40,7 +40,7 @@ export function checkWatch(st, analyses, today) {
 export function fmtWatch(st) {
   const e = Object.entries(st.watch || {});
   if (!e.length) return "Takip listen boş. Eklemek için: /takip SEMBOL";
-  const L = ["👁 TAKİP LİSTESİ"];
+  const L = ["👁️ TAKİP LİSTESİ"];
   for (const [sym, w] of e) {
     const p = w.last;
     L.push(`• ${sym} · ${w.d}'den beri${p ? ` · $${w.px} → $${p} (${((p / w.px - 1) * 100).toFixed(1)}%)` : ""}` +

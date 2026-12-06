@@ -13,8 +13,8 @@ export function beat(name, err = null, now = Date.now()) {
 export const QUIET = { run: 30, idx: 25 };
 export function silence(h, now, { inSession = false, upMin = 0 } = {}) {
   const out = [], age = k => (h?.[k]?.ts ? (now - h[k].ts) / 60e3 : Infinity);
-  if (upMin >= QUIET.run && age("run") > QUIET.run) out.push({ key: "run", text: `⚠ Tarama ${Number.isFinite(age("run")) ? Math.round(age("run")) + " dk" : "bu makinede hiç"} çalışmadı — sinyal ve site verisi gecikebilir.` });
-  if (inSession && upMin >= QUIET.idx && age("idx") > QUIET.idx) out.push({ key: "idx", text: `⚠ 15 dk plan ${Number.isFinite(age("idx")) ? Math.round(age("idx")) + " dk" : "bu makinede hiç"} çalışmadı.` });
-  for (const k of ["run", "idx", "cmd"]) if (h?.[k] && h[k].ok === false && h[k].err) out.push({ key: "err-" + k, text: `⚠ ${k === "run" ? "Tarama" : k === "idx" ? "15 dk plan" : "Komut"} hatası: ${h[k].err}` });
+  if (upMin >= QUIET.run && age("run") > QUIET.run) out.push({ key: "run", text: `⚠️ Tarama ${Number.isFinite(age("run")) ? Math.round(age("run")) + " dk" : "bu makinede hiç"} çalışmadı — sinyal ve site verisi gecikebilir.` });
+  if (inSession && upMin >= QUIET.idx && age("idx") > QUIET.idx) out.push({ key: "idx", text: `⚠️ 15 dk plan ${Number.isFinite(age("idx")) ? Math.round(age("idx")) + " dk" : "bu makinede hiç"} çalışmadı.` });
+  for (const k of ["run", "idx", "cmd"]) if (h?.[k] && h[k].ok === false && h[k].err) out.push({ key: "err-" + k, text: `⚠️ ${k === "run" ? "Tarama" : k === "idx" ? "15 dk plan" : "Komut"} hatası: ${h[k].err}` });
   return out;
 }

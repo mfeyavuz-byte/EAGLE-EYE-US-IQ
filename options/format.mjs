@@ -15,7 +15,7 @@ export function fmtVol(v) {
     `Rejim: ${v.regime.toUpperCase()}${v.rank != null ? ` · IV rank ${v.rank} · yüzdelik ${v.pct}` : ` · (IV geçmişi ${v.histN} gün — rank için ≥20 gerekir)`}`,
   ];
   const x = [];
-  if (v.termRatio) x.push(`vade yapısı ${v.termRatio.toFixed(2)}${v.termRatio > 1.1 ? " (TERS ⚠)" : ""}`);
+  if (v.termRatio) x.push(`vade yapısı ${v.termRatio.toFixed(2)}${v.termRatio > 1.1 ? " (TERS ⚠️)" : ""}`);
   if (v.skew != null) x.push(`skew ${sg(v.skew * 100)}`);
   if (v.expMove) x.push(`beklenen hareket ±$${v.expMove.usd.toFixed(2)} (±${pct(v.expMove.pct, 1)}, ${v.expMove.dte}g)`);
   if (x.length) L.push(x.join(" · "));
@@ -40,7 +40,7 @@ export function fmtIdea(i, sym, n = null) {
         (Math.abs(i.evDir) >= 1 ? `\n  ↳ EV kaynağı: fiyatlama farkı (oynaklık/skew) ${i.evVol >= 0 ? "+" : ""}${usd(i.evVol)} · yön tahmini ${i.evDir >= 0 ? "+" : ""}${usd(i.evDir)}` : ""),
     ]),
     `Kötü senaryo (en kötü %5 ort.) ${usd(i.cvarM ?? i.cvar5)} · Δ ${sg(i.greeks.delta)} · Θ ${sg(i.greeks.theta, 2)}$/gün · Vega ${sg(i.greeks.vega, 2)}$`,
-    `Likidite: min OI ${i.oiMin} · ort. spread %${(i.spreadAvg * 100).toFixed(1)}${i.earnInside ? " · ⚠ bilanço vade içinde" : ""}`,
+    `Likidite: min OI ${i.oiMin} · ort. spread %${(i.spreadAvg * 100).toFixed(1)}${i.earnInside ? " · ⚠️ bilanço vade içinde" : ""}`,
     i.kellyF != null
       ? `Boyut: ¼ Kelly → hesabın %${(i.riskFrac * 100).toFixed(1)}'i riske (tam Kelly %${(i.kellyF * 100).toFixed(1)}, üst sınır %2) · 1 kontrat ${usd(i.maxLoss)} → en az ${usd(i.minAccount)} hesap${i.contracts > 0 ? ` (ayarlı hesapta ${i.contracts} kontrat)` : ""}`
       : `Boyut: 1 kontrat riski ${usd(i.maxLoss)} → %2 kuralıyla en az ${usd(i.minAccount)} hesap${i.contracts > 0 ? ` (ayarlı hesapta ${i.contracts} kontrat)` : ""}`,
@@ -50,7 +50,7 @@ export function fmtIdea(i, sym, n = null) {
 }
 
 export function fmtAnalysis(res) {
-  if (res.error) return `⚠ ${res.sym}: ${res.error}`;
+  if (res.error) return `⚠️ ${res.sym}: ${res.error}`;
   const L = [`📊 ${res.sym} OPSİYON ANALİZİ — $${res.S.toFixed(2)}`, fmtVol(res.vol), "", ...res.reasons.map(r => "• " + r)];
   if (res.unusual?.length) {
     L.push("", "🔥 Olağandışı opsiyon hacmi (hacim ≫ açık pozisyon → yeni büyük pozisyon olabilir):");
@@ -60,7 +60,7 @@ export function fmtAnalysis(res) {
   if (res.ideas.length) {
     L.push(`\nEn iyi ${res.ideas.length} yapı (${res.considered} aday arasından):\n`);
     res.ideas.forEach((i, k) => L.push(fmtIdea(i, res.sym, k + 1), ""));
-  } else L.push("", `⏸ ${res.note}`);
+  } else L.push("", `⏸️ ${res.note}`);
   L.push("ℹ Emir öncesi canlı fiyatı kontrol et.");
   return L.join("\n");
 }

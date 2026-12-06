@@ -5,7 +5,7 @@
 // Her 21 işlem gününde bir (çakışmayan aylar) liste kurulur: ilk 10 (sektör ≤ 2), 21 ve 42 gün tutulur.
 // Kıyas: aynı gün aynı evrendeki TÜM uygun hisselerin eşit ağırlıklı ortalaması → "fazla getiri".
 // Walk-forward: ayların ilk %60'ı eğitim (en iyi varyant seçilir), son %40'ı test (hiç görülmeden sınanır).
-// ⚠ Hayatta kalma yanlılığı: evren BUGÜNÜN S&P 500'ü → mutlak getiriler şişer; fazla getiri (aynı evrene karşı) daha az etkilenir.
+// ⚠️ Hayatta kalma yanlılığı: evren BUGÜNÜN S&P 500'ü → mutlak getiriler şişer; fazla getiri (aynı evrene karşı) daha az etkilenir.
 import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { HOLD, HOLD_FILE, HOLD_LABEL, holdUniverse, indicators, holdPick, pickList } from "../bot/hold.mjs";
@@ -63,4 +63,4 @@ console.log(["ÖZET", `🧪 1–2 ay tutuş testi (o günün en likit ${NU} hiss
   best ? `${use ? "✅" : "❌"} ${HOLD_LABEL[best]}: test ayda piyasadan ${p(te.ex)} fazla · ayların %${Math.round(te.win * 100)}'inde geçti${use ? " → canlıda, her hafta liste" : " → yeterli değil, liste gönderilmeyecek"}`
     : "❌ Veri yetersiz → liste gönderilmeyecek."].join("\n"));
 if (gistEnabled() && process.env.HOLD_SAVE !== "0" && best)
-  console.log((await saveFiles({ [HOLD_FILE]: { d: new Date().toISOString().slice(0, 10), use, variant: best, test: { ex: +te.ex.toFixed(4), t: +te.t.toFixed(2), win: +te.win.toFixed(3), n: te.n, ex42: +te.ex42.toFixed(4) } } })) ? "Sonuç Gist'e yazıldı." : "⚠ Sonuç yazılamadı.");
+  console.log((await saveFiles({ [HOLD_FILE]: { d: new Date().toISOString().slice(0, 10), use, variant: best, test: { ex: +te.ex.toFixed(4), t: +te.t.toFixed(2), win: +te.win.toFixed(3), n: te.n, ex42: +te.ex42.toFixed(4) } } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");

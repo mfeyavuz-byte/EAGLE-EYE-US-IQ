@@ -52,7 +52,7 @@ export function ideaStats(ideas, fromTs = 0, toTs = Infinity) {
 
 export function fmtIdeaStats(title, s) {
   if (!s.n) return `${title}: henüz sonuçlanan fikir yok${s.open ? ` (${s.open} açık)` : ""}.`;
-  return `${title}: ${s.n} fikir · 🎯 hedef ${s.hit} · 🛑 stop ${s.stop} · ⏱ süre ${s.time} · isabet %${Math.round(s.hit / s.n * 100)} · ` +
+  return `${title}: ${s.n} fikir · 🎯 hedef ${s.hit} · 🛑 stop ${s.stop} · ⏱️ süre ${s.time} · isabet %${Math.round(s.hit / s.n * 100)} · ` +
     `ort. ${s.avgR >= 0 ? "+" : ""}${s.avgR.toFixed(2)}R${s.open ? ` · açık ${s.open}` : ""}`;
 }
 
@@ -69,7 +69,7 @@ export function fmtIdeaReport(books, now = Date.now()) {
   }
   { const a = (books?.fast?.ideas || []).filter(it => it.amb && it.ts >= d30).length;
     if (a) L.push(`🔁 30 günde ${a} fikirde hedef ve stop aynı 1 dk mumda → stop sayıldı (ihtiyatlı)`); }
-  for (const p of pausedList(books?.fast?.ideas, now)) L.push(`⏸ ${keyLabel(p.key)} durdurulmuş: son 10 fikir ${p.s10}R · ${p.daysLeft} gün sonra küçük adetle yeniden denenir`);
+  for (const p of pausedList(books?.fast?.ideas, now)) L.push(`⏸️ ${keyLabel(p.key)} durdurulmuş: son 10 fikir ${p.s10}R · ${p.daysLeft} gün sonra küçük adetle yeniden denenir`);
   L.push("ℹ Başabaş: 1:2 risk/ödülde isabet ≥ %34 ve ortalama > 0R olmalı. Opsiyonda zaman kaybı ve spread bu sonucu düşürür.");
   return L.join("\n");
 }

@@ -24,7 +24,7 @@ export function fmtEod(ideas, paper, taN = 0, mv = null) {          // hiçbir �
   if (!ideas.length && !paper?.n && !taN && !hasMv) return null;
   const done = ideas.filter(i => i.res && i.res !== "geçersiz"), k = r => done.filter(i => i.res === r).length;
   const netR = done.reduce((a, i) => a + (i.r || 0), 0), open = ideas.length - done.length;
-  const L = [ideas.length ? `📒 Gün sonu: ${ideas.length} fikir · 🎯 ${k("HEDEF")} hedef · 🛑 ${k("STOP")} stop · ⏱ ${k("SÜRE")} süre · net ${netR >= 0 ? "+" : ""}${netR.toFixed(1)}R${open ? ` · ${open} sonuçlanmadı` : ""}`
+  const L = [ideas.length ? `📒 Gün sonu: ${ideas.length} fikir · 🎯 ${k("HEDEF")} hedef · 🛑 ${k("STOP")} stop · ⏱️ ${k("SÜRE")} süre · net ${netR >= 0 ? "+" : ""}${netR.toFixed(1)}R${open ? ` · ${open} sonuçlanmadı` : ""}`
     : "📒 Gün sonu"];
   if (taN) L.push(`📐 Formasyon / 200 WMA: bugün ${taN} fikir`);
   const P = x => `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(1)}`;

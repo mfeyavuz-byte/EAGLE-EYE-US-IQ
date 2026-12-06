@@ -37,6 +37,12 @@ export async function paperBuy(occ, prem, id, qtyIn = null) {
   return o?.id ? { id: o.id, qty } : null;
 }
 
+// Emrin dolum fiyatı (dolmadıysa null) — kayma ölçümü için
+export async function paperFill(id) {
+  if (!optPaperEnabled() || !id) return null;
+  const o = await call("GET", `/v2/orders/${encodeURIComponent(id)}`).catch(() => null);
+  return o?.filled_avg_price ? +o.filled_avg_price : null;
+}
 // Pozisyonu tamamen kapat (satış). Pozisyon yoksa null.
 export async function paperClose(occ) {
   if (!optPaperEnabled() || !occ) return null;
@@ -111,7 +117,7 @@ export async function warnPaperFail(send, occ) {
   const day = new Date().toISOString().slice(0, 10);
   try { if (readFileSync(WARN, "utf8") === day) return false; } catch {}
   try { writeFileSync(WARN, day); } catch {}
-  return send(`⚠ SANAL OPSİYON EMRİ REDDEDİLDİ (${occ}) — Alpaca: ${err}\n` +
+  return send(`⚠️ SANAL OPSİYON EMRİ REDDEDİLDİ (${occ}) — Alpaca: ${err}\n` +
     "Olası neden: Alpaca paper hesabında opsiyon izni kapalı (Alpaca → Paper hesabı → Account/Configure → Options Trading Level ≥ 1) " +
     "ya da alım gücü yetersiz. Fikir ve çıkış mesajları ETKİLENMEZ; yalnız gerçek dolum karnesi boş kalır. (Bu uyarı günde 1 kez.)");
 }

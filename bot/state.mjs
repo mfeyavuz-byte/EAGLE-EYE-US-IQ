@@ -55,7 +55,7 @@ export async function saveFiles(files) {
   if (!gistEnabled()) return false;
   for (const [n, o] of Object.entries(files)) {
     const kb = JSON.stringify(o).length / 1e3;
-    if (kb > 900) console.error(`⚠ [Gist] ${n} ${kb.toFixed(0)} KB — 1 MB sınırına yakın`);
+    if (kb > 900) console.error(`⚠️ [Gist] ${n} ${kb.toFixed(0)} KB — 1 MB sınırına yakın`);
   }
   try {
     const body = { files: Object.fromEntries(Object.entries(files).map(([n, o]) => [n, { content: JSON.stringify(o) }])) };

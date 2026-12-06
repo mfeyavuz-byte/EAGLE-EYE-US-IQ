@@ -40,7 +40,7 @@ for (const k of ["0", "1", "2", "3"]) {
   console.log(`${k === "3" ? "3+" : k} alarm: ${String(all.n).padStart(4)} gün · olay %${(all.p * 100).toFixed(1)} · 1. yarı ×${(h0.p / b0 || 0).toFixed(2)} · 2. yarı ×${(h1.p / b1 || 0).toFixed(2)} · 20g ort ${pc(all.r)}${ok ? " ← işe yarıyor" : ""}`);
 }
 console.log(["ÖZET", `🧪 Risk radarı testi (2010 sonrası; olay = 20 günde SPY ≥ %7 düşüş, normalde %${(base.p * 100).toFixed(0)})`,
-  useK.length ? `✅ Güvenilir uyarı göstergeleri: ${useK.map(k => `${k} (düşüş riski ×${ind[k].lift})`).join(", ")} → alarm verince sabah mesajında ⚠` : "ℹ Hiçbir gösterge iki dönemde de tutarlı değil → radar yalnız bilgi",
+  useK.length ? `✅ Güvenilir uyarı göstergeleri: ${useK.map(k => `${k} (düşüş riski ×${ind[k].lift})`).join(", ")} → alarm verince sabah mesajında ⚠️` : "ℹ Hiçbir gösterge iki dönemde de tutarlı değil → radar yalnız bilgi",
   `ℹ Alarmlı günlerden sonra 20 günlük ortalama getiri normalden ${byCount["3"].r20 > base.r ? "YÜKSEK" : "düşük"} (panikte satmak genelde kötü)`].join("\n"));
 if (gistEnabled() && process.env.RADAR_SAVE !== "0")
-  console.log((await saveFiles({ [RADAR_FILE]: { d: day(Date.now()), base: +base.p.toFixed(3), byCount, useful, ind, useK } })) ? "Sonuç Gist'e yazıldı." : "⚠ Sonuç yazılamadı.");
+  console.log((await saveFiles({ [RADAR_FILE]: { d: day(Date.now()), base: +base.p.toFixed(3), byCount, useful, ind, useK } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");

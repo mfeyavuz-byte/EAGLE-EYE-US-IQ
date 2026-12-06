@@ -57,7 +57,7 @@ export function pushStatus(P = readPushLocal()) {
   return { n: P.subs?.length || 0, h: (P.subs || []).map(s => subHash(s.endpoint)), ...(P.last ? { last: P.last } : {}) };
 }
 const okSt = s => s >= 200 && s < 300;
-export const pushResTxt = r => r.map(x => (okSt(x.status) ? "✅" : `⚠ ${x.status || "ağ"}${x.why ? " " + x.why : ""}`)).join(" ");
+export const pushResTxt = r => r.map(x => (okSt(x.status) ? "✅" : `⚠️ ${x.status || "ağ"}${x.why ? " " + x.why : ""}`)).join(" ");
 // yük sınırı: push servisleri ~4 KB üstünü reddeder (413) → gövde bayt olarak kırpılır
 export function pushPayload(title, body, tag, ts = Date.now()) {
   let b = String(body || "").slice(0, 900), p;

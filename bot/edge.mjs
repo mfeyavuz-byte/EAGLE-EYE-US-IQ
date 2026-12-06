@@ -4,7 +4,7 @@
 //  • Kalite: AL adayları için kâr marjı, özsermaye kârlılığı, serbest nakit akışı, borç/özsermaye (Yahoo). Zarar eden ya da
 //    nakit yakıp özsermaye kârlılığı negatif olan ya da borç/özsermaye > 300 olan → "zayıf kalite", sıranın sonuna.
 // Günlük kota (en çok 10 AL) yüzünden sona inen sinyaller pratikte elenir; /sinyaller'de hepsi etiketiyle görünür.
-// ⚠ Geçmiş temel veri ücretsiz olmadığından bu katman geriye dönük test EDİLEMEDİ; akademik bulgu (momentum + kalite)
+// ⚠️ Geçmiş temel veri ücretsiz olmadığından bu katman geriye dönük test EDİLEMEDİ; akademik bulgu (momentum + kalite)
 //   ve sektör momentumuna dayanır. Spot karnesiyle canlı izlenir.
 export const SECTOR_ETF = {
   "Information Technology": "XLK", Technology: "XLK", "Health Care": "XLV", "Consumer Discretionary": "XLY",
@@ -42,13 +42,13 @@ export function applyEdge(signals, { secOf, sectors, qualOf }) {
     const etf = SECTOR_ETF[secOf(s.sym) || ""], tags = [];
     let t = 0;
     if (sectors && etf) {
-      if (s.signal === "AL" && sectors.bottom.includes(etf)) { t++; tags.push(`⚠ zayıf sektör ${etf}`); }
+      if (s.signal === "AL" && sectors.bottom.includes(etf)) { t++; tags.push(`⚠️ zayıf sektör ${etf}`); }
       else if (s.signal === "AL" && sectors.top.includes(etf)) tags.push(`güçlü sektör ${etf}`);
-      if (s.signal === "SAT" && sectors.top.includes(etf)) { t++; tags.push(`⚠ güçlü sektörde SAT (${etf})`); }
+      if (s.signal === "SAT" && sectors.top.includes(etf)) { t++; tags.push(`⚠️ güçlü sektörde SAT (${etf})`); }
     }
     if (s.signal === "AL") {
       const w = weakQuality(qualOf(s.sym));
-      if (w === true) { t++; tags.push("⚠ zayıf kalite"); } else if (w === false) tags.push("kalite ✓");
+      if (w === true) { t++; tags.push("⚠️ zayıf kalite"); } else if (w === false) tags.push("kalite ✓");
     }
     s.edgeTag = tags.join(" · ") || null;
     tier.set(s, t);

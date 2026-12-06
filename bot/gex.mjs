@@ -4,7 +4,7 @@
 //   • Gamma dönüşü (flip): net GEX'in sıfırı kestiği fiyat. Fiyat ÜSTÜNDE → hareketler sönümlenir (dönüş/yatay eğilim),
 //     ALTINDA → hareketler hızlanır (trend/sert düşüş riski).
 //   • Call duvarı: en büyük call GEX'li strike (direnç/mıknatıs) · Put duvarı: en büyük put GEX'li strike (destek).
-// ⚠ Açık pozisyon günde 1 güncellenir; varsayım (yapıcı pozisyonu) her zaman doğru değildir → BİLGİ seviyesi, kural değil.
+// ⚠️ Açık pozisyon günde 1 güncellenir; varsayım (yapıcı pozisyonu) her zaman doğru değildir → BİLGİ seviyesi, kural değil.
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

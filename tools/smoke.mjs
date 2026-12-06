@@ -50,7 +50,7 @@ chk.push([(d.getElementById("tapeIn")?.children.length || 0) > 10, "kayan şerit
 chk.push([/ilk 100/.test(T("home")), "Ana sayfa: S&P 500 ilk 100 başlığı"]);
 chk.push([d.querySelectorAll("#market .dseg button").length >= 5 && /Emtia/.test(T("market")), "Piyasa iç sekmeleri (Genel/Temalar/Hareketliler/Emtia/Takvim/Mesajlar)"]);
 chk.push([/10X ADAYLARI/.test(T("pX")), "Portföy → 10X ADAYLARI"]);
-chk.push([/Veri denetimi/.test(T("backtest")) && !/Veri denetimi/.test(T("market")), "Veri denetimi Backtest'te"]);
+chk.push([!/Veri denetimi/.test(T("market")) && (!((w.eval("typeof last !== \"undefined\" && last") || {}).feed || []).some(x => x.cat === "veri") || /Veri denetimi/.test(T("backtest"))), "Veri denetimi Backtest'te (mesaj varsa)"]);
 for (const b of d.querySelectorAll("nav button")) b.click();
 w.location.hash = "#/h/AAPL"; await until(() => /AAPL/.test(T("stock")) && d.getElementById("stock").classList.contains("on"), 15000);
 chk.push([/AAPL/.test(T("stock")), "#/h/AAPL → hisse sayfası açıldı"]);

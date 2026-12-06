@@ -41,7 +41,7 @@ export function optValue(it, px, now, closeTs) {
 }
 
 const f2 = x => (x == null || !isFinite(x) ? "—" : x.toFixed(2));
-const LAB = { STOP: ["🛑", "stop"], HEDEF: ["✅", "hedef geldi"], ZAMAN: ["⏱", "süre doldu"], KAPANIŞ: ["🔔", "seans bitiyor"] };
+const LAB = { STOP: ["🛑", "stop"], HEDEF: ["✅", "hedef geldi"], ZAMAN: ["⏱️", "süre doldu"], KAPANIŞ: ["🔔", "seans bitiyor"] };
 // SADE çıkış mesajı: ne kapatılacak · neden · sonuç
 export function fmtExit(it, ex, val, paperClosed = false) {
   const R = Math.abs(it.S - it.stop), r = R > 0 ? ((it.dir === "C" ? 1 : -1) * (ex.px - it.S)) / R : 0;

@@ -63,8 +63,8 @@ test("opsiyon fikri: IV pahalı uyarısı, gölge kontratlar ölçüme, bilanço
   assert.equal(await oi(st, { src: "F", hz: "swing", sym: "A", dir: "C", d: "2026-11-30", why: "test" }, { soon: true, K: 100 }), false);
   await oi(st, { src: "F", hz: "swing", sym: "A", dir: "C", d: "2026-11-30", why: "test" }, { K: 100, exp: "2026-12-30", prem: 4, iv: 0.3, ivr: 0.85, alt });
   assert.match(st.optIdeas[0].why, /opsiyon pahalı \(IV sırası %85\)/);
-  assert.deepEqual(st.optKarne.map(o => o.src), ["F", "F · OTM", "F · uzun vade"]);
-  assert.equal(st.optKarne.filter(o => o.shadow).length, 2); assert.equal(st.optKarne[0].ivr, 0.85);
+  assert.deepEqual(st.optKarne.map(o => o.src), ["F", "F · OTM", "F · uzun vade", "F · ITM"]);
+  assert.equal(st.optKarne.filter(o => o.shadow).length, 3); assert.equal(st.optKarne[0].ivr, 0.85);
   assert.equal(OB.HOLD.short, 5);
 });
 

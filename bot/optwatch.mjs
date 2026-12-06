@@ -1,8 +1,8 @@
-// 👁 OPSİYON İZLEME (seans içinde ~15 dk'da bir, run.mjs): açık opsiyon fikirleri GERÇEK zincir fiyatıyla değerlenir.
+// 👁️ OPSİYON İZLEME (seans içinde ~15 dk'da bir, run.mjs): açık opsiyon fikirleri GERÇEK zincir fiyatıyla değerlenir.
 // • Hissede stop/hedef → fikir o an kapanır, sonuç gerçek fiyatla (orta − %30 spread) · paper hesapta varsa satılır
 // • Çıkış asistanı (bir kez): prim +%50 (yarısını sat) · +%100 · −%50 · vadeye ≤ 7 gün · vadeden önce bilanço
 // • Gece kapanan (süre) fikirlerin gerçek sonucu ertesi seansın fiyatıyla yazılır · tepe getiri (peak) eşik ölçümü için saklanır
-// Ayrıca: 🗓 bilanço haftası listesi (motor AL/SAT) ve hisse sayfası için zincir özeti.
+// Ayrıca: 🗓️ bilanço haftası listesi (motor AL/SAT) ve hisse sayfası için zincir özeti.
 import { atmStraddle, realizedMoves } from "./earnings.mjs";
 
 export const OW = { EVERY_MS: 14 * 60e3, TP1: 0.5, TP2: 1.0, SL: -0.5, DTE_WARN: 7, EARN_DAYS: 7, MAX_EARN_SYMS: 40 };
@@ -23,7 +23,7 @@ export function judge(o, { v, S, today, earnD = null }) {
   if (S > 0 && o.stop && (up ? S <= o.stop : S >= o.stop)) return { close: "STOP", alerts: [{ key: "x", text: `🛑 ${name} — ${o.sym} stopta (${S.toFixed(2)}) · ${rt} → KAPAT (fikir kapandı)` }] };
   if (r != null && r >= OW.TP2 && !al.t2) out.push({ key: "t2", text: `🚀 ${name} — ${rt} → en az yarısını sat, kalanında stopu girişe çek` });
   else if (r != null && r >= OW.TP1 && !al.t1) out.push({ key: "t1", text: `✅ ${name} — ${rt} → yarısını satmayı düşün` });
-  if (r != null && r <= OW.SL && !al.sl) out.push({ key: "sl", text: `⚠ ${name} — ${rt} → zarar büyüyor, hisse stopunu kontrol et` });
+  if (r != null && r <= OW.SL && !al.sl) out.push({ key: "sl", text: `⚠️ ${name} — ${rt} → zarar büyüyor, hisse stopunu kontrol et` });
   const dte = (Date.parse(o.exp) - Date.parse(today)) / 864e5;
   if (dte <= OW.DTE_WARN && dte >= 0 && !al.dt && (Date.parse(o.exp) - Date.parse(o.d || today)) / 864e5 > 14) out.push({ key: "dt", text: `⏳ ${name} — vadeye ${Math.round(dte)} gün: zaman kaybı hızlanıyor${rt ? " · " + rt : ""}` });
   if (earnD && earnD >= today && earnD <= o.exp && !al.er) out.push({ key: "er", text: `💼 ${name} — bilanço ${dd(earnD)} (vadeden önce): oynaklık çöküşü riski${rt ? " · " + rt : ""}` });
@@ -55,7 +55,7 @@ export function tpStudy(book, now = Date.now()) {
   return { n: xs.length, hold: avg(v), tp50: avg(o => (o.peak >= OW.TP1 ? OW.TP1 : v(o))), tp100: avg(o => (o.peak >= OW.TP2 ? OW.TP2 : v(o))), half50: avg(o => (o.peak >= OW.TP1 ? (OW.TP1 + v(o)) / 2 : v(o))) };
 }
 
-// 🗓 Bilanço haftası: motorun AL/SAT verdiği hisselerde 7 gün içinde bilanço → fiyatlanan hareket (ATM straddle) vs geçmiş ortalama hareket
+// 🗓️ Bilanço haftası: motorun AL/SAT verdiği hisselerde 7 gün içinde bilanço → fiyatlanan hareket (ATM straddle) vs geçmiş ortalama hareket
 // deps: { chain(sym, exp?), reportDates(sym), daily(sym) }
 export async function earnWeek(sigs, today, deps) {
   const list = (sigs || []).filter(s => s.signal === "AL" || s.signal === "SAT").sort((a, b) => (b.dollarVol || 0) - (a.dollarVol || 0)).slice(0, OW.MAX_EARN_SYMS), out = [];
@@ -77,7 +77,7 @@ export async function earnWeek(sigs, today, deps) {
 }
 export function fmtEarnWeek(rows) {
   if (!rows?.length) return null;
-  return ["🗓 BİLANÇO HAFTASI · motorun AL/SAT hisseleri (fiyatlanan hareket vs geçmiş ortalama)", ...rows.map(x =>
+  return ["🗓️ BİLANÇO HAFTASI · motorun AL/SAT hisseleri (fiyatlanan hareket vs geçmiş ortalama)", ...rows.map(x =>
     `${x.sig === "SAT" ? "🔴" : "🟢"} ${x.sym} ${dd(x.d)} · fiyatlanan ±%${(x.implied * 100).toFixed(1)}${x.real != null ? ` · geçmiş ort ±%${(x.real * 100).toFixed(1)} (${x.n})` : ""}` +
     `${x.ratio != null ? (x.ratio <= 0.8 ? " · opsiyon UCUZ" : x.ratio >= 1.2 ? " · opsiyon PAHALI" : " · normal") : ""} · ${x.sig === "SAT" ? "PUT" : "CALL"} yönü (straddle ${x.K} ~$${x.cost})`),
     "Bilanço sonrası oynaklık çöküşü olur: pahalıysa vadeyi bilançodan sonraya uzat ya da bilançoyu bekle."].join("\n");

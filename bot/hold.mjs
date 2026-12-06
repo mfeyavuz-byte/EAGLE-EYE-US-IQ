@@ -1,4 +1,4 @@
-// 1–2 AY TUTUŞ LİSTESİ (Stage-2: oturmuş yükseliş trendi) — günlük mum, saf fonksiyonlar (araştırma ve canlı AYNI kod).
+// ORTA VADELİ TREND HİSSELERİ (1–2 ay tutuş) (Stage-2: oturmuş yükseliş trendi) — günlük mum, saf fonksiyonlar (araştırma ve canlı AYNI kod).
 // Canlıya yalnız research/hold.mjs ölçümü geçerse çıkar (abd_hold.json · use: true): eğitim dönemi en iyi varyantı seçer,
 // görülmemiş test döneminde piyasadan (aynı evrenin eşit ağırlıklı ortalaması) ayda ≥ +%0.25 fazla ve t ≥ 1.5 olmalı.
 // Varyantlar:
@@ -93,7 +93,7 @@ const pct = x => `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`;
 export function fmtHold(list, cfg) {
   if (!list?.length) return null;
   const t = cfg?.test;
-  return [`📈 1–2 AY TUTUŞ (${HOLD_LABEL[cfg?.variant] || cfg?.variant})`,
+  return [`📈 ORTA VADELİ TREND HİSSELERİ (${HOLD_LABEL[cfg?.variant] || cfg?.variant})`,
     ...list.map(x => `${x.sym} ~${x.price.toFixed(2)} · stop ${x.stop.toFixed(2)}${x.contract ? ` · ${x.contract}` : ""}`),
     "Çıkış: stop altı kapanış ya da ~2 ay."].join("\n");
 }

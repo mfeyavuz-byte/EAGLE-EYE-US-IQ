@@ -31,6 +31,6 @@ const pc = v => (v == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toFixed(2) 
 export function fmtCalib(c) {
   if (!c?.AL) return "Kalibrasyon: henüz veri yok.";
   const line = (s, lab) => `${lab}: ${c[s].n} kapanmış sinyal · gözlenen ${pc(c[s].obsM)}/ay · kullanılan ${pc(c[s].postM)}/ay (yıllık ${pc(c[s].annual)})` +
-    (c[s].n < MIN_N ? " · önsel (veri az)" : "") + (c[s].warn ? " · ⚠ CANLIDA AVANTAJ YOK" : "");
+    (c[s].n < MIN_N ? " · önsel (veri az)" : "") + (c[s].warn ? " · ⚠️ CANLIDA AVANTAJ YOK" : "");
   return ["🎚 Yön kalibrasyonu (canlı sonuç + araştırma önseli)", line("AL", "AL"), line("SAT", "SAT (doğru = +)")].join("\n");
 }

@@ -6,7 +6,7 @@
 // Spam koruması: aynı sembol 20 dk'da en çok 1, tarama başına en güçlü 3, günde en çok 20 alarm; açılışın ilk 5 dk'sı ve
 // kapanışa < 10 dk kala sessiz.
 // Ölçüm (19–25 Kasım, 16 sembol, gerçek 1 dk veri, 30 dk ufuk): 15 alarm · 9 hedef · 3 stop · 3 süre doldu · ort. +1.12R.
-// ⚠ Örneklem KÜÇÜK ve tek bir piyasa olayına yığılmış (19 Kasım 11:52) → kanıt değil; canlı karneyle izlenmeli.
+// ⚠️ Örneklem KÜÇÜK ve tek bir piyasa olayına yığılmış (19 Kasım 11:52) → kanıt değil; canlı karneyle izlenmeli.
 import { pathToFileURL } from "node:url";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +21,7 @@ import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./ideabook.mjs";
 import { riskOff } from "./ta.mjs";
 import { readMarket, seedMarket, writeMarket } from "./pazar.mjs";
+import { zsCtx, zsLiveOf, zsTags, huntStop, spreadOf, fmtZs } from "../options/zerosum.mjs";
 import { IXQ } from "./terminal.mjs";
 import { tapeSyms, buildTape } from "./tape.mjs";
 import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
@@ -175,7 +176,7 @@ async function pauseNotices(book, prefs, now) {
   let ch = false;
   for (const p of pl) {
     if (note[p.key] || !isOn(prefs, p.key.startsWith("setup") ? "kurulum" : "ani")) continue;
-    if (await sendTG(`⏸ ${keyLabel(p.key)} durduruldu — canlıda son 10 fikir toplam ${p.s10}R. ${p.daysLeft} gün sonra ×${GUARD.TRIAL} adetle yeniden denenir.`, { panel: "karne" })) { note[p.key] = now; ch = true; }
+    if (await sendTG(`⏸️ ${keyLabel(p.key)} durduruldu — canlıda son 10 fikir toplam ${p.s10}R. ${p.daysLeft} gün sonra ×${GUARD.TRIAL} adetle yeniden denenir.`, { panel: "karne" })) { note[p.key] = now; ch = true; }
   }
   for (const k of Object.keys(note)) if (!pl.some(p => p.key === k)) { delete note[k]; ch = true; }
   return ch;
@@ -202,7 +203,8 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     if (!sig) continue;
     sig.data = `Veri: ${lp ? `Alpaca IEX canlı · fiyat ${ageTxt(now - live[sym].ts)} önce` : alpacaEnabled() ? "son 1 dk mum" : "Yahoo 1 dk (Nasdaq gerçek zamanlı)"} · son mum ${ageTxt(Math.max(0, barAge))} önce kapandı`;
     if (now - (st.cd[sym] || 0) < FAST.COOL_MS) { console.log(`[⚡] ${sym} ${sig.dir} beklemede`); continue; }
-    cand.push({ sym, sig });
+    const k14 = b.slice(-14), atr1 = k14.length ? k14.reduce((a, x) => a + x.high - x.low, 0) / k14.length : null;   // 1 dk ATR (stop avı ölçümü)
+    cand.push({ sym, sig, atr1 });
   }
   if (!cand.length) return 0;
   cand.sort((a, b) => Math.abs(b.sig.z) - Math.abs(a.sig.z));
@@ -210,7 +212,12 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
   const r = await riskFreeRate().catch(() => 0.04);
   const hh = String(Math.floor(mins / 60)).padStart(2, "0"), mm = String(mins % 60).padStart(2, "0");
   let sent = 0;
-  for (const [i, { sym, sig }] of top.entries()) {
+  const M = readMarket(), zctx = zsCtx(M, mins), zlive = zsLiveOf(M);
+  for (const [i, { sym, sig, atr1 }] of top.entries()) {
+    // ♟ SIFIR TOPLAM: stop bariz seviyede mi (önceki gün tepe/dip, yuvarlak sayı) · açılış penceresi · haber kovalamaca · gamma · pin · kalabalık
+    const hs = huntStop({ dir: sig.dir, stop: sig.stop, atr: atr1, pdh: st.lv?.[sym]?.pdh, pdl: st.lv?.[sym]?.pdl });
+    const zt = zsTags({ sym, dir: sig.dir, kind: sig.kind, av: hs.near != null, ts: now, nyMin: mins, hz: ETFS.has(sym) ? "idx" : "intra" }, zctx);
+    if (hs.near != null && zlive.has("av")) sig.stop = hs.stop;                // kural karnede canlıysa stop seviyenin 1 ATR ötesine
     // A/B: 0DTE'ye izin varken fikirler sırayla 0DTE / sonraki vade → sanal hesapta hangisi daha iyi, ölçülür
     const allow0 = ETFS.has(sym) && (toCloseMin ?? 960 - mins) > 90 && (st.ab = !st.ab);
     const closeMs = now + (toCloseMin ?? 960 - mins) * 60e3;                 // gerçek kapanış (erken kapanış dahil)
@@ -220,13 +227,18 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const title = sig.kind === "burst" ? (sig.dir === "C" ? "⚡ Ani yükseliş" : "⚡ Ani düşüş") : (sig.dir === "C" ? "↩️ Dipten dönüş" : "↩️ Tepeden dönüş");
     console.log(`[⚡] ${sym} ${sig.kind} ${sig.dir} · ${sig.why} · ${sig.data}`);
     const near = fmtNear(nearEvent(opts.ev, now), now);
-    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}`, ...c.lines,
+    const spx = c.pick ? spreadOf(c.pick.bid, c.pick.ask) : null;
+    if (spx && !spx.ok) { console.log(`[⚡] ${sym} spread %${(spx.sp * 100).toFixed(1)} > %8 → fikir yok (kesinti)`); st.cd[sym] = now; continue; }
+    const zl = zt.filter(k => zlive.has(k));
+    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}${zl.length ? " · ℹ️ bilgi" : ""}`, ...c.lines,
+      ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");
     if (await sendTG(text, { panel: "fikir" })) {
       st.cd[sym] = now; st.n++; sent++;
       const it = { src: "fast", sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
-        z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}) };
+        z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}),
+        ...(zt.length ? { zs: zt } : {}), ...(spx ? { sp: spx.sp, mid: spx.lim } : {}), ...(hs.near != null ? { avLv: hs.near, avStop: hs.stop } : {}) };
       it.id = ideaId(it);
       if (it.occ) {
         it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null);   // sanal hesapta gerçek emir

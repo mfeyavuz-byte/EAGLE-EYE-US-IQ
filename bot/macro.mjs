@@ -57,5 +57,5 @@ export function fmtMacroDay(ev, dateIso) {
 export function fmtNear(e, now = Date.now()) {
   if (!e) return null;
   const d = Math.round((e.ts - now) / 60e3);
-  return `⚠ ${e.title} ${d >= 0 ? `${d} dk sonra` : `${-d} dk önce`} — sahte hareket riski`;
+  return `⚠️ ${e.title} ${d >= 0 ? `${d} dk sonra` : `${-d} dk önce`} — sahte hareket riski`;
 }

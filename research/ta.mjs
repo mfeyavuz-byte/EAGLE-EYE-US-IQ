@@ -117,9 +117,9 @@ console.log(slim.length ? "CANLIYA ALINAN: " + slim.map(a => `${a.name} ${a.dir}
 const lab = a => `${a.dir === "C" ? "CALL" : "PUT"} — ${TA_LABEL[a.name][a.dir]}${TF_LABEL[a.tf] || ""}`;
 console.log(["ÖZET", `🧪 Teknik formasyon testi (${Object.keys(D).length} büyük hisse, ${dates[START].slice(0, 4)} sonrası; son %40 hiç görülmeden sınandı)`,
   ...(slim.length ? slim.map(a => `✅ ${lab(a)}: isabet %${Math.round(a.w * 100)} · işlem başı +${a.m}R → canlıda`) : ["❌ Hiçbir formasyon testi geçmedi → formasyon mesajı gönderilmeyecek."]),
-  `🌡 Piyasa rejimi: risk açık ${regime.on >= 0 ? "+" : ""}${regime.on}R · risk kapalı ${regime.off >= 0 ? "+" : ""}${regime.off}R → ${regime.filter ? "kötü rejimde formasyon gönderilmeyecek" : "filtre gerekmiyor"}`,
+  `🌡️ Piyasa rejimi: risk açık ${regime.on >= 0 ? "+" : ""}${regime.on}R · risk kapalı ${regime.off >= 0 ? "+" : ""}${regime.off}R → ${regime.filter ? "kötü rejimde formasyon gönderilmeyecek" : "filtre gerekmiyor"}`,
   ...Object.entries(wma).map(([ev, x]) => `📏 ${WMA_LABEL[ev]}: 13 haftada piyasadan ${p(x.x13)} (${x.n} olay) → ${x.x13 > 0 ? "işe yarıyor" : "zayıf, ihtiyatlı"}`)].join("\n"));
 if (DUMP) writeFileSync(DUMP, JSON.stringify(recs.filter(r => r.sym && slim.some(a => a.name === r.name && a.dir === r.dir && tfMatch(a.tf, r, r.fl)))
   .map(r => ({ ...r, tf: slim.find(a => a.name === r.name && a.dir === r.dir && tfMatch(a.tf, r, r.fl)).tf }))));
 if (gistEnabled() && process.env.TA_SAVE !== "0")
-  console.log((await saveFiles({ [TA_FILE]: { d: new Date().toISOString().slice(0, 10), allow: slim, wma, regime } })) ? "Sonuç Gist'e yazıldı." : "⚠ Sonuç yazılamadı.");
+  console.log((await saveFiles({ [TA_FILE]: { d: new Date().toISOString().slice(0, 10), allow: slim, wma, regime } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");

@@ -21,7 +21,7 @@ export const ageTxt = ms => (ms == null || !isFinite(ms) ? "—" : ms < 90e3 ? `
 // Saf değerlendirme (test edilebilir): ölçümler → satırlar + sorunlar
 export function judgeAudit(m, open = true) {
   const L = [], bad = [];
-  const row = (ok, txt) => { L.push(`${ok == null ? "•" : ok ? "✅" : "⚠"} ${txt}`); if (ok === false) bad.push(txt); };
+  const row = (ok, txt) => { L.push(`${ok == null ? "•" : ok ? "✅" : "⚠️"} ${txt}`); if (ok === false) bad.push(txt); };
   const lim = (v, max) => (open && v != null ? v <= max : null);
   for (const s of ["SPY", "QQQ"]) {
     const a = m.iex?.[s];
@@ -65,6 +65,6 @@ export async function liveAudit(st = {}, now = Date.now()) {
   if (st.data) m.scan = { live: st.data.live, of: st.data.of, med: st.data.medAgeMin };
   const { lines, bad } = judgeAudit(m, open);
   const head = `🔎 CANLI VERİ DENETİMİ — ${fmtTR(new Date(now))} TR${open ? "" : " (seans KAPALI: yaşların eski olması normal)"}`;
-  const verdict = !open ? "Seans dışında ölçüldü — seans içinde tekrar: /veri" : bad.length ? `⚠ ${bad.length} sorun: fikirler bu kaynaklarda gecikmeli veriyle üretilmiş olabilir.` : "✅ SONUÇ: tüm fikirler anlık canlı veriyle üretiliyor.";
+  const verdict = !open ? "Seans dışında ölçüldü — seans içinde tekrar: /veri" : bad.length ? `⚠️ ${bad.length} sorun: fikirler bu kaynaklarda gecikmeli veriyle üretilmiş olabilir.` : "✅ SONUÇ: tüm fikirler anlık canlı veriyle üretiliyor.";
   return { text: [head, ...lines, "", verdict].join("\n"), bad, open };
 }

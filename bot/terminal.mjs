@@ -14,15 +14,18 @@ export const X10 = ["DDD", "ASPI", "PATH", "HIMS", "MARA", "VOYG", "EOSE", "AAOI
 
 // Emtia → vekil (likit ETF ya da kripto) + bağlı hisseler. "u": kullanıcının EMTIA SHORT/LONG listesinde
 export const COMMOD = [
-  { k: "gold", lab: "Altın", px: "GLD", u: ["GLD", "SBSW"], s: ["NEM", "AEM", "GOLD", "KGC", "AU", "GFI", "AGI", "RGLD", "WPM", "FNV"] },
+  // GOLD kodu artık Gold.com (değerli metal SATICISI, altın fiyatına bağlı değil) — Barrick 2025'ten beri "B"
+  { k: "gold", lab: "Altın", px: "GLD", u: ["GLD", "SBSW"], s: ["NEM", "AEM", "B", "KGC", "AU", "GFI", "AGI", "HMY", "EQX", "RGLD", "WPM", "FNV"] },
   { k: "silver", lab: "Gümüş", px: "SLV", u: ["SLV", "USAS"], s: ["PAAS", "AG", "HL", "CDE", "EXK", "SVM"] },
   { k: "pgm", lab: "Platin / paladyum", px: "PPLT", u: ["SBSW"], s: ["PLG"] },
-  { k: "copper", lab: "Bakır", px: "CPER", u: [], s: ["FCX", "SCCO", "TECK"] },
-  { k: "oil", lab: "Petrol", px: "USO", u: ["CRC"], s: ["XOM", "CVX", "OXY", "COP", "DVN", "EOG", "APA"] },
-  { k: "gas", lab: "Doğalgaz", px: "UNG", u: ["EXE"], s: ["EQT", "AR", "RRC", "CTRA", "CNX"] },
+  { k: "copper", lab: "Bakır", px: "CPER", u: [], s: ["FCX", "SCCO", "TECK", "HBM"] },
+  { k: "oil", lab: "Petrol", px: "USO", u: ["CRC"], s: ["XOM", "CVX", "OXY", "COP", "DVN", "EOG", "FANG", "APA", "CNQ"] },
+  { k: "gas", lab: "Doğalgaz", px: "UNG", u: ["EXE"], s: ["EQT", "AR", "RRC", "CNX"] },
   { k: "uranium", lab: "Uranyum", px: "URA", u: [], s: ["CCJ", "UUUU", "NXE", "UEC", "DNN", "LEU"] },
   { k: "rare", lab: "Nadir toprak", px: "REMX", u: ["USAR"], s: ["MP"] },
   { k: "lithium", lab: "Lityum", px: "LIT", u: [], s: ["ALB", "SQM"] },
+  { k: "steel", lab: "Çelik", px: "SLX", u: [], s: ["NUE", "STLD", "CLF"] },
+  { k: "agri", lab: "Tarım ürünleri", px: "DBA", u: [], s: ["ADM", "BG", "NTR", "MOS"] },
   { k: "memory", lab: "Bellek çipi (DRAM/NAND · vekil: yarı iletken ETF)", px: "SOXX", u: ["MU", "SNDK", "KORU"], s: ["WDC", "STX"] },
   { k: "btc", lab: "Bitcoin", px: "IBIT", u: ["MSTR", "GME"], s: ["MARA", "RIOT", "CLSK", "COIN", "HUT"] },
   { k: "eth", lab: "Ethereum", px: "ETHA", u: ["SBET", "BMNR"], s: ["BTBT"] },
@@ -41,6 +44,21 @@ export function homeList(meta, n = 100) {
 // Emtia yönü: vekil 20 g ortalamanın üstünde ve 5 g getirisi > 0 → "up"; altında ve < 0 → "dn"; değilse "flat"
 // Emtia→hisse kuralı ölçüm sonucu (research/emtia.mjs, haftalık) — özel durum gist dosyası
 export const EMTIA_FILE = "abd_emtia.json";
+// BAĞ DENETİMİ: hissenin son 60 günlük günlük getirisi emtia vekiliyle ne kadar birlikte hareket ediyor (Pearson, tarih eşleşmeli).
+// Listede olup vekille ilişkisi zayıf (< EM_CORR) hisse emtia hissesi sayılmaz (kullanıcı listesi hariç — o yalnız etiketlenir).
+export const EM_CORR = 0.3;
+const dayKey = r => (r.date ? String(r.date).slice(0, 10) : r.ts ? new Date(r.ts).toISOString().slice(0, 10) : String(r.t ?? ""));
+export function commodCorr(a, b, n = 60) {
+  const m = new Map((b || []).filter(r => r?.close > 0).map(r => [dayKey(r), r.close]));
+  const pr = (a || []).filter(r => r?.close > 0 && m.has(dayKey(r))).slice(-(n + 1));
+  if (pr.length < 30) return null;
+  const x = [], y = [];
+  for (let i = 1; i < pr.length; i++) { const k0 = dayKey(pr[i - 1]), k1 = dayKey(pr[i]);
+    x.push(pr[i].close / pr[i - 1].close - 1); y.push(m.get(k1) / m.get(k0) - 1); }
+  const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+  let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < x.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+  return sxx > 0 && syy > 0 ? +(sxy / Math.sqrt(sxx * syy)).toFixed(2) : null;
+}
 export function commodTrend(rows) {
   const c = (rows || []).map(r => r.close).filter(v => v > 0);
   if (c.length < 25) return null;

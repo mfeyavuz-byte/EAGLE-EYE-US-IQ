@@ -1,10 +1,10 @@
 // 💼 PORTFÖY KATMANI (run.mjs'ten ayrıldı): 🧠 Model 10 · 📊 Trade portföyü · 🎯 Opsiyon motoru + opsiyon karnesi · 🧾 Paper özeti
-// · 🗓 Cuma haftalık özet · 🔔 Model 10 uyarıları · 🔎 /neden. Siteye readMarket/writeMarket ile yazar (piyasa açık da kapalı da).
+// · 🗓️ Cuma haftalık özet · 🔔 Model 10 uyarıları · 🔎 /neden. Siteye readMarket/writeMarket ile yazar (piyasa açık da kapalı da).
 import { dailyCache } from "../spot/scan.mjs";
 import { fetchDaily, valuationQuotes, optionChain } from "../data/yahoo.mjs";
 import { alpacaEnabled, liveQuotes } from "../data/alpaca.mjs";
 import { reportDates } from "../data/nasdaq.mjs";
-import { optPaperEnabled, paperBuy, paperClose } from "./optpaper.mjs";
+import { optPaperEnabled, paperBuy, paperClose, paperFill } from "./optpaper.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
@@ -21,6 +21,7 @@ import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
+import { ZS, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
 import { addOpt, settleOpt, optStats, variantChoice, VARS, badStop } from "./optbook.mjs";
 
 const FS = k => (process.env.FORCE_STEPS || "").split(",").includes(k);
@@ -31,15 +32,16 @@ export const VER = () => ({ sha: (process.env.GITHUB_SHA || "yerel").slice(0, 7)
 export const tb = (st, t) => addTrade((st.tradeBook ||= []), t);
 export async function oi(st, o, opt = null) {
   if (opt?.soon) return false;                                              // bilanço vadeden önce → opsiyon fikri yok (oynaklık çöküşü)
-  const f = opt?.K ? { K: opt.K, exp: opt.exp, prem: opt.prem, iv: opt.iv, occ: opt.occ ?? null, ivr: opt.ivr ?? null, ivhv: opt.ivhv ?? null } : {};
-  const why = (o.why || "") + (opt?.ivhv >= 1.2 ? ` · ⚠ opsiyon gerçekleşen oynaklıktan pahalı (IV/HV ${opt.ivhv})` : "") + (opt?.ivr >= 0.7 ? ` · ⚠ opsiyon pahalı (IV sırası %${Math.round(opt.ivr * 100)})` : "") + (opt?.var ? ` · karneye göre ${opt.var === "OTM" ? "OTM" : "uzun vade"} kontrat` : "");
+  if (opt?.sp != null && opt.sp > ZS.SPREAD_MAX) opt = null;                // ♟ spread primin %8'inden geniş → opsiyon fikri yok (kesinti); hisse fikri kalır
+  const f = opt?.K ? { K: opt.K, exp: opt.exp, prem: opt.prem, iv: opt.iv, occ: opt.occ ?? null, ivr: opt.ivr ?? null, ivhv: opt.ivhv ?? null, mid: opt.mid ?? null, sp: opt.sp ?? null } : {};
+  const why = (o.why || "") + (opt?.ivhv >= 1.2 ? ` · ⚠️ opsiyon gerçekleşen oynaklıktan pahalı (IV/HV ${opt.ivhv})` : "") + (opt?.ivr >= 0.7 ? ` · ⚠️ opsiyon pahalı (IV sırası %${Math.round(opt.ivr * 100)})` : "") + (opt?.var ? ` · karneye göre ${opt.var === "OTM" ? "OTM" : "uzun vade"} kontrat` : "");
   (st.optIdeas ||= []).push({ ts: Date.now(), ...o, ...f, why });
   if (st.optIdeas.length > 120) st.optIdeas.splice(0, st.optIdeas.length - 120);
   if (!f.K) return true;
   const book = (st.optKarne ||= []);
   if (addOpt(book, { ...o, ...f })) {
     const e = book.at(-1);                                                    // gerçek ölçüm: paper hesapta küçük sabit tutarla al (yalnız ALIM)
-    if (optPaperEnabled() && e.occ) { const r = await paperBuy(e.occ, e.prem, `ok-${e.sym}-${e.hz}-${e.d}`).catch(() => null); if (r?.qty) e.pq = r.qty; }
+    if (optPaperEnabled() && e.occ) { const r = await paperBuy(e.occ, e.prem, `ok-${e.sym}-${e.hz}-${e.d}`).catch(() => null); if (r?.qty) { e.pq = r.qty; e.pid = r.id; if (f.mid) e.mid = f.mid; } }
   }
   // Kontrat türü karşılaştırması (gölge, yalnız ölçülür): ana · OTM · uzun vade — seçilmeyenler gölge olarak yazılır
   if (opt?.alt) for (const [k, suf] of Object.entries(VARS)) {
@@ -104,7 +106,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   }
   await aimAlerts(st, priceOf, today).catch(e => console.error("[Model uyarı]", e?.message || e));
   if (open) await optionsLive(st, today, mins).catch(e => console.error("[Opsiyon izleme]", e?.message || e));
-  // 🛡 Ucuz koruma testi: haftada bir (SPY + VIX 1993'ten), piyasa açık ya da kapalı — sonuç sitede ve /opsiyonlar'da
+  // 🛡️ Ucuz koruma testi: haftada bir (SPY + VIX 1993'ten), piyasa açık ya da kapalı — sonuç sitede ve /opsiyonlar'da
   if (!st.hedge || st.hedge.wk !== weekKey(today)) {
     let h = null; try { h = hedgeStudy(await fetchHistory("SPY").catch(() => []), await fetchHistory("^VIX").catch(() => [])); } catch (e) { console.error("[Koruma testi]", e?.message || e); }
     if (h?.all) st.hedge = { wk: weekKey(today), ts: Date.now(), ...h };
@@ -124,13 +126,21 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   }
   const ok = { ...optStats(st.optKarne || []), tp: tpStudy(st.optKarne || []), var: st.optVar || {} }, off = await regime(st).catch(() => false), perf = st.aim ? aimPerf(st.aim, priceOf, spyNow) : null;
   const mk = Object.fromEntries((st.optKarne || []).filter(o => !o.res && !o.shadow && o.mk).map(o => [o.sym + o.dir + o.hz, o.mk]));
+  // ♟ SIFIR TOPLAM: kural karnesi (etiketli ↔ etiketsiz) → canlı kurallar · kaynak aşınması · kaynak Kelly · günlük GEX / P/C / çarpıklık günlüğü
+  const fsplit = zsSplit((ideaBooks.fast?.ideas || []).filter(x => x.res && x.r != null && Date.now() - x.ts < 90 * 864e5).map(x => ({ zs: x.zs, v: x.r })));   // ani hareket: R cinsinden
+  const M0 = readMarket(), zsLiveSet = zsLive(fsplit, 0.2, zsLive(ok.zsb)), decay = {};
+  for (const src of new Set((st.optKarne || []).filter(o => o.res && !o.shadow).map(o => o.src))) { const w = decayW((st.optKarne || []).filter(o => o.src === src && o.res && !o.shadow).map(o => ({ ts: Date.parse(o.d), v: o.rret ?? o.ret }))); if (w < 1) decay[src] = w; }
+  const kel = Object.fromEntries(Object.entries(ok.src || {}).map(([k, v]) => [k, kellyFrac(v)]).filter(([, f]) => f != null));
+  if (M0.idxp?.SPY && mins >= 15 * 60 + 30) { const L = (st.zsLog ||= []), e = { d: today, gs: M0.idxp.SPY.gs ?? null, gq: M0.idxp.QQQ?.gs ?? null, pc: M0.idxp.SPY.pc ?? null, sk: M0.idxp.SPY.skew ?? null };
+    if (L.at(-1)?.d === today) L[L.length - 1] = e; else L.push(e); if (L.length > 400) L.splice(0, L.length - 400); }
+  const zsPub = { live: [...zsLiveSet], split: ok.zsb, fsplit, decay, kel, log: (st.zsLog || []).slice(-30), ts: Date.now() };
   if (perf) aimEqPoint(st, today, perf);
   const aimPaper = await aimPaperPerf(st, priceOf).catch(() => null);
   writeMarket({ ver: VER(), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),
     aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800), ...(aimPaper ? { paper: aimPaper } : {}) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), optk: ok, reg: st.reg ? { off: st.reg.off, vix: st.reg.vix } : null,
     opts: withMarks(optBest({ fast: ideaBooks.fast?.ideas || [], exits: ideaBooks.fast?.exits || {}, morning: st.morning?.book || [], ideas: st.optIdeas || [],
-      learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off }, Date.now(), today), mk),
+      learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off, zs: { ctx: { ...zsCtx(M0, mins), decay }, live: zsLiveSet } }, Date.now(), today), mk), zs: zsPub,
     ...(st.earnW ? { earnw: st.earnW } : {}),
     ...(st.hedge ? { hedge: { pass: st.hedge.pass, calm: st.hedge.calm, all: st.hedge.all, periods: st.hedge.periods, from: st.hedge.from, ts: st.hedge.ts, vix: st.reg?.vix ?? null, calmNow: (st.reg?.vix ?? 99) < HG.CALM, th: HG.CALM } } : {}),
     pinfo, ...(paper ? { paper } : {}) });
@@ -154,13 +164,16 @@ async function optionsLive(st, today, mins) {
   if (!st.owTs || Date.now() - st.owTs >= OW.EVERY_MS) {
     st.owTs = Date.now();
     const lines = await watchIdeas(st.optKarne || [], today, { chain: optionChain, paperClose, live: async syms => Object.fromEntries(Object.entries(await liveQuotes(syms).catch(() => ({}))).map(([k, v]) => [k, v.price])) });
-    if (lines.length && isOn(st.prefs, "ouyari")) await sendTG(["👁 OPSİYON FİKİR UYARILARI", ...lines].join("\n"), { panel: "ouyari" });
+    if (lines.length && isOn(st.prefs, "ouyari")) await sendTG(["👁️ OPSİYON FİKİR UYARILARI", ...lines].join("\n"), { panel: "ouyari" });
     // 15 dk opsiyon hacmi listesi → karneye (5 işlem günü): ⚡ işaretinin gerçekten işe yarayıp yaramadığı ayrıca ölçülür
+    // ♟ KAYMA: paper dolum fiyatı ↔ fikir anındaki orta fiyat (piyasa yapıcının kesintisi) → karne
+    for (const e of (st.optKarne || []).filter(o => o.pid && o.mid > 0 && o.slip == null).slice(-20)) { const fp = await paperFill(e.pid).catch(() => null); if (fp > 0) { e.fill = fp; e.slip = slippage(fp, e.mid); } }
     const of = readMarket().oflow;
     if (of?.rows?.length && of.ts > (st.ofIngest || 0)) {
       st.ofIngest = of.ts;
       for (const x of of.rows) {
-        if (x.iv > 0 && !x.wide) addOpt((st.optKarne ||= []), { src: x.newPos ? "Hacim ⚡" : "Hacim", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: x.K, exp: x.exp, prem: x.prem, iv: x.iv, occ: x.occ, target: x.target, stop: x.stop });
+        const fk = flowKind({ dte: Math.round((Date.parse(x.exp) - Date.parse(today)) / 864e5), K: x.K, S: x.px, vol: x.vol }), z = zsTags({ sym: x.sym, dir: x.dir, hz: "short", exp: x.exp, d0: today, fk, sp: x.spr ?? null }, zsCtx(readMarket()));
+        if (x.iv > 0 && !x.wide) addOpt((st.optKarne ||= []), { src: x.newPos ? "Hacim ⚡" : "Hacim", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: x.K, exp: x.exp, prem: x.prem, iv: x.iv, occ: x.occ, target: x.target, stop: x.stop, zs: z, sp: x.spr ?? null });
         const l = x.lotto;                                                     // piyango opsiyonu: önerilmez, "satıcının bölgesi" ne kadar kaybettiriyor ölçülür
         if (l?.iv > 0) addOpt(st.optKarne, { src: "Piyango (uzak, ucuz, ≤1 gün)", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: l.K, exp: l.exp, prem: l.prem, iv: l.iv, occ: l.occ, target: x.target, stop: x.stop, shadow: true });
       }
@@ -197,9 +210,9 @@ async function aimAlerts(st, priceOf, today) {
   if (L.length) await sendTG(["🔔 MODEL 10 UYARI", ...L].join("\n"), { panel: "model" });
 }
 
-// 🗓 Cuma kapanış sonrası tek mesaj: Model 10 · Trade · Opsiyon karnesi · Paper (SPY'a karşı)
+// 🗓️ Cuma kapanış sonrası tek mesaj: Model 10 · Trade · Opsiyon karnesi · Paper (SPY'a karşı)
 export function fmtWeekly({ aim, perf, trades, optk, paper, paperWk, today }) {
-  const wk = Object.values(trades || {}).filter(t => t?.lab), L = [`🗓 HAFTALIK ÖZET · ${today.slice(8, 10)}.${today.slice(5, 7)}`];
+  const wk = Object.values(trades || {}).filter(t => t?.lab), L = [`🗓️ HAFTALIK ÖZET · ${today.slice(8, 10)}.${today.slice(5, 7)}`];
   if (aim && perf) L.push(`🧠 Model 10: ${P(perf.ret)} · SPY ${P(perf.spy)}${perf.spy != null ? ` · fark ${P(perf.ret - perf.spy)}` : ""}`);
   const closedWk = (trades?.week || []);
   L.push(`📊 Trade: bu hafta kapanan ${closedWk.length}${closedWk.length ? ` · kazanan %${Math.round(closedWk.filter(x => x.ret > 0).length / closedWk.length * 100)} · ort ${P(closedWk.reduce((s, x) => s + x.ret, 0) / closedWk.length)}` : ""} · açık ${wk.reduce((s, t) => s + t.open.length, 0)}`);
@@ -230,7 +243,7 @@ export function nedenText(st, sym, a, M = {}) {
   for (const t of (st.tradeBook || []).filter(t => t.sym === sym && !t.res)) L.push(`📊 Trade: ${HZ[t.hz]?.lab} · ${t.src} · giriş ${t.entry}${t.target ? ` · hedef ${t.target}` : ""}${t.stop ? ` · stop ${t.stop}` : ""}`);
   const ops = Object.values(M.opts || {}).flat().filter(z => z?.sym === sym);
   for (const z of ops.slice(0, 3)) L.push(`🎯 ${z.dir === "P" ? "PUT" : "CALL"}${z.contract ? " " + z.contract : ""} — ${z.why}`);
-  if (st.watch?.[sym]) L.push("👁 Takipte");
+  if (st.watch?.[sym]) L.push("👁️ Takipte");
   if (!m && !ops.length && !(st.tradeBook || []).some(t => t.sym === sym && !t.res)) L.push("Model 10'da, trade portföyünde ve açık opsiyon fikirlerinde yok.");
   return L.join("\n");
 }

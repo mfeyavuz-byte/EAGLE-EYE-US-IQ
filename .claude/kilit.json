@@ -1,0 +1,24 @@
+{
+  "_": "🔒 KULLANICI KİLİTLERİ — kullanıcı AÇIKÇA istemeden değişmez. tools/check.mjs denetler, .claude/hooks/kilit.mjs düzenlemeden önce kullanıcıya sorar. Değişiklik onaylanırsa bu dosya da güncellenir.",
+  "font": {
+    "link": "family=Mona+Sans:wght@300;400;500;600;700;800;900&display=swap",
+    "body": "font: 15px/1.45 \"Mona Sans\"",
+    "not": "The New Money ile birebir: Mona Sans; gövde 400, etiket 600, başlık 700, -0.4px, antialiased"
+  },
+  "simge": {
+    "dosyalar": {
+      "logo.png": "072d20912c9300d4",
+      "apple-touch-icon.png": "b86c74e8e72c3df0",
+      "icon-192.png": "817f4f72c54c1019",
+      "icon-512.png": "9c181ab45c645c46",
+      "favicon-32.png": "455e5829036605ac",
+      "favicon.ico": "079a8d16ef837f5f"
+    },
+    "baslik": "<header><img class=\"logo\" src=\"logo.png",
+    "not": "Uygulama/site simgesi ve üst başlık logosu: kartallı, ABD bayrağı renkli kartal gözü. Borsa binası simgesi YALNIZ Ana Sayfa sekmesinde."
+  },
+  "yasak_emoji": [
+    "🤖"
+  ],
+  "yasak_not": "🤖 hiçbir yerde kullanılmaz; yerine 🦾"
+}

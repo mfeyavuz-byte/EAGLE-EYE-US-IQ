@@ -128,8 +128,8 @@ async function main() {
   console.log(["ÖZET", `🧪 Gün içi test (SPY/QQQ, ${days.length} gün; son ${days.length - split} gün hiç görülmeden sınandı)`,
     ...(slim.length ? slim.map(a => `✅ ${a.dir === "C" ? "CALL" : "PUT"} — ${SETUP_LABEL[a.name]?.[a.dir] || a.name}${when(a) ? ` (${when(a)})` : ""}: isabet %${Math.round((a.w || 0) * 100)} · işlem başı ${a.m >= 0 ? "+" : ""}${a.m}R → canlıda`)
       : ["❌ Hiçbir kurulum testi geçmedi → kurulum mesajı gönderilmeyecek."]),
-    model ? (model.use ? `🤖 Olasılık modeli işe yarıyor → fikirler süzülecek` : "🤖 Olasılık modeli işe yaramadı → kullanılmıyor") : null, pool.length ? ambLine : null].filter(Boolean).join("\n"));
+    model ? (model.use ? `🦾 Olasılık modeli işe yarıyor → fikirler süzülecek` : "🦾 Olasılık modeli işe yaramadı → kullanılmıyor") : null, pool.length ? ambLine : null].filter(Boolean).join("\n"));
   if (days.length >= 120 && gistEnabled() && process.env.INTRA_SAVE !== "0")
-    console.log((await saveFiles({ [SETUPS_FILE]: { v: 2, d: new Date().toISOString().slice(0, 10), src, days: days.length, allow: slim, model } })) ? "Liste ve model Gist'e yazıldı." : "⚠ Liste yazılamadı.");
+    console.log((await saveFiles({ [SETUPS_FILE]: { v: 2, d: new Date().toISOString().slice(0, 10), src, days: days.length, allow: slim, model } })) ? "Liste ve model Gist'e yazıldı." : "⚠️ Liste yazılamadı.");
 }
 main().catch(e => { console.log("SONUÇ\nHata: " + (e?.message || e)); process.exit(1); });
