@@ -224,7 +224,7 @@ export function vkSplit(book, D = 180, now = Date.now(), from = "") {
 // Geriye dönük ölçüm (research/vkbf.mjs, abd_vkbf.json) + canlı karne: n toplanır, ortalama/isabet ağırlıklı
 export const VKBF_FILE = "abd_vkbf.json";
 // Yükleme zamanı: yüklü değilse (gün işareti olsa bile) saatte bir · yüklüyse günde bir tazele. Kök (2026-12-06): başarısız yükleme günü işaretleyince gün boyu denenmedi
-export const vkBfDue = (st, today, now) => (!st?.vkBf?.split || st.vkBfD !== today) && now - (st?.vkBfTry || 0) > 3600e3;
+export const vkBfDue = (st, today, now) => (!st?.vkBf?.split || !(st.vkBf.v >= 2) || st.vkBfD !== today) && now - (st?.vkBfTry || 0) > 3600e3;   // v1 (kapı alanı yok) → yenisi yazılana dek saatte bir
 const mAgg = (a, b) => { const n = (a?.n || 0) + (b?.n || 0), w = (x, k) => (x?.n && num(x[k]) != null ? x[k] * x.n : 0);
   return n ? { n, avg: +((w(a, "avg") + w(b, "avg")) / n).toFixed(4), win: +((w(a, "win") + w(b, "win")) / n).toFixed(3) } : { n: 0, avg: null, win: null }; };
 const mSh = (a, b) => { const n = (a?.n || 0) + (b?.n || 0), w = (x, k) => (x?.n && num(x[k]) != null ? x[k] * x.n : 0);

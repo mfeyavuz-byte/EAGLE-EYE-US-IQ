@@ -18,7 +18,7 @@ if (f === READ_FAILED) { console.log("OK"); process.exit(0); }                  
 const old = d => !d || Date.now() - Date.parse(d + "T00:00:00Z") > 8 * 864e5;
 const out = [];
 if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE]?.v >= 3)) out.push("STALE:setups");   // v3: üç parça (son test seçime girmez) → eski liste yenilenir
-if (old(f[HOLD_FILE]?.d) || old(f[VKBF_FILE]?.d) || old(f[IXSIG_FILE]?.d)) out.push("STALE:hold");              // eğitim kuralları geriye dönük ölçümü aynı iş akışında
+if (old(f[HOLD_FILE]?.d) || old(f[VKBF_FILE]?.d) || old(f[IXSIG_FILE]?.d) || !(f[VKBF_FILE]?.v >= 2) || !(f[IXSIG_FILE]?.v >= 2)) out.push("STALE:hold");   /* v2: kapı alanları (pl/t3) olmayan eski sonuç yenilenir */              // eğitim kuralları geriye dönük ölçümü aynı iş akışında
 if (old(f[PED_FILE]?.d)) out.push("STALE:ped");
 if (old(f[TA_FILE]?.d) || old(f[VIX_FILE]?.d) || old(f[RADAR_FILE]?.d) || old(f[THEME_FILE]?.d)) out.push("STALE:ta");          // VIX testi formasyon iş akışında
 // Grafik geçmişi (panel Gist'i, histref.json): son seans kapanışı yazılmadıysa yeniden oluştur (GitHub cron'u bu depoda atlanıyor → günlük garanti)

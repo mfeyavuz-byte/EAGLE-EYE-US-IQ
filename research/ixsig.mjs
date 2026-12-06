@@ -9,7 +9,7 @@ import { settleTrade } from "../bot/tradebook.mjs";
 import { IXSIG, IXSIG_FILE, ixAgg } from "../bot/ixsig.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 
-const today = new Date().toISOString().slice(0, 10), iso = ts => new Date(ts).toISOString().slice(0, 10), out = { d: today, v: 1, s: {} };
+const today = new Date().toISOString().slice(0, 10), iso = ts => new Date(ts).toISOString().slice(0, 10), out = { d: today, v: 2, s: {} };   // v2: plasebo zorunlu (ixAgg)
 console.log("SONUÇ\n🦾 Endeks / metal bot sinyali — geriye dönük (2008 →, eğitim < 2020 · test ≥ 2020)");
 for (const [k, y, lab] of IXSIG.SYMS) {
   const r = (await fetchHistory(y, "2007-01-01").catch(() => [])).filter(b => b.close > 0 && b.high > 0 && b.low > 0);
