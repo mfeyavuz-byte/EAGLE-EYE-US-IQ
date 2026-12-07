@@ -1,7 +1,7 @@
 // 🔔 CANLIYA ALMA (onaylı): karnede kanıtlanan kural bir kez SORULUR, canlıya yalnız /kural KOD ac (✅ Canlıya al) ile geçer · /kural KOD kapat düşürür (karne ölçmeye devam eder)
 // Canlı = karne kanıtı ∩ (sabit filtre ∪ kullanıcı onayı) − kapattıkların
-import { ZS_RULES, ZS_ALWAYS } from "../options/zerosum.mjs";
-import { VK_RULES } from "./video.mjs";
+import { ZS_RULES, ZS_ALWAYS, ZS_POS } from "../options/zerosum.mjs";
+import { VK_RULES, VK_NEG } from "./video.mjs";
 
 export const RULE_LBL = { ...ZS_RULES, ...VK_RULES };
 export const ruleOff = st => new Set(st?.ruleOff || []);
@@ -24,14 +24,34 @@ const pct = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 10
 export const fmtRuleLive = (k, s) => `🔔 Kural kanıtlandı — onayın bekleniyor\n${RULE_LBL[k] || k} — etiketli ${s?.y?.n ?? 0}: ${pct(s?.y?.avg)} ↔ etiketsiz ${s?.n?.n ?? 0}: ${pct(s?.n?.avg)} (plasebo %95 üstü + 3 dönemin üçünde aynı yön)\nOnaylamazsan canlıya geçmez, karne ölçmeye devam eder. ✅ Canlıya al: /kural ${k} ac · ⛔ Alma: /kural ${k} kapat`;
 
 // /kural → liste · /kural KOD kapat · /kural KOD ac
+// ↩️ GERİ ALMA (BIST'ten): onaydan SONRA canlıda son N etiketli sonuç etiketsize göre ters dönerse kural kendiliğinden düşer (bir kez bildirilir)
+// Olumlu kural: etiketli ort < etiketsiz ve < 0 · uyarı kuralı: etiketli ort > etiketsiz. Geriye dönük örnek bakılmaz (yalnız canlı sonuç).
+export const rulePos = k => (VK_RULES[k] ? !VK_NEG.has(k) : ZS_POS.has(k));
+export function ruleDecay(items, k, since, pos, n = 20) {
+  const xs = (items || []).filter(x => x.v != null && x.d >= (since || "")).sort((a, b) => (a.d < b.d ? -1 : 1)), has = x => (x.tags || []).includes(k);
+  const y = xs.filter(has).slice(-n); if (y.length < n) return null;
+  const u = xs.filter(x => !has(x) && x.d >= y[0].d); if (u.length < n) return null;
+  const m = a => +(a.reduce((s, x) => s + x.v, 0) / a.length).toFixed(4), a = m(y), b = m(u);
+  return { n: y.length, y: a, u: b, bad: pos ? a < b && a < 0 : a > b };
+}
+export function ruleBack(st, srcs, today) {
+  const on = ruleOn(st), off = ruleOff(st), at = (st.ruleOnAt ||= {}), out = [];
+  for (const k of [...on]) { if (!at[k]) { at[k] = today; continue; }                 // onay tarihi yoksa ölçüm bugünden başlar
+    const r = srcs.map(it => ruleDecay(it, k, at[k], rulePos(k))).find(x => x?.bad);
+    if (r) { on.delete(k); off.add(k); delete at[k]; out.push({ k, ...r }); } }
+  if (out.length) { st.ruleOn = [...on]; st.ruleOff = [...off]; (st.ruleBackLog ||= []).push(...out.map(r => ({ ...r, d: today }))); st.ruleBackLog = st.ruleBackLog.slice(-30); }
+  return out;
+}
+const sg = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
+export const fmtRuleBack = r => `↩️ Kural geri alındı — ${RULE_LBL[r.k] || r.k}: canlıda son ${r.n} etiketli ort ${sg(r.y)} ↔ etiketsiz ${sg(r.u)} (onaydan sonra ters döndü) · karne ölçmeye devam eder · yeniden: /kural ${r.k} ac`;
 export function ruleCmd(st, args, M) {
   const [k, act] = String(args || "").trim().toLocaleLowerCase("tr").split(/\s+/), off = ruleOff(st);
   if (ZS_ALWAYS.has(k) && act) return { changed: false, msg: `🔒 ${RULE_LBL[k]} sabit filtre — kapatılmaz (karşı tarafa verilen kayıp)` };
   if (RULE_LBL[k] && ["kapat", "ac", "aç"].includes(act)) {
     const close = act === "kapat", on = ruleOn(st);
-    if (close) { off.add(k); on.delete(k); } else { off.delete(k); on.add(k); }
+    if (close) { off.add(k); on.delete(k); delete (st.ruleOnAt ||= {})[k]; } else { off.delete(k); on.add(k); (st.ruleOnAt ||= {})[k] = new Date().toISOString().slice(0, 10); }
     st.ruleOff = [...off]; st.ruleOn = [...on];
-    return { changed: true, msg: close ? `⛔ ${RULE_LBL[k]} kapatıldı — karne ölçmeye devam eder · geri açmak: /kural ${k} ac` : `✅ ${RULE_LBL[k]} onaylandı — karne kanıtı sürdükçe canlı (kanıt düşerse kendiliğinden ℹ️)` };
+    return { changed: true, msg: close ? `⛔ ${RULE_LBL[k]} kapatıldı — karne ölçmeye devam eder · geri açmak: /kural ${k} ac` : `✅ ${RULE_LBL[k]} onaylandı — karne kanıtı sürdükçe canlı (kanıt düşerse kendiliğinden ℹ️ · canlıda son 20 sonuç ters dönerse ↩️ geri alınır)` };
   }
   const live = new Set([...(M?.zs?.live || []), ...(M?.vk?.live || [])]), pend = new Set([...(M?.zs?.pend || []), ...(M?.vk?.pend || [])]);
   const row = c => `${off.has(c) ? "⛔" : live.has(c) ? "✅" : pend.has(c) ? "🔔" : "ℹ️"} ${c} — ${RULE_LBL[c]}`;

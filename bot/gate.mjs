@@ -40,3 +40,15 @@ export function sampleP95(xs, n, R = GATE.R, seed = 7) {
     for (let j = 0; j < n; j++) { const m = j + Math.floor(rnd() * (a.length - j)), t = a[j]; a[j] = a[m]; a[m] = t; s += a[j]; } G.push(s / n); }
   return +p95(G).toFixed(4);
 }
+// 🔁 EŞLİ BOOTSTRAP (BIST'ten): aynı işlemde aday − taban farkı · örtüşen işlemler → hafta bloğu ile yeniden örnekleme
+// { d: ort. fark, lo/hi: %95 aralık, p: aday ≤ taban olasılığı } · aralık 0'ı içeriyorsa fark şans payında
+export function pairBoot(pairs, R = GATE.R, seed = 7, blk = 7) {
+  const xs = (pairs || []).filter(x => x?.d && Number.isFinite(x.a) && Number.isFinite(x.b)); if (xs.length < 2 * GATE.MIN) return null;
+  const g = {}; for (const x of xs) (g[Math.floor(Date.parse(x.d) / (blk * 864e5))] ||= []).push(x.a - x.b);
+  const G = Object.values(g); if (G.length < 2) return null;
+  const r = rng(seed), ms = []; let le = 0;
+  for (let i = 0; i < R; i++) { let s = 0, n = 0; for (let j = 0; j < G.length; j++) { const b = G[Math.floor(r() * G.length)]; for (const v of b) { s += v; n++; } } const m = s / n; ms.push(m); if (m <= 0) le++; }
+  ms.sort((a, b) => a - b);
+  return { d: +(xs.reduce((s, x) => s + x.a - x.b, 0) / xs.length).toFixed(4), lo: +ms[Math.floor(0.025 * R)].toFixed(4), hi: +ms[Math.min(R - 1, Math.floor(0.975 * R))].toFixed(4), p: +(le / R).toFixed(3) };
+}
+export const pbTxt = (pb, p) => (pb ? ` · fark ${p(pb.d)} [%95: ${p(pb.lo)} … ${p(pb.hi)}] ${pb.lo > 0 ? "✅ anlamlı" : pb.hi < 0 ? "❌ anlamlı kötü" : "ℹ şans payında"}` : "");

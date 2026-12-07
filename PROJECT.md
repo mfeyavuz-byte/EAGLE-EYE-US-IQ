@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-07** — ruleBack: onaydan sonra canlıda son 20 etiketli ters dönerse kural düşer + Telegram. pairBoot: gölge çıkışlarda hafta bloğu eşli bootstrap (anlamlı / şans payında). rr3 + verim etiketleri yalnız ölçüm (vkbf v3 yeniden koşar). tools/indcheck.mjs: 9 hisse TradingView ile birebir.
+- **2026-12-07** — BIST'ten: `ruleBack`/`fmtRuleBack` (kural.mjs, `st.ruleOnAt`) canlı kural geri alma · `pairBoot`/`pbTxt` (gate.mjs) gölge çıkış anlamlılığı · VK `rr3` + `verim` etiketleri (`rrOf`, `effRatio`, bir kezlik `vkMig` 3) · `VKBF_V` = 3 (checksetups + vkBfDue) · `tools/indcheck.mjs` TradingView gösterge denetimi.
 - **2026-12-07** — Aynı fikrin paper turu (gerçek dolum) ile karne sonucu yan yana: giriş kayması, çıkış farkı, geç kapanış. /portfoy, site paper kartı, tools/karne. İlk turda hesaplanır (günlük kapıya takılmaz).
 - **2026-12-07** — Karne ↔ paper uzlaştırma (`optRecon`/`fmtRecon`, optpaper.mjs): aynı fikrin paper turu ile karne sonucu kontrat bazında — giriş kayması, çıkış farkı, geç kapanış → market.paper.rec, /portfoy, site paper kartı, tools/karne.
 - **2026-12-07** — Karar, kapı, Kelly ve lig yalnız gerçek opsiyon fiyatıyla (rret). Vadede kesin içsel değer, süre çıkışında aynı günün zincir işareti; ertesi günün zinciri artık gerçek sayılmaz. Model ortalaması yalnız bilgi satırı. Bir kezlik geçmiş düzeltmesi (rretMig).

@@ -21,9 +21,9 @@ import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
-import { VK, confCalib, elenSum, shadowExits, fearTurn, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE, vkBfDue } from "./video.mjs";
+import { VK, confCalib, elenSum, shadowExits, fearTurn, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE, vkBfDue, rrOf, effRatio } from "./video.mjs";
 import { loadFiles, READ_FAILED } from "./state.mjs";
-import { ruleOff, gateLive, pending, freshLive, fmtRuleLive, ruleEx, RULE_LBL } from "./kural.mjs";
+import { ruleOff, gateLive, pending, freshLive, fmtRuleLive, ruleEx, RULE_LBL, ruleBack, fmtRuleBack } from "./kural.mjs";
 import { fmtIxSig } from "./ixsig.mjs";
 import { VK_RULES } from "./video.mjs";
 import { ZS, ZS_ALWAYS, zsBars, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
@@ -142,6 +142,11 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
       else if (done && t.ret4 === undefined) { const r = await rowsOf(t.sym); if (!r) continue; const keep = { ...t };
         t.res = null; if (!settleTrade(t, r, today)) Object.assign(t, keep); t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }
     st.vkMig = 2; }
+  if (st.vkMig === 2) { const B = st.tradeBook || [];                          // 🎓 BİR KEZ: BIST'ten rr3 (R:R ≥ 3) + verim (Kaufman ER) eski kayıtlara, ileriye bakmadan (giriş günü)
+    for (const t of B.filter(x => x.vt && x.dir !== "P")) { if (rrOf(t) >= VK.RR && !t.vt.includes("rr3")) t.vt.push("rr3");
+      const r = dailyCache.get(t.sym) || await fetchDaily(t.sym).catch(() => null), i = r ? upTo(r, t.d) : -1;
+      if (i >= 60) { if (effRatio(r, i) >= VK.ER_MIN && !t.vt.includes("verim")) t.vt.push("verim"); } else (t.vx ||= []).includes("verim") || t.vx.push("verim"); }
+    st.vkMig = 3; }
   if (vkBfDue(st, today, Date.now())) { st.vkBfTry = Date.now();                    // geriye dönük ölçüm (haftalık) · yoksa saatte bir yeniden dener
     const f = await loadFiles([VKBF_FILE]).catch(() => READ_FAILED); st.vkBfSt = f === READ_FAILED ? "okunamadı" : f[VKBF_FILE]?.split ? "ok" : f[VKBF_FILE]?.d ? "bölme yok" : "dosya yok";   // cd: neden yok
     if (st.vkBfSt === "ok") { st.vkBf = f[VKBF_FILE]; st.vkBfD = today; } }
@@ -185,6 +190,10 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   const mk = Object.fromEntries((st.optKarne || []).filter(o => !o.res && !o.shadow && o.mk).map(o => [o.sym + o.dir + o.hz, o.mk]));
   // ♟ SIFIR TOPLAM: kural karnesi (etiketli ↔ etiketsiz) → canlı kurallar · kaynak aşınması · kaynak Kelly · günlük GEX / P/C / çarpıklık günlüğü
   const fsplit = zsSplit((ideaBooks.fast?.ideas || []).filter(x => x.res && x.r != null && Date.now() - x.ts < 90 * 864e5).map(x => ({ zs: x.zs, v: x.r, t: x.ts })), 1);   // ani hareket: R cinsinden
+  for (const r of ruleBack(st, [(st.optKarne || []).filter(o => o.res && !o.shadow && o.rret != null).map(o => ({ tags: o.zs, v: o.rret, d: o.end || o.d })),   // ↩️ canlı geri alma: opsiyon (gerçek fiyat) · ani hareket (R) · trade defteri (%)
+      (ideaBooks.fast?.ideas || []).filter(x => x.res && x.r != null).map(x => ({ tags: x.zs, v: x.r, d: new Date(x.ts).toISOString().slice(0, 10) })),
+      (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null).map(t => ({ tags: t.vt, v: t.ret, d: t.end || t.d }))], today))
+    await sendTG(fmtRuleBack(r), { panel: "kural" }).catch(e => console.error("[Kural]", e?.message || e));
   const M0 = readMarket(), rOff = ruleOff(st), zsRaw = zsLive(fsplit, 0.2, zsLive(ok.zsb)), zsLiveSet = gateLive(zsRaw, st, ZS_ALWAYS), zsPend = pending(zsRaw, st, ZS_ALWAYS), vkPendOf = r => pending(r, st), decay = {};   // canlı = kanıt + onayın (/kural KOD ac) · ⛔ kapat düşürür
   for (const src of new Set((st.optKarne || []).filter(o => o.res && !o.shadow).map(o => o.src))) { const w = decayW((st.optKarne || []).filter(o => o.src === src && o.res && !o.shadow).map(o => ({ ts: Date.parse(o.d), v: o.rret }))); if (w < 1) decay[src] = w; }
   const kel = Object.fromEntries(Object.entries(ok.src || {}).map(([k, v]) => [k, kellyFrac(v)]).filter(([, f]) => f != null));

@@ -215,7 +215,40 @@ test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yenide
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 2 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 3 } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
+});
+
+test("↩️ canlı kural geri alma: onaydan sonra son 20 etiketli ters dönerse düşer; az örnek / onay öncesi sayılmaz; uyarı kuralı ters yön", async () => {
+  const { ruleDecay, ruleBack, fmtRuleBack, ruleCmd } = await import("../bot/kural.mjs");
+  const mk = (k, v, n, d0 = 10) => Array.from({ length: n }, (_, i) => ({ tags: k ? [k] : [], v, d: `2026-12-${String(d0 + (i % 15)).padStart(2, "0")}` }));
+  const it = [...mk("rs80", -0.02, 20), ...mk(null, 0.01, 25)];
+  assert.equal(ruleDecay(it, "rs80", "2026-12-01", true).bad, true);                    // olumlu kural etiketli −%2 ↔ etiketsiz +%1
+  assert.equal(ruleDecay(it.slice(1), "rs80", "2026-12-01", true), null);               // 19 etiketli → karar yok
+  assert.equal(ruleDecay(it, "rs80", "2026-12-30", true), null);                        // onaydan önceki sonuçlar sayılmaz
+  assert.equal(ruleDecay(it, "rs80", "2026-12-01", false).bad, false);                  // uyarı kuralı: etiketli kötü = beklenen
+  const st = { ruleOn: ["rs80", "fincan"], ruleOnAt: { rs80: "2026-12-01" } };
+  const out = ruleBack(st, [it], "2026-12-31");
+  assert.deepEqual(out.map(r => r.k), ["rs80"]); assert.deepEqual(st.ruleOn, ["fincan"]); assert.ok(st.ruleOff.includes("rs80"));
+  assert.equal(st.ruleOnAt.fincan, "2026-12-31");                                       // tarihsiz onay → ölçüm bugünden
+  assert.match(fmtRuleBack(out[0]), /geri alındı .* son 20 etiketli ort −0\.02 ↔ etiketsiz \+0\.01/);
+  const s2 = {}; ruleCmd(s2, "fincan ac"); assert.ok(s2.ruleOnAt.fincan);
+});
+
+test("🔁 eşli bootstrap + BIST etiketleri: aday hep iyiyse anlamlı, gürültüde şans payında · R:R ve Kaufman ER", async () => {
+  const { pairBoot, pbTxt } = await import("../bot/gate.mjs");
+  const { rrOf, effRatio, vkEntryTags } = await import("../bot/video.mjs");
+  const d = i => new Date(Date.parse("2026-01-05") + i * 3 * 864e5).toISOString().slice(0, 10);
+  const good = Array.from({ length: 40 }, (_, i) => ({ d: d(i), a: 0.02 + ((i * 7) % 5) / 1000, b: 0.01 }));
+  const pg = pairBoot(good); assert.ok(pg.lo > 0); assert.equal(pg.p, 0);
+  const noise = Array.from({ length: 40 }, (_, i) => ({ d: d(i), a: ((i * 7) % 11 < 5 ? 0.03 : -0.03), b: 0 }));
+  const pn = pairBoot(noise); assert.ok(pn.lo < 0 && pn.hi > 0);
+  assert.equal(pairBoot(good.slice(0, 5)), null);                                       // az örnek → karar yok
+  assert.match(pbTxt(pg, v => v.toFixed(3)), /✅ anlamlı/); assert.match(pbTxt(pn, v => v.toFixed(3)), /şans payında/);
+  assert.equal(rrOf({ entry: 100, stop: 95, target: 115 }), 3); assert.equal(rrOf({ entry: 100, stop: 101, target: 115 }), null);
+  assert.ok(vkEntryTags({ d: "2026-12-01", sym: "A", entry: 100, stop: 95, target: 116 }).includes("rr3"));
+  assert.ok(!vkEntryTags({ d: "2026-12-01", sym: "A", entry: 100, stop: 95, target: 110 }).includes("rr3"));
+  const up = Array.from({ length: 30 }, (_, i) => ({ close: 100 + i })), zz = Array.from({ length: 30 }, (_, i) => ({ close: 100 + (i % 2) }));
+  assert.equal(effRatio(up, 29), 1); assert.ok(effRatio(zz, 29) < 0.1); assert.equal(effRatio(up, 5), null);
 });
