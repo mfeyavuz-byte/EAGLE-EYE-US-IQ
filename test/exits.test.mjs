@@ -152,5 +152,8 @@ test("🔍 karne ↔ paper uzlaştırma: kontrat bazında giriş kayması, çık
   const r = optRecon(tr, [{ occ: "A1", pq: 1, d: "2026-12-01", prem: 2, rret: 0.5, end: "2026-12-02" }]);
   assert.deepEqual([r.n, r.un, r.es, r.xg, r.gec, r.kr], [1, 1, 0.1, -0.2, 1, 0.5]);   // dolum 2.2 (+%10) · karne çıkışı 3.0, paper 2.4 (−%20) · bir gün geç
   assert.equal(r.pr, +(2.4 / 2.2 - 1).toFixed(4));
+  const rb = optRecon(tr, [{ occ: "A1", pq: 1, d: "2026-12-01", prem: 2 }], [{ occ: "Z9", paper: { id: "x" } }]);
+  assert.deepEqual(Object.keys(rb.by).sort(), ["gunici", "karne"]); assert.equal(rb.by.gunici.n, 1);
+  const { fmtReconBy } = await import("../bot/optpaper.mjs"); assert.match(fmtReconBy(rb), /gün içi \(ani hareket \/ kurulum\) 1 işlem/);
   assert.match(fmtRecon(r), /1 eşleşen opsiyon\): paper ort \+%9 ↔ karne \+%50 \(1 gerçek fiyatlı\) · giriş kayması \+%10 · çıkış farkı −%20 · 1 geç kapanış/);
 });

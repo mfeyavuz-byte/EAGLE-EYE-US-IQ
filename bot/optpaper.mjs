@@ -76,18 +76,24 @@ export function roundTrips(orders) {
 
 // 🔍 UZLAŞTIRMA (karne ↔ paper, kontrat bazında): aynı fikrin paper turu (gerçek dolum) ile karne sonucu yan yana
 // es: giriş kayması (dolum / karne primi − 1) · xg: çıkış farkı (paper satış / karne çıkış değeri − 1, yalnız gerçek fiyatlı karne) · gec: karne kapanışından ≥ 1 gün sonra satılan
-export function optRecon(trips, karne) {
-  const avg = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null), rows = [];
+export function optRecon(trips, karne, fast = []) {
+  const avg = a => (a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(4) : null), rows = [], by = {};
+  for (const t of trips || []) {                                                 // kaynak: opsiyon karnesi (pq) · gün içi (ani hareket / kurulum, it.paper) · diğer (straddle / eski)
+    const k = (karne || []).some(x => x.pq && x.occ === t.sym) ? "karne" : (fast || []).some(x => x.paper && x.occ === t.sym) ? "gunici" : "diger", g = (by[k] ||= { n: 0, win: 0, ret: 0, pnl: 0 });
+    g.n++; g.win += t.pnl > 0 ? 1 : 0; g.ret += t.ret; g.pnl += t.pnl; }
+  for (const g of Object.values(by)) { g.ret = +(g.ret / g.n).toFixed(4); g.pnl = Math.round(g.pnl); }
   for (const t of trips || []) {
     const td = String(t.t || "").slice(0, 10), o = (karne || []).filter(x => x.pq && x.occ === t.sym && x.d <= td).sort((a, b) => (a.d < b.d ? 1 : -1))[0];
     if (!o || !(o.prem > 0)) continue;
     const ex = o.rret != null ? o.prem * (1 + o.rret) : null;
     rows.push({ pr: t.ret, kr: o.rret ?? null, km: o.rret == null ? o.ret ?? null : null, es: t.buy / o.prem - 1, xg: ex > 0 ? t.sell / ex - 1 : null, gec: o.end && td > o.end ? 1 : 0 });
   }
-  if (!rows.length) return { n: 0, un: (trips || []).length };
+  if (!rows.length) return { n: 0, un: (trips || []).length, by };
   const f = k => rows.map(r => r[k]).filter(v => v != null);
-  return { n: rows.length, un: (trips || []).length - rows.length, pr: avg(f("pr")), kr: avg(f("kr")), krn: f("kr").length, km: avg(f("km")), es: avg(f("es")), xg: avg(f("xg")), gec: rows.filter(r => r.gec).length };
+  return { n: rows.length, un: (trips || []).length - rows.length, by, pr: avg(f("pr")), kr: avg(f("kr")), krn: f("kr").length, km: avg(f("km")), es: avg(f("es")), xg: avg(f("xg")), gec: rows.filter(r => r.gec).length };
 }
+const SRC = { karne: "opsiyon karnesi", gunici: "gün içi (ani hareket / kurulum)", diger: "diğer (straddle / eski)" };
+export const fmtReconBy = r => (r?.by && Object.keys(r.by).length ? `🧾 Paper opsiyon kaynağa göre: ${Object.entries(r.by).map(([k, g]) => `${SRC[k]} ${g.n} işlem · isabet %${Math.round(g.win / g.n * 100)} · ort ${P0(g.ret)} · ${g.pnl >= 0 ? "+" : "−"}$${Math.abs(g.pnl)}`).join(" | ")}` : "");
 export const fmtRecon = r => (r?.n ? `🔍 Karne ↔ paper (${r.n} eşleşen opsiyon): paper ort ${P0(r.pr)} ↔ karne ${r.krn ? `${P0(r.kr)} (${r.krn} gerçek fiyatlı)` : "—"}${r.km != null ? ` · model ${P0(r.km)}` : ""} · giriş kayması ${P0(r.es)}${r.xg != null ? ` · çıkış farkı ${P0(r.xg)}` : ""}${r.gec ? ` · ${r.gec} geç kapanış` : ""}` : "");
 const P0 = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(0)}`);
 
