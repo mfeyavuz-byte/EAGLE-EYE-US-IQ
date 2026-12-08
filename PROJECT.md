@@ -12,6 +12,8 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-08** — Geriye dönük sonuç art arda iki koşuda aynı yönde değilse vk kuralı canlıya girmez / onay sorusu gelmez (⏸, Telegram /egitim + site). Onay silinmez; tutarlı olunca kendiliğinden geri gelir. gapdown (v2 +%2.77 ↔ v3 −%1.92) bir sonraki koşuya kadar bekler.
+- **2026-12-08** — İki ölçüm tutarlılığı (`vkStable`/`bfDir`/`bfKey`, `st.vkBfPrev`): geriye dönük kanıtı koşudan koşuya yön değiştiren vk kuralı canlıya girmez / sorulmaz (⏸ vk.wait); onay silinmez. Kök: gapdown v2 +%2.77 ↔ v3 −%1.92 (aynı kod).
 - **2026-12-07** — Paper opsiyon turları kaynağa ayrılır: opsiyon karnesi · gün içi (ani hareket / kurulum) · diğer (straddle / eski) — isabet, ort, K/Z. 19 turun 15'i karne dışıydı; kayıp kaynağı görünür.
 - **2026-12-07** — ruleBack: onaydan sonra canlıda son 20 etiketli ters dönerse kural düşer + Telegram. pairBoot: gölge çıkışlarda hafta bloğu eşli bootstrap (anlamlı / şans payında). rr3 + verim etiketleri yalnız ölçüm (vkbf v3 yeniden koşar). tools/indcheck.mjs: 9 hisse TradingView ile birebir.
 - **2026-12-07** — BIST'ten: `ruleBack`/`fmtRuleBack` (kural.mjs, `st.ruleOnAt`) canlı kural geri alma · `pairBoot`/`pbTxt` (gate.mjs) gölge çıkış anlamlılığı · VK `rr3` + `verim` etiketleri (`rrOf`, `effRatio`, bir kezlik `vkMig` 3) · `VKBF_V` = 3 (checksetups + vkBfDue) · `tools/indcheck.mjs` TradingView gösterge denetimi.

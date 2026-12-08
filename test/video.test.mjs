@@ -252,3 +252,15 @@ test("🔁 eşli bootstrap + BIST etiketleri: aday hep iyiyse anlamlı, gürült
   const up = Array.from({ length: 30 }, (_, i) => ({ close: 100 + i })), zz = Array.from({ length: 30 }, (_, i) => ({ close: 100 + (i % 2) }));
   assert.equal(effRatio(up, 29), 1); assert.ok(effRatio(zz, 29) < 0.1); assert.equal(effRatio(up, 5), null);
 });
+
+test("⏸ iki ölçüm tutarlılığı: yön değiştiren geriye dönük kanıt canlıya girmez; aynı yön → geçer; geriye dönük yoksa uygulanmaz", async () => {
+  const { vkStable, bfDir, bfKey, fmtVkKarne } = await import("../bot/video.mjs");
+  const bf = (y, n, d = "2026-12-07") => ({ d, n: 100, v: 3, split: { gapdown: { y: { avg: y }, n: { avg: n } } } });
+  const v2 = bf(0.0277, 0.0075, "2026-12-06"), v3 = bf(-0.0192, 0.005);
+  assert.deepEqual([...vkStable(new Set(["gapdown"]), v3, { dir: bfDir(v2) })], []);                 // ters yön → bekler
+  assert.deepEqual([...vkStable(new Set(["gapdown"]), v3, { dir: bfDir(bf(-0.01, 0.004)) })], ["gapdown"]);
+  assert.deepEqual([...vkStable(new Set(["gapdown"]), v3, null)], []);                               // önceki koşu yok → bekler
+  assert.deepEqual([...vkStable(new Set(["gapdown"]), null, null)], ["gapdown"]);                    // yalnız canlı veri
+  assert.notEqual(bfKey(v2), bfKey(v3));
+  assert.match(fmtVkKarne({ split: {}, wait: ["gapdown"] }), /⏸ Kanıt iki ölçümde aynı yönde değil .*Sert gap down/);
+});

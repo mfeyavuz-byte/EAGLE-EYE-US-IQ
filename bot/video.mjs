@@ -249,11 +249,16 @@ export function vkLive(split) {
 }
 // Canlı kural notu (sinyal mesajına): ℹ️ uyarı / ✅ teyit — yalnız karnede kanıtlanmış kurallar
 export const vkNote = (tags, live) => tags.filter(k => live.has(k)).map(k => `${VK_NEG.has(k) ? "ℹ️" : "✅"} ${VK_RULES[k]}`).join(" · ");
+// 🔁 İKİ ÖLÇÜM TUTARLILIĞI (2026-12-08): geriye dönük sonuç koşudan koşuya yön değiştirirse (veri oynaklığı) kural canlıya girmez / sorulmaz.
+// Onay (ruleOn) silinmez: iki ardışık koşu aynı yönü gösterince kendiliğinden geri gelir. Yalnız canlı veriyle (geriye dönük yokken) uygulanmaz.
+export const bfDir = bf => Object.fromEntries(Object.entries(bf?.split || {}).filter(([, s]) => s?.y?.avg != null && s?.n?.avg != null).map(([k, s]) => [k, Math.sign(s.y.avg - s.n.avg)]));
+export const bfKey = bf => (bf ? `${bf.d}|${bf.n}|${bf.v}` : "");
+export const vkStable = (raw, cur, prev) => (cur?.split ? new Set([...raw].filter(k => { const a = bfDir(cur)[k]; return a != null && a !== 0 && a === prev?.dir?.[k]; })) : new Set(raw));
 export function fmtVkKarne(K, live = new Set(), M = null) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-  return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.split ? trialNote(K.split) : null, K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
+  return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.split ? trialNote(K.split) : null, K?.wait?.length ? `⏸ Kanıt iki ölçümde aynı yönde değil — tutarlı olunca sorulur / canlı olur (onayın silinmez): ${K.wait.map(k => VK_RULES[k] || k).join(" · ")}` : null, K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
-    return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}`;
+    return `${live.has(k) ? "✅" : (K?.wait || []).includes(k) ? "⏸" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}`;
   }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}${pbTxt(K.so.pb, p)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
   K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}${pbTxt(K.tr.pb, p)}` : null,
   ...[["bf", "geriye dönük"], ["lv", "canlı"]].map(([k, l]) => { const a = M?.calib?.[k]?.filter(x => x.n); return a?.length ? `🎚️ Güven kalibrasyonu (${l}): ${a.map(x => `${x.lo}–${Math.min(100, x.hi - 1)} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" | ")}` : null; }),
