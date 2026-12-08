@@ -382,13 +382,30 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "0031673"
    ],
    "test": [
     "📅 aylık karne"
    ],
    "canli": [
     "vk.mo"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 25,
+   "t": "2026-12-08",
+   "ozet": "Sinyal sağlığı ölçümü: son 8 haftada sonuçlanan Hisse AL SPY'ın gerisindeyse yeni fikir zayıf etiketi",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🩺 sinyal sağlığı"
+   ],
+   "canli": [
+    "vk.sh"
    ],
    "eksik": []
   }

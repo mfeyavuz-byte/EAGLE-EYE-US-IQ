@@ -9,7 +9,7 @@ import { gate, gateOk, circOf, GATE, trialNote, pairBoot, pbTxt, bhSet, pTxt } f
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3 };
-export const VKBF_V = 8;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
+export const VKBF_V = 9;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
@@ -164,6 +164,25 @@ export const fmtMo = M => { if (!M) return []; const p = v => (v == null ? "—"
   return [`📅 Hisse AL aylık (geriye dönük · ort · isabet · aynı sürede SPY):`, ...M.mo.slice(-8).map(r => `   ${r.m}: ${r.n} fikir ${p(r.avg)} · isabet %${Math.round(r.win * 100)} · SPY ${p(r.spy)}`),
     `🌡 Piyasa ortamı: ${[t(M.up200, "SPY 200G üstü", "altı"), t(M.dag, "dağıtım temkini var", "yok")].filter(Boolean).join(" · ")}`,
     `   SPY'a göre fazla getiri: tüm dönem ${p(M.ex.all)} · son 150 gün ${p(M.ex.son)} → ${M.ex.son == null ? "ölçülemedi" : M.ex.son < 0 ? "son dönemde sinyal SPY'ın da gerisinde (kayıp yalnız piyasadan değil)" : "son dönem kaybı piyasa kaynaklı (sinyal SPY'ı geçiyor)"} · yalnız ölçüm, canlı sinyal değişmez`]; };
+// 🩺 #25 SİNYAL SAĞLIĞI (yalnız ölçüm): fikir günü d'de, ÇIKIŞI d'den önce olmuş (o gün bilinen) son 56 gün fikirlerinin SPY'a göre fazla getirisi
+// ortalaması < 0 ve ≥ 20 fikir → "zayıf" etiketi. Beklenti: zayıf dönemde açılan fikir daha kötü (sg −1). Parametre önceden sabit (56 gün, 0, 20) → seçim yok.
+// Sınama: tüm örnek tarih bloğu plasebosu + 3 dönem + son 1/3'te aynı yön. Uygulansaydı: elenen sayısı, kalan ort ↔ tümü. Canlı DEĞİŞMEZ (kanıt = öneri, onay).
+export const SH = { DAYS: 56, MIN: 20 };
+export function healthSplit(ideas) {
+  const ok = (ideas || []).filter(x => x.d && num(x.ret) != null).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), ex = ok.filter(x => x.end && num(x.spyR) != null);
+  if (ok.length < 60 || ex.length < SH.MIN) return null;
+  for (const x of ok) { const lo = new Date(Date.parse(x.d) - SH.DAYS * 864e5).toISOString().slice(0, 10), v = ex.filter(y => y.end < x.d && y.end >= lo).map(y => y.ret - y.spyR);
+    x.shv = v.length >= SH.MIN ? mean(v) : null; }
+  const u = ok.filter(x => x.shv != null), f = x => x.shv < 0;
+  if (u.length < 60) return null;
+  const all = envTest(u, f, -1), te = u.slice(Math.floor(u.length * 2 / 3)), son = { y: aggR(te.filter(f).map(x => x.ret)), n: aggR(te.filter(x => !f(x)).map(x => x.ret)) };
+  const kept = u.filter(x => !f(x)).map(x => x.ret);
+  return { ...all, son, from: te[0]?.d || null, cut: { n: u.length - kept.length, keep: kept.length ? +mean(kept).toFixed(4) : null, all: +mean(u.map(x => x.ret)).toFixed(4) },
+    ok: !!(all.ok && son.y.avg != null && son.n.avg != null && son.y.avg < son.n.avg) };
+}
+export const fmtSh = S => { if (!S) return []; const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
+  return [`🩺 Sinyal sağlığı (son 8 haftada sonuçlanan Hisse AL SPY'ın gerisindeyse "zayıf"): zayıf dönemde ${S.y.n} fikir ${p(S.y.avg)} ↔ sağlıklı ${S.n.n} fikir ${p(S.n.avg)}${Number.isFinite(S.p) ? ` · haftalık plasebo p ${S.p < 0.01 ? S.p.toFixed(3) : S.p.toFixed(2)}` : ""}${Array.isArray(S.d) ? ` · dönem ${S.d.map(x => (x == null ? "–" : x ? "✓" : "✗")).join("")}` : ""} · son test (${S.from} →) ${p(S.son.y.avg)} ↔ ${p(S.son.n.avg)}`,
+    `   Uygulansaydı: ${S.cut.n} fikir elenirdi · kalan ort ${p(S.cut.keep)} ↔ tümü ${p(S.cut.all)} → ${S.ok ? "✓ kanıtlı — zayıf dönemde Hisse AL'i ℹ bilgiye indirmek önerilir, canlı değişiklik onayınla" : "kanıt yok — canlı sinyal değişmez"}`]; };
 export const CS_KEYS = Object.keys(COMP).filter(k => !k.startsWith("guven"));
 export function compScore(ideas) {
   const ok = (ideas || []).filter(x => x.comp && num(x.ret) != null).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
@@ -320,7 +339,7 @@ export function vkMerge(K, bf) {
   const g = (k, f) => bf.split[k]?.[f] ?? K.split?.[k]?.[f] ?? null;
   const g1 = (k, f) => (bf.split[k] ? bf.split[k][f] ?? null : K.split?.[k]?.[f] ?? null);   // p / dönem: plaseboyla AYNI örnekten (eski geriye dönük dosyada yoksa boş → düzeltme geçmez, karışık örnek yok)                  // plasebo / 3 dönem: büyük örnek (geriye dönük) öncelikli
   return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n), pl: g(k, "pl"), t3: g(k, "t3"), d: g1(k, "d"), p: g1(k, "p") }])),
-    ...(bf.comp ? { comp: bf.comp } : {}), ...(bf.cs ? { cs: bf.cs } : {}), ...(bf.mo ? { mo: bf.mo } : {}), so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), sx: Object.fromEntries(SX.KEYS.map(k => [k, mSh(K.sx?.[k], bf.sx?.[k])])), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}), ...(bf.cov ? { cov: bf.cov } : {}) } };
+    ...(bf.comp ? { comp: bf.comp } : {}), ...(bf.cs ? { cs: bf.cs } : {}), ...(bf.mo ? { mo: bf.mo } : {}), ...(bf.sh ? { sh: bf.sh } : {}), so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), sx: Object.fromEntries(SX.KEYS.map(k => [k, mSh(K.sx?.[k], bf.sx?.[k])])), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}), ...(bf.cov ? { cov: bf.cov } : {}) } };
 }
 // ↕ Beklenenin tersi: yeterli örnekte ölçülen yön kuralın beklenen yönüne ters → canlıya girmez (kapı zaten yalnız beklenen yönde açar).
 // Örneğin içinden ters kurala çevrilmez (aşırı uydurma); yalnız görünür işaret — ileri veride izlenir.
@@ -346,7 +365,7 @@ export function fmtVkKarne(K, live = new Set(), M = null) {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     return `${live.has(k) ? "✅" : (K?.wait || []).includes(k) ? "⏸" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${pTxt(s, BH.has(k))}${perTxt(s.d)}${(K?.rev || []).includes(k) ? " · ↕ beklenenin tersi" : ""}`;
   }), ...(K?.comp ? ((B2) => [`🧩 Güven skoru bileşenleri (geriye dönük Hisse AL · bileşen AL yönünde ↔ değil · ${trialNote(K.comp).replace(/^📒 /, "")})`,
-    ...Object.entries(COMP).map(([k, lab]) => { const s = K.comp[k]; return s?.y?.n ? `${B2.has(k) ? "✓" : s.y.avg != null && s.n.avg != null && s.y.avg < s.n.avg ? "↕" : "ℹ️"} ${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)}${pTxt(s, B2.has(k))}${perTxt(s.d)}` : null; }).filter(Boolean)])(bhSet(K.comp)) : []), ...fmtCs(K?.cs), ...fmtMo(K?.mo), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}${pbTxt(K.so.pb, p)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
+    ...Object.entries(COMP).map(([k, lab]) => { const s = K.comp[k]; return s?.y?.n ? `${B2.has(k) ? "✓" : s.y.avg != null && s.n.avg != null && s.y.avg < s.n.avg ? "↕" : "ℹ️"} ${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)}${pTxt(s, B2.has(k))}${perTxt(s.d)}` : null; }).filter(Boolean)])(bhSet(K.comp)) : []), ...fmtCs(K?.cs), ...fmtMo(K?.mo), ...fmtSh(K?.sh), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}${pbTxt(K.so.pb, p)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
   K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}${pbTxt(K.tr.pb, p)}` : null,
   ...[["bf", "geriye dönük"], ["lv", "canlı"]].map(([k, l]) => { const a = M?.calib?.[k]?.filter(x => x.n); return a?.length ? `🎚️ Güven kalibrasyonu (${l}): ${a.map(x => `${x.lo}–${Math.min(100, x.hi - 1)} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" | ")}` : null; }),
   M?.elen?.by && Object.keys(M.elen.by).length ? `📓 Elenen opsiyon fikirleri (dayanak yönünde, 90 gün): ${Object.entries(M.elen.by).map(([k, x]) => `${k} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" · ")}` : null,

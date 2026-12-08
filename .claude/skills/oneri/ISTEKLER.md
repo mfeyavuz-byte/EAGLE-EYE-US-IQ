@@ -81,6 +81,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-08 #21 kâr al mesajları ölçüme bağlı (tut ↔ kâr al eşli bootstrap anlamlı kötüyse satış tavsiyesi yok, ℹ + rakam; /aldim pozisyonları da) · #22 kâr atfı opsiyon kaynak kırılımı, kapatılmış kaynak ayrı, bütçe önerisi yalnız açık kaynaklar (site ikizi testle birebir).
 - ✅ 2026-12-08 #23 Yeni güven skoru ölçümü: bileşen ağırlıkları eğitimde, sınama yalnız son testte (≥ 150 gün, plasebo + 3 dönem), eski güven ≥ 70 ile kıyas. Canlı skor değişmez — kanıt çıkarsa kullanıcı onayı. (12-08 bileşen ölçümü: yalnız Stokastik RSI kanıtlı; MA/ADX/PA/MOM AL yönündeyken ters)
 - ✅ 2026-12-08 #23 sonucu: yeni skor son testte kanıt vermedi (haftalık bootstrap p 0,35, dönem ✓✓✗) → canlı skor değişmedi. #24 Hisse AL aylık karne + piyasa ortamı (SPY 200G, dağıtım; haftalık tarih bloğu plasebosu) + SPY'a göre fazla getiri — yalnız ölçüm.
+- ✅ 2026-12-08 #24 sonucu: Hisse AL Haziran'dan beri SPY'ın gerisinde (son 150 gün fikir başına −1,9 puan); SPY 200G / dağıtım açıklamıyor (momentum seçimi dönemi). #25 sinyal sağlığı ölçümü (son 56 gün sonuçlanan fikir SPY gerisinde → zayıf; plasebo + 3 dönem + son test) — yalnız ölçüm, kanıt = öneri.
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.

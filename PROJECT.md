@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-08** — Son 8 haftada sonuçlanan Hisse AL SPY gerisindeyse zayıf etiketi (ileriye bakmasız); tarih bloğu plasebosu + 3 dönem + son test; uygulansaydı satırı; yalnız ölçüm; VKBF v9
 - **2026-12-08** — Ay başına sonuç + aynı sürede SPY; SPY 200G üstü/altı ve dağıtım temkini haftalık tarih bloğu plasebosuyla; SPY'a göre fazla getiri; yalnız ölçüm; VKBF v8
 - **2026-12-08** — Canlıda plasebo koşmadı (son aylar sık fikir → blok koşulu); sınama hafta bazında eşli blok bootstrap (35 gün) + 3 dönem, son test ≥ 20 hafta; VKBF v7
 - **2026-12-08** — Bileşen ağırlıkları eğitim döneminde, sınama yalnız son testte (≥150 gün, plasebo + 3 dönem), eski güven ≥70 ile kıyas; Telegram karnesi + site ikizi; canlı skor değişmez (onay)

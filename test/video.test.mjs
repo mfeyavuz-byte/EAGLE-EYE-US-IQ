@@ -215,7 +215,7 @@ test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yenide
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 8 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 9 } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
 });
@@ -360,4 +360,24 @@ test("📅 aylık karne + piyasa ortamı: ay başına sonuç + SPY · ortam fark
   const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
   const src = html.match(/const moTxt = (M => \{[\s\S]*?canlı sinyal değişmez`\]; \});/)?.[1]; assert.ok(src, "site moTxt yok");
   const moTxt = eval(src); for (const x of [M, V.moSplit(ideas.map(x => ({ ...x, spyR: null, up200: null })) ), null]) assert.deepEqual(moTxt(x), V.fmtMo(x));
+});
+
+test("🩺 sinyal sağlığı: yalnız çıkışı geçmiş fikirlerle (ileriye bakma yok) · plasebo + 3 dönem + son test · uygulansaydı · site ikizi aynı", async () => {
+  const V = await import("../bot/video.mjs");
+  const h = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+  const D = i => new Date(Date.parse("2023-10-01") + i * 864e5).toISOString().slice(0, 10), cuts = [];
+  for (let x = 0, k = 0; x < 1500; k++) { x += 150 + Math.floor(h(k + 100) * 200); cuts.push(x); }                  // düzensiz uzun dönemler (periyodik veri dairesel plaseboyu bozar)
+  const mk = eff => Array.from({ length: 3000 }, (_, i) => { const day = Math.floor(i / 3000 * 1300), bad = cuts.findIndex(c => day < c) % 2 === 1;
+    return { d: D(day), end: D(day + 20), ret: (eff ? (bad ? -0.03 : 0.01) : 0) + (h(i) - 0.5) * 0.04, spyR: 0 }; });
+  const S = V.healthSplit(mk(true));
+  assert.ok(S.y.avg < S.n.avg && S.ok === true, JSON.stringify({ y: S.y, n: S.n, p: S.p, d: S.d, son: S.son }));
+  assert.ok(S.cut.keep > S.cut.all && S.cut.n > 0);
+  assert.equal(V.healthSplit(mk(false)).ok, false);
+  const fut = mk(true).map(x => ({ ...x, end: x.d }));                                     // çıkış = giriş günü → yalnız ÖNCEKİ günler sayılır (strict <)
+  const ids = V.healthSplit(fut); assert.ok(ids && Number.isFinite(ids.y.n));
+  const L = V.fmtSh(S); assert.match(L[0], /🩺 Sinyal sağlığı .*zayıf dönemde \d+ fikir −%.* son test/); assert.match(L[1], /✓ kanıtlı — .*canlı değişiklik onayınla/);
+  assert.match(V.fmtVkKarne({ split: {}, sh: S }), /🩺 Sinyal sağlığı/);
+  const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  const src = html.match(/const shTxt = (S => \{[\s\S]*?canlı sinyal değişmez"\}`\]; \});/)?.[1]; assert.ok(src, "site shTxt yok");
+  const shTxt = eval(src); for (const x of [S, V.healthSplit(mk(false)), null]) assert.deepEqual(shTxt(x), V.fmtSh(x));
 });
