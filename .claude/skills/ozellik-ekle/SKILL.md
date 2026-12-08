@@ -9,4 +9,5 @@ Sıra (hepsi tek geçişte, Python `s.count(a)==1` ile tam metin düzenleme):
 4. Komut: `/komut` → HELP satırı; sitede aynı içerik.
 5. Yeni sinyal ise önce `olc-sonra-ac`; geçmezse "bilgi" etiketi.
 6. Site değiştiyse SITE_V ve sw `eagle-us-panel-vN` +1.
-7. Test: ilgili test/*.test.mjs'ye kısa test; sonra `kod-inceleme` §1 komutları. Gizlilik: hesap/pozisyon/anahtar panele yazılmaz.
+7. Günlük kapılı adım (`if (st.xD !== today) {...}`) içine yeni alan eklersen koşula `|| !st.<yeniAlan>` ekle — yoksa push günü hesaplanmaz, site/Telegram bir gün boş kalır (paperR, optRec, cum üç kez yaşandı).
+8. Test: ilgili test/*.test.mjs'ye kısa test; sonra `kod-inceleme` §1 komutları. Gizlilik: hesap/pozisyon/anahtar panele yazılmaz.

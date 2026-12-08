@@ -50,3 +50,11 @@ test("açılış öncesi hareketliler ve gün sonu karnesi", () => {
   assert.equal(fmtEod([], null), null);                                     // hiçbir şey yoksa mesaj yok
   assert.match(fmtEod([], null, 2), /📐 Formasyon \/ 200 WMA: bugün 2 fikir/);
 });
+
+test("🌅 açılış öncesi: kanıtsız kaynak ℹ bilgi satırıyla gelir (≥ 10 sonuç)", async () => {
+  const { pmKarne } = await import("../bot/daily.mjs");
+  const b = Array.from({ length: 12 }, (_, i) => ({ src: "Açılış öncesi", ret: i < 5 ? 0.01 : -0.005 }));
+  const k = pmKarne(b); assert.equal(k.n, 12); assert.equal(pmKarne(b.slice(0, 9)), null);
+  assert.match(fmtPmMovers([], k), /ℹ bilgi · karne 12 işlem \+%0\.1 · isabet %42/);
+  assert.doesNotMatch(fmtPmMovers([]), /ℹ/);
+});

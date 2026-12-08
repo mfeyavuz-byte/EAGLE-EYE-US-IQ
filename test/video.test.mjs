@@ -215,7 +215,7 @@ test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yenide
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 3 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 4 } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
 });
@@ -263,4 +263,22 @@ test("⏸ iki ölçüm tutarlılığı: yön değiştiren geriye dönük kanıt 
   assert.deepEqual([...vkStable(new Set(["gapdown"]), null, null)], ["gapdown"]);                    // yalnız canlı veri
   assert.notEqual(bfKey(v2), bfKey(v3));
   assert.match(fmtVkKarne({ split: {}, wait: ["gapdown"] }), /⏸ Kanıt iki ölçümde aynı yönde değil .*Sert gap down/);
+});
+
+test("dönem detayı + ↕ beklenenin tersi: gate d döner, ters yön işaretlenir, canlıya girmez", async () => {
+  const { gate } = await import("../bot/gate.mjs");
+  const { vkRev, perTxt, vkLive, fmtVkKarne } = await import("../bot/video.mjs");
+  const rows = Array.from({ length: 60 }, (_, i) => ({ tag: i % 2 === 0, v: i % 2 === 0 ? (i < 40 ? 0.02 : -0.02) : 0 }));
+  const g = gate(rows, 1); assert.deepEqual(g.d, [true, true, false]); assert.equal(g.t3, false);
+  assert.equal(perTxt(g.d), " · dönem ✓✓✗"); assert.equal(perTxt(undefined), "");
+  const sp = { onay2: { y: { n: 30, avg: -0.01 }, n: { n: 300, avg: 0.01 }, pl: 0.001, t3: true, d: [true, true, true] }, gapdown: { y: { n: 30, avg: -0.02 }, n: { n: 300, avg: 0.01 } } };
+  assert.deepEqual(vkRev(sp), ["onay2"]); assert.ok(!vkLive(sp).has("onay2"));
+  assert.match(fmtVkKarne({ split: sp, rev: ["onay2"] }), /Kırılım 2 kapanışla onaylı.*dönem ✓✓✓ · ↕ beklenenin tersi/);
+});
+
+test("📉 dağıtım günü eşiği: kural canlı değilse 'temkin' yazılmaz (ℹ)", async () => {
+  const { fmtVkKarne } = await import("../bot/video.mjs");
+  const K = { split: {}, reg: { dist: 8, off: true } };
+  assert.match(fmtVkKarne(K), /eşik üstü \(ℹ ölçümde kenar yok/); assert.doesNotMatch(fmtVkKarne(K), /· temkin/);
+  assert.match(fmtVkKarne(K, new Set(["dagitim"])), /· temkin/);
 });

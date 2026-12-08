@@ -9,6 +9,7 @@ on:
     - cron: "15 3 * * 2-6"
     - cron: "15 9 * * 2-6"
   workflow_dispatch:
+concurrency: { group: hist, cancel-in-progress: false }   # saatlik kontrol üst üste tetiklerse tek koşu
 
 jobs:
   hist:

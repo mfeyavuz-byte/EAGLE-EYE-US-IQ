@@ -9,7 +9,7 @@ import { gate, gateOk, circOf, GATE, trialNote, pairBoot, pbTxt } from "./gate.m
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3 };
-export const VKBF_V = 3;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
+export const VKBF_V = 4;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
@@ -239,9 +239,13 @@ const mSh = (a, b) => { const n = (a?.n || 0) + (b?.n || 0), w = (x, k) => (x?.n
 export function vkMerge(K, bf) {
   if (!bf?.split) return K;
   const g = (k, f) => bf.split[k]?.[f] ?? K.split?.[k]?.[f] ?? null;                  // plasebo / 3 dönem: büyük örnek (geriye dönük) öncelikli
-  return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n), pl: g(k, "pl"), t3: g(k, "t3") }])),
-    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), sx: Object.fromEntries(SX.KEYS.map(k => [k, mSh(K.sx?.[k], bf.sx?.[k])])), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}) } };
+  return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n), pl: g(k, "pl"), t3: g(k, "t3"), d: g(k, "d") }])),
+    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), sx: Object.fromEntries(SX.KEYS.map(k => [k, mSh(K.sx?.[k], bf.sx?.[k])])), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}), ...(bf.cov ? { cov: bf.cov } : {}) } };
 }
+// ↕ Beklenenin tersi: yeterli örnekte ölçülen yön kuralın beklenen yönüne ters → canlıya girmez (kapı zaten yalnız beklenen yönde açar).
+// Örneğin içinden ters kurala çevrilmez (aşırı uydurma); yalnız görünür işaret — ileri veride izlenir.
+export const vkRev = split => Object.entries(split || {}).filter(([k, s]) => s?.y?.n >= VK.LIVE_N && s?.n?.n >= VK.LIVE_N && s.y.avg != null && s.n.avg != null && (VK_NEG.has(k) ? s.y.avg > s.n.avg : s.y.avg < s.n.avg)).map(([k]) => k);
+export const perTxt = d => (Array.isArray(d) ? ` · dönem ${d.map(x => (x == null ? "–" : x ? "✓" : "✗")).join("")}` : "");
 export function vkLive(split) {
   const L = new Set();
   for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= VK.LIVE_N && s?.n?.n >= VK.LIVE_N && (VK_NEG.has(k) ? s.y.avg < s.n.avg - VK.LIVE_GAP : s.y.avg > s.n.avg + VK.LIVE_GAP) && gateOk(s, VK_NEG.has(k) ? s.n.avg - s.y.avg : s.y.avg - s.n.avg)) L.add(k);
@@ -258,14 +262,14 @@ export function fmtVkKarne(K, live = new Set(), M = null) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
   return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.split ? trialNote(K.split) : null, K?.wait?.length ? `⏸ Kanıt iki ölçümde aynı yönde değil — tutarlı olunca sorulur / canlı olur (onayın silinmez): ${K.wait.map(k => VK_RULES[k] || k).join(" · ")}` : null, K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
-    return `${live.has(k) ? "✅" : (K?.wait || []).includes(k) ? "⏸" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}`;
+    return `${live.has(k) ? "✅" : (K?.wait || []).includes(k) ? "⏸" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${perTxt(s.d)}${(K?.rev || []).includes(k) ? " · ↕ beklenenin tersi" : ""}`;
   }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}${pbTxt(K.so.pb, p)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
   K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}${pbTxt(K.tr.pb, p)}` : null,
   ...[["bf", "geriye dönük"], ["lv", "canlı"]].map(([k, l]) => { const a = M?.calib?.[k]?.filter(x => x.n); return a?.length ? `🎚️ Güven kalibrasyonu (${l}): ${a.map(x => `${x.lo}–${Math.min(100, x.hi - 1)} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" | ")}` : null; }),
   M?.elen?.by && Object.keys(M.elen.by).length ? `📓 Elenen opsiyon fikirleri (dayanak yönünde, 90 gün): ${Object.entries(M.elen.by).map(([k, x]) => `${k} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" · ")}` : null,
   ...[["r3", "🎯 3R hedef"], ["gs", "🕳️ Gap dibi stop"], ["mh", "📉 MACD zayıflama çıkışı"]].map(([k, l]) => (K?.sx?.[k] ? `${l} (gölge): ${K.sx[k].n} fikir · mevcut ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}${pbTxt(K.sx[k].pb, p)}` : null)),
-  K?.reg ? `📉 SPY dağıtım günü (25 gün): ${K.reg.dist}${K.reg.ftd ? " · takip günü geldi" : ""}${K.reg.off ? " · temkin" : ""}` : null,
-  "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · yalnız ALIM"].filter(Boolean).join("\n");
+  K?.reg ? `📉 SPY dağıtım günü (25 gün): ${K.reg.dist}${K.reg.ftd ? " · takip günü geldi" : ""}${K.reg.off ? (live.has("dagitim") ? " · temkin" : " · eşik üstü (ℹ ölçümde kenar yok — karara girmez)") : ""}` : null,
+  "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · dönem ✓✗✓ = üç zaman diliminde beklenen yön tuttu mu · ↕ beklenenin tersi = canlıya girmez, ters kurala çevrilmez · yalnız ALIM"].filter(Boolean).join("\n");
 }
 // RS + swing haritası süreçler arası (RUNNER_TEMP) — tarama yazar, tb okur
 const RS_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_rs.json");

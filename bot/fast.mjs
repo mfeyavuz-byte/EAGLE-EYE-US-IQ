@@ -32,7 +32,7 @@ import { numAudit } from "./video.mjs";
 import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
-import { paperBuy, paperClose, warnPaperFail, paperQty } from "./optpaper.mjs";
+import { paperBuy, paperClose, warnPaperFail, paperQty, PAPER_SRC } from "./optpaper.mjs";
 import { GUARD, guardDecision, corrRet, computeLead, pausedList, keyLabel } from "./guard.mjs";
 import { TUNE_FILE, tunedValue } from "./tune.mjs";
 import { dayFeatures, setupsAt, breadthSeries, dayType, features } from "./setups.mjs";
@@ -244,7 +244,7 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
         z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}),
         ...(zt.length ? { zs: zt } : {}), ...(spx ? { sp: spx.sp, mid: spx.lim } : {}), ...(hs.near != null ? { avLv: hs.near, avStop: hs.stop } : {}) };
       it.id = ideaId(it);
-      if (it.occ) {
+      if (it.occ && PAPER_SRC.gunici) {   // 🚦 gün içi paper kapalı (kanıt yok) — fikir/mesaj sürer
         it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null);   // sanal hesapta gerçek emir
         if (!it.paper) await warnPaperFail(sendTG, it.occ).catch(() => {});
       }
@@ -346,7 +346,7 @@ export async function scanSetups(st, now, toCloseMin, opts = {}) {
       const it = { src: "setup", setup: c.name, sym, dir: c.dir, ts: now, S, stop, target, hor: a.hor, mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: cc.timeStop, expClose: cc.expClose,
         ...(cc.pick ? { occ: cc.pick.sym, K: cc.pick.K, exp: cc.expD, prem: cc.pick.prem, iv: +cc.pick.iv.toFixed(4) } : {}) };
       it.id = ideaId(it);
-      if (it.occ) { it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null); if (!it.paper) await warnPaperFail(sendTG, it.occ).catch(() => {}); }
+      if (it.occ && PAPER_SRC.gunici) { it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null); if (!it.paper) await warnPaperFail(sendTG, it.occ).catch(() => {}); }
       if (opts.book) addIdea(opts.book, it);
       pushOpenLocal([it], now);
       console.log(`[kurulum] ${sym} ${c.name} ${c.dir} GÖNDERİLDİ`);

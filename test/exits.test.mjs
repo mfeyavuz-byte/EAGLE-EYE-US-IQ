@@ -157,3 +157,15 @@ test("🔍 karne ↔ paper uzlaştırma: kontrat bazında giriş kayması, çık
   const { fmtReconBy } = await import("../bot/optpaper.mjs"); assert.match(fmtReconBy(rb), /gün içi \(ani hareket \/ kurulum\) 1 işlem/);
   assert.match(fmtRecon(r), /1 eşleşen opsiyon\): paper ort \+%9 ↔ karne \+%50 \(1 gerçek fiyatlı\) · giriş kayması \+%10 · çıkış farkı −%20 · 1 geç kapanış/);
 });
+
+test("🚦 paper kapıları + limit giriş: gün içi / straddle kapalı, karne açık · limit = prim + %1 opsiyon adımına yukarı", async () => {
+  const { PAPER_SRC, limitOf } = await import("../bot/optpaper.mjs");
+  assert.deepEqual(PAPER_SRC, { karne: true, gunici: false, straddle: false });
+  assert.equal(limitOf(2), 2.05); assert.equal(limitOf(1.2), 1.25); assert.equal(limitOf(4), 4.1); assert.equal(limitOf(10), 10.1);
+});
+
+test("🧾 kaynak başına kümülatif $ eğrisi (işlem sırasıyla)", async () => {
+  const { optRecon } = await import("../bot/optpaper.mjs");
+  const r = optRecon([{ sym: "B", t: "2026-12-02", pnl: -50, ret: -0.5, buy: 1, sell: 0.5 }, { sym: "A", t: "2026-12-01", pnl: 100, ret: 1, buy: 1, sell: 2 }, { sym: "B", t: "2026-12-03", pnl: -20, ret: -0.2, buy: 1, sell: 0.8 }], [{ pq: 1, occ: "A", d: "2026-12-01", prem: 1 }], [{ paper: {}, occ: "B" }]);
+  assert.deepEqual(r.by.karne.cum, [100]); assert.deepEqual(r.by.gunici.cum, [-50, -70]);
+});

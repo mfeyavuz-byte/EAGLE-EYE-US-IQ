@@ -72,6 +72,9 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-07 BIST'ten (kullanıcı: hepsini yap): ↩️ canlı kural geri alma (onaydan sonra son 20 etiketli ters → düşer, ruleBack) · 🔁 eşli bootstrap gölge çıkışlarda (pairBoot, hafta bloğu) · rr3 (R:R ≥ 3 — Hisse AL hep 2R olduğundan 0 etiket, karşılığı 3R hedef gölgesi) + verim (Kaufman ER ≥ 0,3; 0,5 tetiklenmiyordu 1/120) etiketleri — ÖNCE ÖLÇ (vkbf v3) · tools/indcheck.mjs · bitiş kancası ABD'de zaten vardı (öneri hatamdı)
 - ✅ 2026-12-08 İki ölçüm tutarlılığı (kullanıcı: evet ekle): geriye dönük kanıt art arda iki koşuda aynı yönde değilse kural canlıya girmez / sorulmaz (⏸), onay silinmez — gapdown bir sonraki koşuya kadar bekler
 
+- ✅ 2026-12-08 Öneriler (kullanıcı: hepsini yap): 🚦 paper kaynak kapısı (gün içi + straddle sanal emri KAPALI, sinyal/mesaj sürer; karne açık) · limit giriş (prim +%1, opsiyon adımı) · vkbf kapsam teşhisi (veri gelmeyen > %10 → yazılmaz) · dönem detayı ✓✗✓ + ↕ beklenenin tersi (ters kurala çevrilmez) · saatlik grafik geçmişi kontrolü (döngü + hist concurrency) · açılış öncesi ℹ karne satırı · paper kaynak başına kümülatif $ eğrisi · live.mjs --bekle/--alan · günlük kapı kuralı (ozellik-ekle + kod-inceleme) · VKBF_V 4
+- ✅ 2026-12-08 Gemini denetimi: dağıtım günü "temkin" yalnız etiketti (kural canlı değil) → "eşik üstü ℹ"; emtia→hisse ölçülüyordu ama plasebo/3 dönem yoktu → eklendi, gümüş dahil hiçbiri geçmiyor (v2, STALE:emtia ile otomatik yeniden koşu). Bekleyen karar: ani hareket sinyalini ℹ bilgiye indirmek (kullanıcı onayı)
+
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.

@@ -18,7 +18,7 @@ export function gate(rows, sg = 1, R = GATE.R, seed = 7, circ = 0) {
     G.push(sg * (sy / y - (tot - sy) / (N - y))); }
   const q = Math.ceil(N / 3), d = [0, 1, 2].map(i => { const p = rows.slice(i * q, (i + 1) * q), a = p.filter(x => x.tag).map(x => x.v), b = p.filter(x => !x.tag).map(x => x.v);
     return a.length >= GATE.T3_MIN && b.length >= GATE.T3_MIN ? sg * (mean(a) - mean(b)) > 0 : null; });
-  return { pl: +p95(G).toFixed(4), t3: d.includes(null) ? null : d.every(Boolean) };
+  return { pl: +p95(G).toFixed(4), t3: d.includes(null) ? null : d.every(Boolean), d };   // d: dönem başına beklenen yön tuttu mu (null = ölçülemedi) — hangi dönem düşürdü görünür
 }
 // Kapı: beklenen yöndeki fark plasebonun üstünde VE üç dönemin üçünde aynı yön. Ölçülemeyen (null) = KANIT YETERSİZ → geçmez.
 export const gateOk = (s, diff) => s?.t3 === true && s?.pl != null && diff > s.pl;

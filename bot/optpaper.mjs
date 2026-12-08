@@ -25,6 +25,12 @@ export const orderId = id => String(id).replace(/[^A-Za-z0-9-]/g, "-").slice(0, 
 
 // Piyasa emriyle aç (seans içi; opsiyon emirleri "day"). Dönüş: { id, qty } | null
 // qtyIn: adet zorla (straddle'da iki bacak AYNI adet olmalı)
+// 🚦 PAPER KAPILARI (2026-12-08, kullanıcı onayı): kaynak kanıtsızsa sanal hesapta emir YOK — sinyal / mesaj aynen sürer
+// gün içi (ani hareket / kurulum): paper 13 işlem 0 isabet −$3.147, karne −0.89R · bilanço straddle: 2 işlem −$1.730, geriye dönük test sonucu makinece okunmuyor
+export const PAPER_SRC = { karne: true, gunici: false, straddle: false };
+// Giriş fiyatı tavanı: piyasa emri yerine fikir primi + %1 limit (opsiyon adımı: < $3 → 0.05, üstü 0.10 yukarı) — ölçülen giriş kayması +%3.9
+export const OPT_LIM = 0.01;
+export const limitOf = prem => { const x = prem * (1 + OPT_LIM), t = x < 3 ? 0.05 : 0.1; return +(Math.ceil(x / t - 1e-9) * t).toFixed(2); };
 export async function paperBuy(occ, prem, id, qtyIn = null) {
   if (!optPaperEnabled() || !occ) return null;
   const qty = qtyIn ?? paperQty(prem);
@@ -32,7 +38,7 @@ export async function paperBuy(occ, prem, id, qtyIn = null) {
   const cash = await freeCash().catch(() => 0);                                           // alım gücü tavanı: marjine ve bekleyen emre girme
   if (cash < qty * prem * 100) { console.log(`[Opsiyon paper] ${occ}: nakit yetersiz ($${Math.round(cash)}), alınmadı`); return null; }
   paperState.lastErr = null;
-  const o = await call("POST", "/v2/orders", { symbol: occ, qty: String(qty), side: "buy", type: "market", time_in_force: "day", client_order_id: orderId(id) });
+  const o = await call("POST", "/v2/orders", { symbol: occ, qty: String(qty), side: "buy", ...(prem > 0 ? { type: "limit", limit_price: String(limitOf(prem)) } : { type: "market" }), time_in_force: "day", client_order_id: orderId(id) });
   if (o?.id) { paperState.est[o.id] = qty * prem * 100; console.log(`[Opsiyon paper] AL ${occ} ×${qty}`); }
   return o?.id ? { id: o.id, qty } : null;
 }
@@ -81,7 +87,11 @@ export function optRecon(trips, karne, fast = []) {
   for (const t of trips || []) {                                                 // kaynak: opsiyon karnesi (pq) · gün içi (ani hareket / kurulum, it.paper) · diğer (straddle / eski)
     const k = (karne || []).some(x => x.pq && x.occ === t.sym) ? "karne" : (fast || []).some(x => x.paper && x.occ === t.sym) ? "gunici" : "diger", g = (by[k] ||= { n: 0, win: 0, ret: 0, pnl: 0 });
     g.n++; g.win += t.pnl > 0 ? 1 : 0; g.ret += t.ret; g.pnl += t.pnl; }
-  for (const g of Object.values(by)) { g.ret = +(g.ret / g.n).toFixed(4); g.pnl = Math.round(g.pnl); }
+  for (const g of Object.values(by)) { g.ret = +(g.ret / g.n).toFixed(4); g.pnl = Math.round(g.pnl); g.cum = []; }
+  for (const t of [...(trips || [])].sort((a, b) => (String(a.t) < String(b.t) ? -1 : 1))) {   // kaynak başına kümülatif $ eğrisi (site · son 60 nokta)
+    const k = (karne || []).some(x => x.pq && x.occ === t.sym) ? "karne" : (fast || []).some(x => x.paper && x.occ === t.sym) ? "gunici" : "diger", c = by[k].cum;
+    c.push(Math.round((c.at(-1) || 0) + t.pnl)); }
+  for (const g of Object.values(by)) g.cum = g.cum.slice(-60);
   for (const t of trips || []) {
     const td = String(t.t || "").slice(0, 10), o = (karne || []).filter(x => x.pq && x.occ === t.sym && x.d <= td).sort((a, b) => (a.d < b.d ? 1 : -1))[0];
     if (!o || !(o.prem > 0)) continue;

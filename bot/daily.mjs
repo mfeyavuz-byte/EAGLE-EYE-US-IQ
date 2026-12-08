@@ -13,9 +13,12 @@ export function pmMovers(q, now = Date.now(), n = 8) {
   }
   return xs.sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)).slice(0, n);
 }
-export function fmtPmMovers(list) {
-  return ["🌅 AÇILIŞ ÖNCESİ HAREKETLİLER", ...list.map(x =>
-    `${x.gap > 0 ? "↑" : "↓"} ${x.sym} ${x.gap > 0 ? "+" : "−"}%${Math.abs(x.gap * 100).toFixed(1)} ${x.S.toFixed(2)} · ${x.dir === "C" ? "CALL >" : "PUT <"}${x.entry} h${x.target} s${x.stop}${x.news ? ` · ${x.news.slice(0, 60)}${x.news.length > 60 ? "…" : ""}` : ""}`)].join("\n");
+// k: bu kaynağın kapanmış sonuçları (tradeBook ret) — kanıtlı kenar yok → başlık altında ℹ bilgi satırı (sinyal sürer, karar kullanıcının)
+export const pmKarne = book => { const r = (book || []).filter(t => t.src === "Açılış öncesi" && Number.isFinite(t.ret)).map(t => t.ret);
+  return r.length >= 10 ? { n: r.length, avg: r.reduce((s, x) => s + x, 0) / r.length, win: r.filter(x => x > 0).length / r.length } : null; };
+export function fmtPmMovers(list, k = null) {
+  return ["🌅 AÇILIŞ ÖNCESİ HAREKETLİLER", k ? `ℹ bilgi · karne ${k.n} işlem ${k.avg >= 0 ? "+" : "−"}%${Math.abs(k.avg * 100).toFixed(1)} · isabet %${Math.round(k.win * 100)} — maliyet sonrası kanıtlı kenar yok` : null, ...list.map(x =>
+    `${x.gap > 0 ? "↑" : "↓"} ${x.sym} ${x.gap > 0 ? "+" : "−"}%${Math.abs(x.gap * 100).toFixed(1)} ${x.S.toFixed(2)} · ${x.dir === "C" ? "CALL >" : "PUT <"}${x.entry} h${x.target} s${x.stop}${x.news ? ` · ${x.news.slice(0, 60)}${x.news.length > 60 ? "…" : ""}` : ""}`)].filter(Boolean).join("\n");
 }
 
 // Gün sonu: bugünkü (ani hareket + kurulum) fikirlerinin sonucu + sanal hesap — tek mesaj, 1–2 satır

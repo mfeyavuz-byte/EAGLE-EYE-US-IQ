@@ -12,10 +12,10 @@ import { saveFiles, gistEnabled } from "../bot/state.mjs";
 
 const DAY = 864e5, iso = ts => new Date(ts).toISOString().slice(0, 10), today = iso(Date.now());
 const U = loadUniverse(), syms = process.env.VKBF_SYMS ? process.env.VKBF_SYMS.split(",") : U.symbols, from = iso(Date.now() - 800 * DAY);
-const R = {};
+const R = {}, COV = { nofetch: 0, short: 0 };
 for (let i = 0; i < syms.length; i += 8) await Promise.all(syms.slice(i, i + 8).map(async s => {
   const r = (await fetchHistory(s, from).catch(() => [])).filter(b => b.close > 0 && b.high > 0 && b.low > 0);
-  if (r.length >= 300) R[s] = r;
+  if (r.length >= 300) R[s] = r; else COV[r.length ? "short" : "nofetch"]++;   // kapsam: veri gelmedi ↔ kısa geçmiş (yeni hisse)
 }));
 const spy = (await fetchHistory("SPY", from).catch(() => [])).filter(b => b.close > 0), vix = (await fetchHistory("^VIX", from).catch(() => [])).filter(b => b.close > 0);
 if (spy.length < 300) { console.error(`❌ SPY verisi yok (${spy.length} gün) — ölçüm yazılmadı`); process.exit(gistEnabled() ? 1 : 0); }   // sessiz geçme: iş kırmızı
@@ -72,9 +72,9 @@ for (let j = 260; j + EW.FWD < spy.length; j++) { const d = iso(spy[j].ts), b = 
   if (b?.n >= 20) ewR.push({ d, tag: b.ew, v: spy[j + EW.FWD].close / spy[j].close - 1 }); }
 const ewS = { y: { n: ewR.filter(x => x.tag).length, avg: am(ewR.filter(x => x.tag).map(x => x.v)) }, n: { n: ewR.filter(x => !x.tag).length, avg: am(ewR.filter(x => !x.tag).map(x => x.v)) }, ...gate(ewR, -1, 400, 7, EW.FWD) };
 ewS.live = ewS.y.n >= VK.LIVE_N && ewS.n.n >= VK.LIVE_N && ewS.y.avg < ewS.n.avg - VK.LIVE_GAP && gateOk(ewS, ewS.n.avg - ewS.y.avg);
-const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, sx: K.sx, calib: confCalib(done), dist, ew: ewS, v: VKBF_V };   // v2: plasebo (tarih bloğu) + 3 dönem + dağıtım eşiği son testi — v1 dosyası kapıda ölçülemez
+const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, sx: K.sx, calib: confCalib(done), dist, ew: ewS, v: VKBF_V, cov: { got: Object.keys(R).length, of: syms.length, ...COV } };   // koşudan koşuya oynaklık teşhisi   // v2: plasebo (tarih bloğu) + 3 dönem + dağıtım eşiği son testi — v1 dosyası kapıda ölçülemez
 const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
-console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse`);
+console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse (veri gelmeyen ${COV.nofetch}, kısa geçmiş ${COV.short})`);
 for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)} · plasebo ${p(s.pl)} · 3 dönem ${s.t3 ?? "—"}`); }
 if (K.so) console.log(`Kademeli kâr: ${p(K.so.base)} ↔ ${p(K.so.alt)}`);
 console.log(`Dağıtım günü eşiği (seçim < ${dist.cut}): ${Object.entries(dist.byN).map(([N, v]) => `${N}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)} (günlerin %${Math.round(v.rate * 100)}'i)`).join(" · ")} → seçilen ${dist.best} · son test (seçime girmedi): ${p(dist.byN[dist.best].ho.y)} ↔ ${p(dist.byN[dist.best].ho.n)} (${dist.byN[dist.best].ho.ny} fikir) · 3 deneme`);
@@ -83,6 +83,7 @@ if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
 for (const [k, lab] of [["r3", "3R hedef"], ["gs", "Gap dibi stop"], ["mh", "MACD zayıflama çıkışı"]]) if (K.sx?.[k]) console.log(`${lab} (gölge): ${K.sx[k].n} · ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}`);
 console.log(`Erken uyarı (genişlik uyumsuzluğu): ${ewS.y.n} gün ${p(ewS.y.avg)} ↔ ${ewS.n.n} gün ${p(ewS.n.avg)} · plasebo ${p(ewS.pl)} · 3 dönem ${ewS.t3 ?? "—"}${ewS.live ? " ✅" : " ℹ"}`);
 if (gistEnabled()) {                                                            // sessiz kalma: veri yoksa / yazılamazsa iş KIRMIZI biter (canlıya ulaşmadı → görünür)
+  if (COV.nofetch > 0.1 * syms.length) { console.error(`❌ ${COV.nofetch}/${syms.length} hissede veri gelmedi (> %10) — örnek koşudan koşuya değişir, yazılmadı`); process.exit(1); }
   if (!done.length) { console.error(`❌ Geriye dönük fikir yok (veri: ${Object.keys(R).length}/${syms.length} hisse) — yazılmadı`); process.exit(1); }
   const ok = await saveFiles({ [VKBF_FILE]: out }); console.log(ok ? `Gist'e yazıldı (${(JSON.stringify(out).length / 1e3).toFixed(0)} KB).` : "❌ Gist'e yazılamadı."); if (!ok) process.exit(1);
 }

@@ -40,13 +40,13 @@ import { IDEA_FILES, fmtIdeaReport } from "./ideabook.mjs";
 import { rankEdge, fmtSectors, weakQuality, SECTOR_ETF } from "./edge.mjs";
 import { newsSentiment, newsTag } from "./news.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
-import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips } from "./optpaper.mjs";
+import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips, PAPER_SRC } from "./optpaper.mjs";
 import { tuneAll, fmtTune, TUNE_FILE } from "./tune.mjs";
 import { buildEarnings, straddleValue, fmtEarnBook, ER } from "./earnings.mjs";
 import { reboundSignal, fmtRebound, REB } from "./rebound.mjs";
 import { PREFS_FILE, isOn, applyPrefCmd, applyAcctCmd, prefsButtons } from "./prefs.mjs";
 import { parseBuy, checkPos, fmtPositions } from "./mypos.mjs";
-import { pmMovers, fmtPmMovers, fmtEod } from "./daily.mjs";
+import { pmMovers, fmtPmMovers, fmtEod, pmKarne } from "./daily.mjs";
 import { HOLD_FILE, HOLD, holdUniverse, indicators, holdPick, pickList, fmtHold, weekKey } from "./hold.mjs";
 import { TA_FILE, prep, taSignals, wmaArr, wmaEvent, fmtTa, fmtWma, tfMatch, sectorLead20, settleTa, fmtTaBook, riskOff, TA_LABEL, WMA_LABEL } from "./ta.mjs";
 import { keyState, pausedList, keyLabel } from "./guard.mjs";
@@ -400,7 +400,7 @@ async function emtiaStep(st, now) {
   const syms = commodSyms(), q = await liveQuotes([...syms, ...COMMOD.map(c => c.px).filter(s => !s.includes("-"))]).catch(() => ({}));
   const rowsOf = async s => (s.includes("-") ? await fetchChart(s, "1d", "6mo").catch(() => []) : dailyCache.get(s) || await fetchDaily(s).catch(() => []));
   const sc = st.scanSig || {}, prev = st.emT || {}, flips = [], out = [];
-  if (!st.emMesD || st.emMesD !== nyDate()) { const f = await loadFiles([EMTIA_FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED) { st.emMes = f[EMTIA_FILE]?.res ? { d: f[EMTIA_FILE].d, res: f[EMTIA_FILE].res } : null; st.emMesD = nyDate(); } }
+  if (!st.emMesD || st.emMesD !== nyDate()) { const f = await loadFiles([EMTIA_FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED) { st.emMes = f[EMTIA_FILE]?.res && f[EMTIA_FILE].v >= 2 ? { d: f[EMTIA_FILE].d, res: f[EMTIA_FILE].res } : null; st.emMesD = nyDate(); } }
   const MS = st.emMes?.res || {};
   for (const c of COMMOD) {
     const pxRows = await rowsOf(c.px), t = commodTrend(pxRows); if (!t) continue;
@@ -620,7 +620,7 @@ async function premarketStep(st) {
     return;
   }
   for (const x of list) x.news = (await news(x.sym, 1).catch(() => []))[0]?.headline || null;
-  if (await sendTG(fmtPmMovers(list), { panel: "premarket" })) for (const x of list) tb(st, { hz: "intra", src: "Açılış öncesi", sym: x.sym, dir: x.dir, d: today, entry: x.entry, target: x.target, stop: x.stop, trig: true });
+  if (await sendTG(fmtPmMovers(list, pmKarne(st.tradeBook)), { panel: "premarket" })) for (const x of list) tb(st, { hz: "intra", src: "Açılış öncesi", sym: x.sym, dir: x.dir, d: today, entry: x.entry, target: x.target, stop: x.stop, trig: true });
 }
 // Gün sonu (16:05–18:00 NY, günde 1): tek satır karne
 async function eodStep(st, books) {
@@ -667,7 +667,7 @@ async function earningsStep(st, today, mins) {
   st.earn.day = today;
   for (const b of buys) {
     const id = `earn-${b.sym}-${today}`;
-    const q = paperQty(b.cost);                                                // iki bacak aynı adet; maliyet = straddle
+    const q = PAPER_SRC.straddle ? paperQty(b.cost) : 0;                       // iki bacak aynı adet; maliyet = straddle · 🚦 paper kapalı (kanıt yok), mesaj sürer
     const pc = q ? await paperBuy(b.occC, b.cMid, id + "-C", q).catch(() => null) : null;
     const pp = pc ? await paperBuy(b.occP, b.pMid, id + "-P", q).catch(() => null) : null;
     if (q && !pp) await warnPaperFail(sendTG, pc ? b.occP : b.occC).catch(() => {});
