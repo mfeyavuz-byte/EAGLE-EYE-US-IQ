@@ -364,14 +364,31 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "a4133ef",
-    "bu"
+    "b41d4b2",
+    "a4133ef"
    ],
    "test": [
     "🧮 yeni güven skoru"
    ],
    "canli": [
     "vk.cs"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 24,
+   "t": "2026-12-08",
+   "ozet": "Hisse AL kayıp analizi: aylık karne + piyasa ortamı ayrımı (SPY 200G üstü/altı, dağıtım temkini)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📅 aylık karne"
+   ],
+   "canli": [
+    "vk.mo"
    ],
    "eksik": []
   }

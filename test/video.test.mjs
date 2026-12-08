@@ -215,7 +215,7 @@ test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yenide
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 7 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 8 } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
 });
@@ -342,4 +342,22 @@ test("🧮 yeni güven skoru: ağırlık yalnız eğitimde, sınama yalnız son 
   const src = html.match(/const csTxt = (C => \{[\s\S]*?\.join\(" · "\)\}`\]; \});/)?.[1]; assert.ok(src, "site csTxt yok");
   const csTxt = eval(src); for (const x of [C, V.compScore(mk(2400, false)), null]) assert.deepEqual(csTxt(x), V.fmtCs(x));
   const live = readFileSync(new URL("../bot/portfolio.mjs", import.meta.url), "utf8"); assert.ok(!live.includes("compScore"));   // canlı skor değişmedi
+});
+
+test("📅 aylık karne + piyasa ortamı: ay başına sonuç + SPY · ortam farkı haftalık eşli sınama · fazla getiri · site ikizi aynı metin", async () => {
+  const V = await import("../bot/video.mjs");
+  const h = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+  const ideas = Array.from({ length: 1500 }, (_, i) => { const day = Math.floor(i / 1500 * 400), d = new Date(Date.parse("2025-11-01") + day * 864e5).toISOString().slice(0, 10), up = Math.floor(day / 60) % 2 === 0;
+    return { d, ret: (up ? 0.02 : -0.03) + (h(i) - 0.5) * 0.04, spyR: (up ? 0.01 : -0.01), up200: up, vt: h(i + 5) < 0.3 ? ["dagitim"] : [] }; });
+  const M = V.moSplit(ideas);
+  assert.ok(M.mo.length >= 13 && M.mo[0].m === "2025-11" && M.mo[0].spy != null);
+  assert.ok(M.up200.y.avg > M.up200.n.avg && M.up200.ok === true, JSON.stringify(M.up200));   // ortam etkisi → kanıtlı
+  assert.equal(M.dag.ok, false);                                                                                  // rastgele etiket → kanıt yok
+  assert.equal(V.moSplit(ideas.slice(0, 30)), null);
+  const L = V.fmtMo(M); assert.match(L[0], /📅 Hisse AL aylık/); assert.equal(L.length, 1 + 8 + 2);
+  assert.match(L.at(-2), /SPY 200G üstü \+%\d.* ↔ altı −%.* ✓ kanıtlı/); assert.match(L.at(-1), /yalnız ölçüm, canlı sinyal değişmez/);
+  assert.match(V.fmtVkKarne({ split: {}, mo: M }), /🌡 Piyasa ortamı/);
+  const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  const src = html.match(/const moTxt = (M => \{[\s\S]*?canlı sinyal değişmez`\]; \});/)?.[1]; assert.ok(src, "site moTxt yok");
+  const moTxt = eval(src); for (const x of [M, V.moSplit(ideas.map(x => ({ ...x, spyR: null, up200: null })) ), null]) assert.deepEqual(moTxt(x), V.fmtMo(x));
 });
