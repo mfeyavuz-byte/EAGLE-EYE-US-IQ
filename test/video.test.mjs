@@ -215,7 +215,7 @@ test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yenide
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 5 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 6 } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
 });
@@ -322,4 +322,22 @@ test("🧩 güven bileşenleri: bileşen ve güven grubu kapıda (p + BH) · kal
   assert.match(t, /🧩 Güven skoru bileşenleri/); assert.match(t, /✓ Supertrend: \d+ /);
   const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
   for (const lab of Object.values(V.COMP)) assert.ok(html.includes(`"${lab}"`), `site bileşen etiketi yok: ${lab}`);
+});
+
+test("🧮 yeni güven skoru: ağırlık yalnız eğitimde, sınama yalnız son testte (plasebo + 3 dönem) · canlı değişmez · site ikizi aynı metin", async () => {
+  const V = await import("../bot/video.mjs");
+  const h = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };   // düzensiz (periyodik değil) test verisi
+  const mk = (n, good) => Array.from({ length: n }, (_, i) => { const al = h(i) < 0.4, al2 = h(i + 7) < 0.5;
+    return { d: `2026-${String(1 + Math.floor(i / n * 11)).padStart(2, "0")}-${String(1 + (i % 27)).padStart(2, "0")}`, conf: h(i + 3) < 0.3 ? 80 : 50,
+      comp: { SRSI: al ? "AL" : "SAT", MA: al2 ? "AL" : "NÖTR" }, ret: (good && al ? 0.02 : 0) + (h(i + 11) - 0.5) * 0.04 }; });
+  const C = V.compScore(mk(2400, true));
+  assert.ok(C.w.SRSI > 0.01 && Math.abs(C.w.MA) < 0.01, JSON.stringify(C.w)); assert.equal(C.ok, true); assert.ok(C.yeni.y.avg > C.yeni.n.avg && C.yeni.p <= 0.05);
+  assert.ok(C.te < C.tr && C.te >= 600);                                                     // son test ayrı (≈ 1/3)
+  assert.equal(V.compScore(mk(2400, false)).ok, false); assert.equal(V.compScore(mk(40, true)), null);
+  const L = V.fmtCs(C); assert.match(L[0], /🧮 Yeni güven skoru .*sınama yalnız son test .*✓ son testte kanıtlı — canlı skor onayınla değişir/); assert.match(L[1], /Ağırlıklar \(eğitim\): Stokastik RSI \+/);
+  assert.match(V.fmtVkKarne({ split: {}, cs: C }), /🧮 Yeni güven skoru/);
+  const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  const src = html.match(/const csTxt = (C => \{[\s\S]*?\.join\(" · "\)\}`\]; \});/)?.[1]; assert.ok(src, "site csTxt yok");
+  const csTxt = eval(src); for (const x of [C, V.compScore(mk(2400, false)), null]) assert.deepEqual(csTxt(x), V.fmtCs(x));
+  const live = readFileSync(new URL("../bot/portfolio.mjs", import.meta.url), "utf8"); assert.ok(!live.includes("compScore"));   // canlı skor değişmedi
 });

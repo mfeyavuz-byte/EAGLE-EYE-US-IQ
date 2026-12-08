@@ -332,7 +332,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "466874a"
    ],
    "test": [
     "🎯 kâr al mesajı"
@@ -347,13 +347,30 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "466874a"
    ],
    "test": [
     "💸 kâr atfı kırılımı"
    ],
    "canli": [
     "paper.attr.src"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 23,
+   "t": "2026-12-08",
+   "ozet": "Güven skoru yeniden kurulum: bileşen ağırlıkları eğitimde, ölçüm yalnız son testte",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🧮 yeni güven skoru"
+   ],
+   "canli": [
+    "vk.cs"
    ],
    "eksik": []
   }
