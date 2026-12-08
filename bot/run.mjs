@@ -593,9 +593,10 @@ export async function myPosStep(st, today) {
   if (!isOn(st.prefs, "pozisyon")) return;
   const vals = await myPosValues(st.mypos), live = await liveQuotes([...new Set(st.mypos.map(p => p.sym))]).catch(() => ({}));
   const toClose = ((await closeTsOf(today)) - Date.now()) / 60e3;
+  let TPS;                                                                              // 🎯 kâr al ölçümü (bot karnesi, bir kez)
   for (const p of st.mypos) {
     const S = freshPrice(live[p.sym], Date.now(), 5 * 60e3) ?? (await quoteNow(p.sym).catch(() => null))?.price;
-    for (const a of checkPos(p, { mid: vals[p.id], S, toCloseMin: toClose, today, earnD: vals["e:" + p.id] ?? null })) if (await sendTG(a.text)) (p.alerts ||= {})[a.key] = Date.now();
+    for (const a of checkPos(p, { mid: vals[p.id], S, toCloseMin: toClose, today, earnD: vals["e:" + p.id] ?? null, tp: TPS ??= tpStudy(st.optKarne || []) })) if (await sendTG(a.text)) (p.alerts ||= {})[a.key] = Date.now();
   }
 }
 // Açılış öncesi (09:00–09:25 NY, günde 1): en likit 400 hisse içinde ön piyasada en çok açılan 8 (Alpaca IEX canlı)

@@ -6,6 +6,7 @@
 //   tek hisse en çok MAX_POS. Çıkış: braket (stop/hedef) ya da 21 işlem günü dolunca pozisyon kapatılır.
 import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 import { alpacaEnabled } from "../data/alpaca.mjs";
+import { PAPER_SRC } from "./optpaper.mjs";   // döngüsel ama yalnız çağrı anında okunur
 
 const BASE = "https://paper-api.alpaca.markets";
 const HDR = () => ({ "APCA-API-KEY-ID": process.env.ALPACA_KEY_ID || "", "APCA-API-SECRET-KEY": process.env.ALPACA_SECRET_KEY || "", "content-type": "application/json" });
@@ -99,13 +100,19 @@ export function modelLedger(orders, pos = [], aim = new Set()) {
   return L;
 }
 // 💸 KÂR ATFI (#14): model başına toplam (gerçekleşen + açık) K/Z → en çok kaybettiren model ve toplam kaybın payı. Bütçe değişikliği yalnız öneri (onay).
-export function attrOf(L) {
+// #22: opsiyon kaynak kırılımı (rec = st.optRec, gerçekleşen) · kapatılmış kaynağın zararı ayrı → bütçe önerisi yalnız AÇIK kaynaklara bakar
+export const ATTR_SRC = { karne: "karne", gunici: "gün içi", diger: "straddle/eski" };
+export function attrOf(L, rec = null, on = { karne: PAPER_SRC.karne, gunici: PAPER_SRC.gunici, diger: PAPER_SRC.straddle }) {
   const by = Object.fromEntries(Object.keys(MODELS).filter(k => L?.[k]).map(k => [k, Math.round((L[k].pnl || 0) + (L[k].unreal || 0))]));
-  const loss = Object.values(by).filter(v => v < 0).reduce((s, v) => s + v, 0), w = Object.entries(by).sort((a, b) => a[1] - b[1])[0];
-  return Object.keys(by).length ? { by, tot: Object.values(by).reduce((s, v) => s + v, 0), worst: w && w[1] < 0 ? w[0] : null, share: w && w[1] < 0 && loss < 0 ? +(w[1] / loss).toFixed(3) : null } : null;
+  if (!Object.keys(by).length) return null;
+  const src = by.opsiyon != null && rec?.by ? Object.fromEntries(Object.keys(ATTR_SRC).filter(k => rec.by[k]?.n).map(k => [k, { v: Math.round(rec.by[k].pnl || 0), off: !on[k] }])) : null;
+  const closed = Object.values(src || {}).filter(x => x.off).reduce((s, x) => s + x.v, 0), act = { ...by, ...(src ? { opsiyon: by.opsiyon - closed } : {}) };
+  const loss = Object.values(act).filter(v => v < 0).reduce((s, v) => s + v, 0), w = Object.entries(act).sort((a, b) => a[1] - b[1])[0];
+  return { by, tot: Object.values(by).reduce((s, v) => s + v, 0), ...(src && Object.keys(src).length ? { src } : {}), worst: w && w[1] < 0 ? w[0] : null, share: w && w[1] < 0 && loss < 0 ? +(w[1] / loss).toFixed(3) : null };
 }
-export const fmtAttr = A => { if (!A) return ""; const u = v => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US")}`;
-  return `💸 Kâr atfı (gerçekleşen + açık): ${Object.entries(A.by).map(([k, v]) => `${MODELS[k]} ${u(v)}`).join(" · ")} · toplam ${u(A.tot)}${A.worst ? ` → en çok kaybettiren ${MODELS[A.worst]} (kaybın %${Math.round(A.share * 100)}'i) — bütçe kısma önerisi, değişiklik onayınla` : " → kaybettiren model yok"}`; };
+export const fmtAttr = A => { if (!A) return ""; const u = v => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US")}`, S = Object.entries(A.src || {});
+  const sx = k => (k === "opsiyon" && S.length ? ` (${[S.filter(([, x]) => !x.off).map(([s, x]) => `${ATTR_SRC[s]} ${u(x.v)}`).join(" · "), S.some(([, x]) => x.off) ? `kapatıldı: ${S.filter(([, x]) => x.off).map(([s, x]) => `${ATTR_SRC[s]} ${u(x.v)}`).join(" · ")}` : ""].filter(Boolean).join(" · ")})` : "");
+  return `💸 Kâr atfı (gerçekleşen + açık): ${Object.entries(A.by).map(([k, v]) => `${MODELS[k]} ${u(v)}${sx(k)}`).join(" · ")} · toplam ${u(A.tot)}${A.worst ? ` → ${S.length ? "açık kaynaklarda " : ""}en çok kaybettiren ${MODELS[A.worst]} (kaybın %${Math.round(A.share * 100)}'i) — bütçe kısma önerisi, değişiklik onayınla` : ` → ${S.length ? "açık kaynaklarda " : ""}kaybettiren model yok`}`; };
 export const fmtLedger = (L, usd = v => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US")}`) => Object.entries(MODELS).filter(([k]) => L?.[k]).map(([k, lab]) => { const g = L[k];
   return `${lab}: ${g.n} işlem${g.n ? ` · isabet %${Math.round(g.win / g.n * 100)} · gerçekleşen ${usd(g.pnl)}${g.ret != null ? ` (${g.ret >= 0 ? "+" : "−"}%${Math.abs(g.ret * 100).toFixed(1)})` : ""}` : ""} · açık ${usd(g.unreal)}`; });
 // Boyut (adet): hesabın risk payı ÷ hisse başı risk, en çok maxPos·equity değerinde
@@ -166,7 +173,7 @@ export async function paperSummary(st) {
   const m = st.paperM, mu = st.paperMu, T = st.paperTier, pc = v => `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`;   // site ile aynı
   if (m) L.push(`📏 Hesap toplamı (3 model) ${m.n} gün: getiri ${pc(m.ret)} ↔ risksiz ${pc(m.rf)} (faiz üstü ${pc(m.ex)}) · Sharpe ${m.sharpe ?? "—"} · Sortino ${m.sortino ?? "—"}${m.n < 60 ? " (erken: < 60 gün)" : ""} · en büyük düşüş ${pc(m.mdd)}${m.roc != null ? ` · kullanılan sermayeye göre ${pc(m.roc)}` : ""}`);
   for (const x of fmtLedger(st.paperL)) L.push(`📒 ${x}`);
-  if (st.paperL) { const a = fmtAttr(attrOf(st.paperL)); if (a) L.push(a); }
+  if (st.paperL) { const a = fmtAttr(attrOf(st.paperL, st.optRec)); if (a) L.push(a); }
   if (st.optRec) { const { fmtRecon, fmtReconBy, fmtFill } = await import("./optpaper.mjs"); for (const x of [fmtFill(st.optRec), fmtReconBy(st.optRec), fmtRecon(st.optRec)]) if (x) L.push(x); }   // karne ↔ paper kontrat bazında
   if (mu?.n || T || st.paperBk?.n) L.push([mu?.n ? `⚙️ dolum kayması ≤ %1: %${Math.round(mu.ok / mu.n * 100)} (${mu.n} işlem)` : "", st.paperBk?.n ? `🧷 braket açık %${Math.round(st.paperBk.ok / st.paperBk.n * 100)} (${st.paperBk.n} pozisyon${st.paperBk.ok < st.paperBk.n && st.paperBk.st != null ? `; stoplu ${st.paperBk.st} · hedefli ${st.paperBk.tp}` : ""})` : "", T ? `🪜 kademe ${["küçült ×0.5", "normal ×1", "büyüt ×1.5"][T.tier]}${T.n < 30 ? ` (${T.n}/30 sonuç)` : ""}` : ""].filter(Boolean).join(" · "));
   return L.join("\n");

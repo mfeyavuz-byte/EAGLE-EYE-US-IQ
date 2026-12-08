@@ -279,3 +279,35 @@ test("🧰 canlı durum aracı: --bekle + --istek tek komut, istek raporunu test
   assert.ok(L.includes('ISTEK = process.argv.includes("--istek")') && L.includes('execSync("node tools/istek.mjs rapor --test"'));
   assert.ok(K.includes("--bekle <kısa sha>") && K.includes("--istek"));
 });
+
+test("🎯 kâr al mesajı: tutmak anlamlı iyiyse satış tavsiyesi yok (ℹ + rakam) · anlamlı değil/ölçüm yok → eski tavsiye · stop aynı", async () => {
+  const { judge } = await import("../bot/optwatch.mjs");
+  const o = { sym: "A", K: 100, dir: "C", exp: "2026-12-31", prem: 4, target: 110, stop: 95, al: {} };
+  const bad = { n: 29, hold: 1.9452, tp100: 0.4675, half50: 1.0738, pb: { tp100: { d: -1.48, lo: -1.86, hi: -0.02 }, half50: { d: -0.87, lo: -0.95, hi: -0.59 } } };
+  const t1 = judge(o, { v: 6.2, S: 104, today: "2026-11-20", tp: bad }).alerts[0], t2 = judge(o, { v: 8.5, S: 106, today: "2026-11-20", tp: bad }).alerts[0];
+  assert.equal(t1.key, "t1"); assert.match(t1.text, /ℹ️ ölçümde tutmak daha iyi \(29 işlem: tut \+%195 ↔ \+%50'de yarısını sat \+%107\) — satış tavsiyesi yok, stop aynı/); assert.doesNotMatch(t1.text, /satmayı düşün/);
+  assert.equal(t2.key, "t2"); assert.match(t2.text, /tut \+%195 ↔ \+%100'de sat \+%47/); assert.doesNotMatch(t2.text, /en az yarısını sat/);
+  const mixed = { ...bad, pb: { tp100: { d: 0.1, lo: -0.2, hi: 0.4 }, half50: { d: 0.3, lo: 0.1, hi: 0.5 } } };    // şans payında / kâr al iyi → eski tavsiye
+  assert.match(judge(o, { v: 6.2, S: 104, today: "2026-11-20", tp: mixed }).alerts[0].text, /yarısını satmayı düşün/);
+  assert.match(judge(o, { v: 8.5, S: 106, today: "2026-11-20" }).alerts[0].text, /en az yarısını sat/);
+  assert.match(judge(o, { v: 1.9, S: 97, today: "2026-11-20", tp: bad }).alerts.map(a => a.text).join(), /zarar büyüyor/);
+  const { checkPos } = await import("../bot/mypos.mjs");                                   // kendi pozisyon uyarısı da aynı ölçümle (eşlenik)
+  const p = { sym: "SPY", K: 728, type: "C", exp: "2026-12-31", px: 4, alerts: {} };
+  assert.match(checkPos(p, { mid: 6.2, S: 730, today: "2026-11-20", tp: bad }).find(a => a.key === "t1").text, /ℹ️ ölçümde tutmak daha iyi/);
+  assert.match(checkPos(p, { mid: 8.2, S: 730, today: "2026-11-20" }).find(a => a.key === "tp").text, /en az yarısını sat/);
+});
+
+test("💸 kâr atfı kırılımı: kapatılmış opsiyon kaynağı ayrı · bütçe önerisi yalnız açık kaynaklar · site ikizi birebir aynı metin", async () => {
+  const { attrOf, fmtAttr } = await import("../bot/paper.mjs");
+  const L = { hisse: { pnl: -1400, unreal: -57 }, opsiyon: { pnl: -2992, unreal: -1500 } }, rec = { by: { gunici: { n: 13, pnl: -3147 }, karne: { n: 4, pnl: 1885 }, diger: { n: 2, pnl: -1730 } } };
+  const A = attrOf(L, rec, { karne: true, gunici: false, diger: false });
+  assert.equal(A.worst, "hisse"); assert.equal(A.tot, -5949);
+  const t = fmtAttr(A);
+  assert.match(t, /Opsiyon −\$4,492 \(karne \+\$1,885 · kapatıldı: gün içi −\$3,147 · straddle\/eski −\$1,730\)/);
+  assert.match(t, /→ açık kaynaklarda en çok kaybettiren Hisse AL \(kaybın %100'i\) — bütçe kısma önerisi, değişiklik onayınla/);
+  assert.equal(attrOf(L, null).worst, "opsiyon");                                                     // kırılım yoksa eski davranış
+  const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  const src = html.match(/const attrTxt = (A => \{[\s\S]*?kaybettiren model yok`\}`; \});/)?.[1]; assert.ok(src, "site attrTxt yok");
+  const attrTxt = eval(src);
+  for (const x of [A, attrOf(L, null), attrOf({ m10: { pnl: 10, unreal: 0 } }), attrOf(L, rec, { karne: true, gunici: true, diger: true })]) assert.equal(attrTxt(x), fmtAttr(x));
+});

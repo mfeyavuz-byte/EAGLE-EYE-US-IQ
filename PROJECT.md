@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-08** — Tutmak anlamlı iyiyken +%50/+%100 mesajı satış tavsiyesi vermez (ℹ + rakam, kendi pozisyonlarda da); kâr atfında kapatılmış opsiyon kaynakları ayrı, bütçe önerisi yalnız açık kaynaklar; site ikizi testle aynı
 - **2026-12-08** — Güven skoru 10 bileşen + kalibrasyon notu; opsiyon kaynak kapısı (p+BH) ve kâr al↔tut eşli bootstrap; paper kâr atfı + model eğrisi; site gün içi kurulum kartı; haftalık istek karnesi; ani hareket 30 sonuç sorusu + /ani kapat|ac (gölge ölçüm); live.mjs --istek; insider doğrulandı
 - **2026-12-08** — Eşlenik denetimi: site bhK = gate.bhKeys (test), ortak metinler testte, son test vetosu v3 listede de, sıfır toplam p ✓, live.mjs dağıtım metni
 - **2026-12-08** — Codex denetimi: limitOf tavan %3 + 422 kaba adım + dolum izleme · gate p + Benjamini-Hochberg (vk/zs/emtia) · son test vetosu (setupTeOk/modelTeOk, setups v4) · kararlılık etiketi · opsiyon testi sınır satırı · istek defteri (tools/istek.mjs, bot/istek.mjs, yayinla ISTEK zorunlu, /durum + site uyum puanı, hook'lar)

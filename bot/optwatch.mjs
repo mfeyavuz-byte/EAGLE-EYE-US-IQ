@@ -17,13 +17,16 @@ export function exitValue(o, ch) {
   return Math.max(0, (c.bid + c.ask) / 2 - 0.3 * (c.ask - c.bid));
 }
 // Saf karar: açık fikir + güncel değer/hisse → { close?: "HEDEF"|"STOP", alerts: [{ key, text }] }
-export function judge(o, { v, S, today, earnD = null }) {
+// 🎯 #21: kâr al mesajı ölçüme bağlı — varyant tutmaktan ANLAMLI kötüyse (eşli bootstrap hi < 0) satış tavsiyesi yerine ℹ bilgi + rakamlar.
+// Anlamlı değilse ya da ölçüm yoksa eski tavsiye; ölçüm tersine dönerse kendiliğinden eski metne döner. Stop / vade / bilanço uyarıları aynı.
+export const tpNote = (tp, k, lab) => { const b = tp?.pb?.[k]; return b && b.hi < 0 ? `ℹ️ ölçümde tutmak daha iyi (${tp.n} işlem: tut ${P(tp.hold)} ↔ ${lab} ${P(tp[k])}) — satış tavsiyesi yok, stop aynı` : null; };
+export function judge(o, { v, S, today, earnD = null, tp = null }) {
   const out = [], al = o.al || {}, r = v != null ? v / o.prem - 1 : null, name = `${o.sym} ${o.K}${o.dir} ${dd(o.exp)}`, rt = r != null ? `prim ${P(r)} ($${v.toFixed(2)}, giriş $${o.prem})` : "";
   const up = o.dir !== "P";
   if (S > 0 && o.target && (up ? S >= o.target : S <= o.target)) return { close: "HEDEF", alerts: [{ key: "x", text: `🎯 ${name} — ${o.sym} hedefte (${S.toFixed(2)}) · ${rt} → KAPAT (fikir kapandı)` }] };
   if (S > 0 && o.stop && (up ? S <= o.stop : S >= o.stop)) return { close: "STOP", alerts: [{ key: "x", text: `🛑 ${name} — ${o.sym} stopta (${S.toFixed(2)}) · ${rt} → KAPAT (fikir kapandı)` }] };
-  if (r != null && r >= OW.TP2 && !al.t2) out.push({ key: "t2", text: `🚀 ${name} — ${rt} → en az yarısını sat, kalanında stopu girişe çek` });
-  else if (r != null && r >= OW.TP1 && !al.t1) out.push({ key: "t1", text: `✅ ${name} — ${rt} → yarısını satmayı düşün` });
+  if (r != null && r >= OW.TP2 && !al.t2) { const n = tpNote(tp, "tp100", "+%100'de sat"); out.push({ key: "t2", text: n ? `🚀 ${name} — ${rt} · ${n}` : `🚀 ${name} — ${rt} → en az yarısını sat, kalanında stopu girişe çek` }); }
+  else if (r != null && r >= OW.TP1 && !al.t1) { const n = tpNote(tp, "half50", "+%50'de yarısını sat"); out.push({ key: "t1", text: n ? `✅ ${name} — ${rt} · ${n}` : `✅ ${name} — ${rt} → yarısını satmayı düşün` }); }
   if (r != null && r <= OW.SL && !al.sl) out.push({ key: "sl", text: `⚠️ ${name} — ${rt} → zarar büyüyor, hisse stopunu kontrol et` });
   const dte = (Date.parse(o.exp) - Date.parse(today)) / 864e5;
   if (dte <= OW.DTE_WARN && dte >= 0 && !al.dt && (Date.parse(o.exp) - Date.parse(o.d || today)) / 864e5 > 14) out.push({ key: "dt", text: `⏳ ${name} — vadeye ${Math.round(dte)} gün: zaman kaybı hızlanıyor${rt ? " · " + rt : ""}` });
@@ -35,13 +38,14 @@ export async function watchIdeas(book, today, deps) {
   const open = (book || []).filter(o => !o.res), late = (book || []).filter(o => o.res && o.pq && !o.pc && o.pcD !== today && o.end && (Date.parse(today) - Date.parse(o.end)) / 864e5 <= 5);   // paper pozisyonu kapat (günde bir dene)
   if (!open.length && !late.length) return [];
   const px = await deps.live([...new Set(open.map(o => o.sym))]).catch(() => ({})), cache = {}, lines = [];
+  const TP = tpStudy(book, deps.now ?? Date.now());                                     // 🎯 kâr al mesajı için güncel ölçüm
   const chOf = async o => (cache[o.sym + o.exp] ??= await deps.chain(o.sym, expTsOf(o.exp)).catch(() => null));
   for (const o of late) { o.pcD = today; if ((await deps.paperClose(o.occ).catch(() => null))?.id) o.pc = 1; }   // gerçek değer SONRAKİ günün zincirinden YAZILMAZ (çıkış anı değil)
   for (const o of open) {
     const ch = await chOf(o), v = exitValue(o, ch), S = px[o.sym] ?? ch?.quote?.price ?? null;
     if (v != null) { const r = +(v / o.prem - 1).toFixed(4); o.mk = { ts: deps.now ?? Date.now(), v: +v.toFixed(2), r }; o.peak = Math.max(o.peak ?? r, r); }
     const ed = ch?.quote?.earningsTs ? new Date(ch.quote.earningsTs * 1e3).toISOString().slice(0, 10) : null;
-    const j = judge(o, { v, S, today, earnD: ed });
+    const j = judge(o, { v, S, today, earnD: ed, tp: TP });
     if (j.close) { o.res = j.close; o.end = today; o.Sx = S; o.ret = o.rret = v != null ? +(v / o.prem - 1).toFixed(4) : null; if (v != null) o.rk = "an"; if (o.pq && (await deps.paperClose(o.occ).catch(() => null))?.id) o.pc = 1; }
     if (o.shadow) continue;                                                        // gölge kayıt: yalnız ölçüm, uyarı yok
     for (const a of j.alerts) { (o.al ||= {})[a.key] = 1; lines.push(a.text); }

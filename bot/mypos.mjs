@@ -1,6 +1,7 @@
 // SENİN POZİSYONLARIN — "/aldim SPY 728C 4.50" ile eklenir; bot seans boyunca (~10 dk'da bir) izler ve TEK SEFERLİK uyarı atar:
 //   🛑 prim −%50 · ✅ prim +%100 · 🎯/🛑 dayanak hedef/stop (girdiysen) · ⏰ vade bugün, kapanışa ≤ 30 dk · ⏰ vadeye 1 gün.
 // Komutlar: /aldim SEMBOL STRIKE(C|P) [VADE gg.aa] FİYAT [ADET] [hedef X] [stop Y] · /sattim SEMBOL STRIKE(C|P) [FİYAT] · /pozisyonlarim
+import { tpNote } from "./optwatch.mjs";
 export const MP = { SL: -0.5, TP: 1.0, TP1: 0.5, DTE_WARN: 7, EXP_WARN_MIN: 30 };
 
 // Tarih: "04.12" / "4.12" / "12-04" / "2026-12-04" → ISO (yıl: bugünden sonraki ilk uygun)
@@ -44,12 +45,12 @@ export function parseBuy(args, today) {
 }
 
 // Saf karar: { mid (opsiyon), S (dayanak), toCloseMin, today } → yeni uyarılar [{ key, text }]
-export function checkPos(p, { mid, S, toCloseMin = 999, today, earnD = null }) {
+export function checkPos(p, { mid, S, toCloseMin = 999, today, earnD = null, tp = null }) {   // tp: bot opsiyon karnesi kâr al ölçümü (#21, eşlenik)
   const out = [], al = p.alerts || {}, name = `${p.sym} ${p.K}${p.type}${p.exp ? " " + p.exp.slice(8, 10) + "." + p.exp.slice(5, 7) : ""}`;
   const ret = mid > 0 ? mid / p.px - 1 : null, rt = ret != null ? `prim ${ret >= 0 ? "+" : "−"}%${Math.abs(Math.round(ret * 100))} ($${mid.toFixed(2)}, giriş $${p.px})` : "";
   if (ret != null && ret <= MP.SL && !al.sl) out.push({ key: "sl", text: `🛑 ${name} — ${rt} → KAPAT` });
-  if (ret != null && ret >= MP.TP && !al.tp) out.push({ key: "tp", text: `✅ ${name} — ${rt} → en az yarısını sat` });
-  else if (ret != null && ret >= MP.TP1 && !al.t1) out.push({ key: "t1", text: `✅ ${name} — ${rt} → yarısını satmayı düşün` });
+  if (ret != null && ret >= MP.TP && !al.tp) { const n = tpNote(tp, "tp100", "+%100'de sat"); out.push({ key: "tp", text: `✅ ${name} — ${rt}${n ? " · " + n : " → en az yarısını sat"}` }); }
+  else if (ret != null && ret >= MP.TP1 && !al.t1) { const n = tpNote(tp, "half50", "+%50'de yarısını sat"); out.push({ key: "t1", text: `✅ ${name} — ${rt}${n ? " · " + n : " → yarısını satmayı düşün"}` }); }
   const dte = p.exp ? (Date.parse(p.exp) - Date.parse(today)) / 864e5 : null;
   if (dte != null && dte > 0 && dte <= MP.DTE_WARN && !al.dt) out.push({ key: "dt", text: `⏳ ${name} — vadeye ${Math.round(dte)} gün: zaman kaybı hızlanıyor${rt ? " · " + rt : ""}` });
   if (earnD && p.exp && earnD >= today && earnD <= p.exp && !al.er) out.push({ key: "er", text: `💼 ${name} — bilanço ${earnD.slice(8, 10)}.${earnD.slice(5, 7)} (vadeden önce): oynaklık çöküşü riski${rt ? " · " + rt : ""}` });

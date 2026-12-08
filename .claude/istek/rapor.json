@@ -170,7 +170,7 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "🧩 güven bileşenleri"
@@ -187,7 +187,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "🧪 kaynak kapısı"
@@ -204,7 +204,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "🎯 çıkış ölçümü"
@@ -221,7 +221,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "💸 kâr atfı"
@@ -238,7 +238,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "📋 haftalık istek"
@@ -253,7 +253,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "🧪 kurulum listesi sitede"
@@ -270,7 +270,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "🔕 ani hareket sorusu"
@@ -285,7 +285,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "📈 model eğrisi"
@@ -302,7 +302,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [
     "🧰 canlı durum aracı"
@@ -317,11 +317,43 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "9f25fcb"
    ],
    "test": [],
    "canli": [
     "ins"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 21,
+   "t": "2026-12-08",
+   "ozet": "Opsiyon kâr al mesajları ölçüme göre: satış tavsiyesi değil ℹ bilgi + tut ↔ kâr al rakamları",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🎯 kâr al mesajı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 22,
+   "t": "2026-12-08",
+   "ozet": "Kâr atfı: opsiyon kaynak kırılımı, kapalı kaynak ayrı, bütçe önerisi yalnız açık kaynaklar",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "💸 kâr atfı kırılımı"
+   ],
+   "canli": [
+    "paper.attr.src"
    ],
    "eksik": []
   }
