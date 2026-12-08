@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-08** — Telegram /kural: iki ölçümde tutarsız kural ⏸ ile gösterilir (site zaten gösteriyordu). İstek defteri / açık konular güncellendi (vkbf canlıda, gösterge farkı çözüldü).
 - **2026-12-08** — Geriye dönük sonuç art arda iki koşuda aynı yönde değilse vk kuralı canlıya girmez / onay sorusu gelmez (⏸, Telegram /egitim + site). Onay silinmez; tutarlı olunca kendiliğinden geri gelir. gapdown (v2 +%2.77 ↔ v3 −%1.92) bir sonraki koşuya kadar bekler.
 - **2026-12-08** — İki ölçüm tutarlılığı (`vkStable`/`bfDir`/`bfKey`, `st.vkBfPrev`): geriye dönük kanıtı koşudan koşuya yön değiştiren vk kuralı canlıya girmez / sorulmaz (⏸ vk.wait); onay silinmez. Kök: gapdown v2 +%2.77 ↔ v3 −%1.92 (aynı kod).
 - **2026-12-07** — Paper opsiyon turları kaynağa ayrılır: opsiyon karnesi · gün içi (ani hareket / kurulum) · diğer (straddle / eski) — isabet, ort, K/Z. 19 turun 15'i karne dışıydı; kayıp kaynağı görünür.
@@ -65,4 +66,4 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 ## Bilinen açık konular
 - Dağıtım günü rejimi: eşik 5/6/7 → son 1 yılın %71/%59/%44 günü temkin; geriye dönük seçim 6 (takip günü silmesi etkisiz). Olumsuz kural yalnız karne + onayla canlı.
 - Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
-- İndikatör farkı (TradingView): formüller Wilder/standart; fark çoğunlukla veri kaynağı (IEX tek borsa, düzeltilmiş mum) — örnekle doğrulanmalı.
+- İndikatör farkı (TradingView): ÇÖZÜLDÜ — tools/indcheck.mjs 9 hisse birebir (RSI/MACD/ADX/BB/SMA); bilinen fark ATR (basit ↔ Wilder), Stoch RSI %K=1

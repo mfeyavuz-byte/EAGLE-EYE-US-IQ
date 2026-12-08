@@ -50,7 +50,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ⏳ PANEL_KEY secret kullanıcı ekleyecek (eklenene kadar yayın düz)
 - ✅ 2026-12-07 İndikatör farkı TradingView: tools/indcheck.mjs (BIST'ten) — 9 hisse RSI · MACD · sinyal · ADX · Bollinger · SMA50/200 birebir; bilinen fark ATR (basit ↔ Wilder), Stoch RSI %K=1, MFI hacim
 - ⏳ Ani hareket — kenar yok: geniş stop gürültü stoplarını bitirdi (research/burst.mjs, 7 gün: eski stop 4/17 ↔ yeni 1/17) ama 30 dk'da 0/17 hedef (ort. −0.09R). Düzeltme: karne ZATEN birleşik Yahoo 1 dk ile sonuçlanıyor (IEX stop hipotezi yanlıştı); açık fark canlı GİRİŞ fiyatı (IEX) → her fikirde `dS` ölçülüyor (karne '🔍 Giriş farkı'). 0.3R üstü çıkarsa giriş verisi değişikliği önerilecek
-- ⏳ Geriye dönük eğitim ölçümü (vkbf) canlıya yüklenmedi (12-06'dan beri): iş artık veri yoksa/yazamazsa KIRMIZI biter, site/cd nedeni gösterir (vk.bfSt) — push sonrası kök doğrulanacak
+- ✅ 2026-12-08 Geriye dönük eğitim ölçümü canlıda (v3, 6443 fikir): kök = başarısız gün işareti + eski biçim; plasebo/3 dönem/eşli bootstrap dolu, iki ölçüm tutarlılığı kapısı
 - 💤 Sonraya: New Money özellikleri (tema, hareketliler, takvim, akış, içeriden alım) — çoğu Piyasa'da var; içeriden alım (insider) yok
 
 - ✅ 2026-12-06 Sekme içi başlıklar US IQ yazısı (900) + Her Kelime Büyük (🔒 başlık kilidi) · endeks/metal grafikleri 1G 1H 1A 3A YTD 1Y 3Y 5Y 10Y 15Y (ixh.json 15 yıl haftalık)

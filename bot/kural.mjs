@@ -53,8 +53,8 @@ export function ruleCmd(st, args, M) {
     st.ruleOff = [...off]; st.ruleOn = [...on];
     return { changed: true, msg: close ? `⛔ ${RULE_LBL[k]} kapatıldı — karne ölçmeye devam eder · geri açmak: /kural ${k} ac` : `✅ ${RULE_LBL[k]} onaylandı — karne kanıtı sürdükçe canlı (kanıt düşerse kendiliğinden ℹ️ · canlıda son 20 sonuç ters dönerse ↩️ geri alınır)` };
   }
-  const live = new Set([...(M?.zs?.live || []), ...(M?.vk?.live || [])]), pend = new Set([...(M?.zs?.pend || []), ...(M?.vk?.pend || [])]);
-  const row = c => `${off.has(c) ? "⛔" : live.has(c) ? "✅" : pend.has(c) ? "🔔" : "ℹ️"} ${c} — ${RULE_LBL[c]}`;
-  return { changed: false, msg: ["🎛️ KURALLAR (✅ canlı · 🔔 kanıtlandı, onayın bekleniyor · ⛔ kapalı · ℹ️ ölçülüyor)", "♟ Sıfır Toplam", ...Object.keys(ZS_RULES).map(row),
+  const live = new Set([...(M?.zs?.live || []), ...(M?.vk?.live || [])]), pend = new Set([...(M?.zs?.pend || []), ...(M?.vk?.pend || [])]), wait = new Set(M?.vk?.wait || []);
+  const row = c => `${off.has(c) ? "⛔" : live.has(c) ? "✅" : pend.has(c) ? "🔔" : wait.has(c) ? "⏸" : "ℹ️"} ${c} — ${RULE_LBL[c]}`;
+  return { changed: false, msg: ["🎛️ KURALLAR (✅ canlı · 🔔 kanıtlandı, onayın bekleniyor · ⏸ kanıt iki ölçümde tutarsız · ⛔ kapalı · ℹ️ ölçülüyor)", "♟ Sıfır Toplam", ...Object.keys(ZS_RULES).map(row),
     "🎓 Trade Motoru Eğitimi", ...Object.keys(VK_RULES).map(row), "Kullanım: /kural KOD kapat · /kural KOD ac"].join("\n") };
 }
