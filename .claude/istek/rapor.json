@@ -61,7 +61,7 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "8632985"
    ],
    "test": [
     "🚦 paper kapıları + limit giriş"
@@ -78,7 +78,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "8632985"
    ],
    "test": [
     "🛑 son test vetosu"
@@ -93,7 +93,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "8632985"
    ],
    "test": [
     "📒 çoklu deneme düzeltmesi"
@@ -110,7 +110,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "8632985"
    ],
    "test": [
     "⏸ iki ölçüm tutarlılığı"
@@ -125,7 +125,7 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "8632985"
    ],
    "test": [
     "📋 istek zinciri"
