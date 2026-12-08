@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-08** — Codex denetimi: limitOf tavan %3 + 422 kaba adım + dolum izleme · gate p + Benjamini-Hochberg (vk/zs/emtia) · son test vetosu (setupTeOk/modelTeOk, setups v4) · kararlılık etiketi · opsiyon testi sınır satırı · istek defteri (tools/istek.mjs, bot/istek.mjs, yayinla ISTEK zorunlu, /durum + site uyum puanı, hook'lar)
 - **2026-12-08** — Karne 9 sonuç %11 isabet −0,89R (dayanak fiyatı); mesaj + bildirim + ölçüm sürer
 - **2026-12-08** — Gün içi/straddle sanal emri kapalı (kanıt yok), limit giriş, ↕ ters yön, ✓✗✓ dönem, saatlik grafik geçmişi, açılış öncesi ℹ, kaynak eğrisi, emtia gate v2, dağıtım temkin düzeltmesi
 - **2026-12-08** — Telegram /kural: iki ölçümde tutarsız kural ⏸ ile gösterilir (site zaten gösteriyordu). İstek defteri / açık konular güncellendi (vkbf canlıda, gösterge farkı çözüldü).

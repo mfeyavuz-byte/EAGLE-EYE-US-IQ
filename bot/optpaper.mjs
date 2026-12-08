@@ -28,9 +28,13 @@ export const orderId = id => String(id).replace(/[^A-Za-z0-9-]/g, "-").slice(0, 
 // 🚦 PAPER KAPILARI (2026-12-08, kullanıcı onayı): kaynak kanıtsızsa sanal hesapta emir YOK — sinyal / mesaj aynen sürer
 // gün içi (ani hareket / kurulum): paper 13 işlem 0 isabet −$3.147, karne −0.89R · bilanço straddle: 2 işlem −$1.730, geriye dönük test sonucu makinece okunmuyor
 export const PAPER_SRC = { karne: true, gunici: false, straddle: false };
-// Giriş fiyatı tavanı: piyasa emri yerine fikir primi + %1 limit (opsiyon adımı: < $3 → 0.05, üstü 0.10 yukarı) — ölçülen giriş kayması +%3.9
-export const OPT_LIM = 0.01;
-export const limitOf = prem => { const x = prem * (1 + OPT_LIM), t = x < 3 ? 0.05 : 0.1; return +(Math.ceil(x / t - 1e-9) * t).toFixed(2); };
+// Giriş fiyatı tavanı (Codex denetimi 2026-12-08 düzeltmesi): eski kaba adım ($0.05 yukarı) düşük primde +%25'e çıkıyordu ($0.20 → $0.25).
+// Hedef prim +%1, TAVAN prim +%3: adıma yukarı yuvarlama tavanı aşarsa adıma AŞAĞI yuvarlanır (dolmayabilir — dolmayan emir izlenir, kovalanmaz).
+// İlk deneme kuruş adımı (penny programı: < $3 → 0.01, üstü 0.05); borsa reddederse (422) kaba adımla (0.05 / 0.10) bir kez daha.
+export const OPT_LIM = 0.01, OPT_LIM_MAX = 0.03;
+export const tickOf = (x, coarse = false) => (coarse ? (x < 3 ? 0.05 : 0.1) : x < 3 ? 0.01 : 0.05);
+export const limitOf = (prem, coarse = false) => { const t = tickOf(prem, coarse), up = Math.ceil(prem * (1 + OPT_LIM) / t - 1e-9) * t, cap = prem * (1 + OPT_LIM_MAX);
+  return +(up <= cap + 1e-9 ? up : Math.max(t, Math.floor(cap / t + 1e-9) * t)).toFixed(2); };
 export async function paperBuy(occ, prem, id, qtyIn = null) {
   if (!optPaperEnabled() || !occ) return null;
   const qty = qtyIn ?? paperQty(prem);
@@ -38,9 +42,11 @@ export async function paperBuy(occ, prem, id, qtyIn = null) {
   const cash = await freeCash().catch(() => 0);                                           // alım gücü tavanı: marjine ve bekleyen emre girme
   if (cash < qty * prem * 100) { console.log(`[Opsiyon paper] ${occ}: nakit yetersiz ($${Math.round(cash)}), alınmadı`); return null; }
   paperState.lastErr = null;
-  const o = await call("POST", "/v2/orders", { symbol: occ, qty: String(qty), side: "buy", ...(prem > 0 ? { type: "limit", limit_price: String(limitOf(prem)) } : { type: "market" }), time_in_force: "day", client_order_id: orderId(id) });
-  if (o?.id) { paperState.est[o.id] = qty * prem * 100; console.log(`[Opsiyon paper] AL ${occ} ×${qty}`); }
-  return o?.id ? { id: o.id, qty } : null;
+  const body = lim => ({ symbol: occ, qty: String(qty), side: "buy", ...(lim ? { type: "limit", limit_price: String(lim) } : { type: "market" }), time_in_force: "day", client_order_id: orderId(id) });
+  let lim = prem > 0 ? limitOf(prem) : null, o = await call("POST", "/v2/orders", body(lim));
+  if (!o?.id && lim && /^422/.test(paperState.lastErr || "") && limitOf(prem, true) !== lim) { lim = limitOf(prem, true); paperState.lastErr = null; o = await call("POST", "/v2/orders", body(lim)); }   // adım reddi → kaba adım
+  if (o?.id) { paperState.est[o.id] = qty * (lim || prem) * 100; console.log(`[Opsiyon paper] AL ${occ} ×${qty}${lim ? ` limit $${lim} (prim $${prem})` : ""}`); }
+  return o?.id ? { id: o.id, qty, lim } : null;
 }
 
 // Emrin dolum fiyatı (dolmadıysa null) — kayma ölçümü için
@@ -106,6 +112,13 @@ const SRC = { karne: "opsiyon karnesi", gunici: "gün içi (ani hareket / kurulu
 export const fmtReconBy = r => (r?.by && Object.keys(r.by).length ? `🧾 Paper opsiyon kaynağa göre: ${Object.entries(r.by).map(([k, g]) => `${SRC[k]} ${g.n} işlem · isabet %${Math.round(g.win / g.n * 100)} · ort ${P0(g.ret)} · ${g.pnl >= 0 ? "+" : "−"}$${Math.abs(g.pnl)}`).join(" | ")}` : "");
 export const fmtRecon = r => (r?.n ? `🔍 Karne ↔ paper (${r.n} eşleşen opsiyon): paper ort ${P0(r.pr)} ↔ karne ${r.krn ? `${P0(r.kr)} (${r.krn} gerçek fiyatlı)` : "—"}${r.km != null ? ` · model ${P0(r.km)}` : ""} · giriş kayması ${P0(r.es)}${r.xg != null ? ` · çıkış farkı ${P0(r.xg)}` : ""}${r.gec ? ` · ${r.gec} geç kapanış` : ""}` : "");
 const P0 = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(0)}`);
+// 🎯 Limit giriş dolumu (kapanmış opsiyon ALIM emirleri): dolan / dolmayan (iptal / süre doldu) · dolum fiyatı ↔ limit (limit altı dolum = kazanç)
+const OCC = /^[A-Z]{1,6}\d{6}[CP]\d{8}$/;
+export function fillStats(orders) {
+  const L = (orders || []).filter(o => o?.side === "buy" && o.type === "limit" && OCC.test(o.symbol || "") && +o.limit_price > 0), f = L.filter(o => +o.filled_qty > 0 && +o.filled_avg_price > 0);
+  return L.length ? { n: L.length, fill: f.length, miss: L.length - f.length, vsLim: f.length ? +(f.reduce((s, o) => s + (+o.filled_avg_price / +o.limit_price - 1), 0) / f.length).toFixed(4) : null } : null;
+}
+export const fmtFill = r => (r?.fill?.n ? `🎯 Limit giriş: ${r.fill.n} emir · ${r.fill.fill} doldu · ${r.fill.miss} dolmadı (kovalanmadı)${r.fill.vsLim != null ? ` · dolum limitin ${r.fill.vsLim <= 0 ? "altında" : "üstünde"} ort %${Math.abs(r.fill.vsLim * 100).toFixed(1)}` : ""}` : "");
 
 // Vade grubu: OCC sembolündeki vade (yymmdd) − alış günü → "0DTE" | "1–3 gün" | "4+ gün"
 export function tenorOf(occ, t) {

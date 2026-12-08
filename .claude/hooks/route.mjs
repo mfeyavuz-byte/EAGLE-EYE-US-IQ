@@ -63,3 +63,4 @@ const kod = [...out].some(s => !["canli-durum", "oneri", "telefon-onizleme"].inc
 const L = [...out]; if (big) L.unshift(L.splice(L.indexOf("is-plani"), 1)[0]);
 if (/yazı tipi|font|simge|ikon|icon|logo|\u{1F916}/u.test(t)) console.log("🔒 Kilit: yazı tipi (The New Money · Mona Sans), kartallı simge/logo ve yasak robot emojisi .claude/kilit.json + hooks/kilit.mjs ile korunur — kullanıcı AÇIKÇA istemedikçe değiştirme.");
 console.log(`↪ Otomatik yönlendirme${not ? " (" + not + ")" : ""}: skill → ${L.slice(0, 8).join(", ")}${kod ? " · kod değişirse bitişte yayinla" : ""}. Yalnız ilgili olanı yükle.`);
+if (kod) console.log("📋 İstek zinciri: işe başlamadan `node tools/istek.mjs ekle --ozet … --kabul … --test …` → kabul ölçütlerini ilk mesajda kullanıcıya yaz · commit ISTEK=<no> ile · \"yapıldı\" yalnız `istek.mjs rapor` ✅ ise (yoksa: kodda var, canlıda doğrulanmadı).");

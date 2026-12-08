@@ -85,6 +85,10 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Eski biçim sonuç dosyası** (2026-12-07): kapı/şema değişince eski araştırma dosyası (vkbf v1: pl/t3 yok) yüklenir ama hiçbir kural değerlendirilemez → şema değişikliğinde çıktı `v` artar, `checksetups` `v <` yeni ise STALE ile yeniden koşturur, canlı yükleyici eski biçimde saatte bir yeniler (`vkBfDue`).
 - **Model fiyatı karar verdi** (2026-12-07): opsiyon karnesi `rret ?? ret` ile gerçek fiyat yoksa Black-Scholes'a (sabit IV, günlük mumun tepesinde hedef) düşüyordu → karne +2.27× ↔ paper 19 işlemde 1 isabet. Üstelik 'gerçek' değer çıkıştan 1–5 gün SONRAKİ zincirden yazılıyordu. Kural: karar/kapı/Kelly/lig yalnız `rret`; gerçek = optwatch anlık kapanış · vadede kesin içsel değer · vade öncesi süre çıkışında aynı günün işareti (`realExit`); model yalnız `est` bilgi satırı.
 
+- **Kanıtsız "yapıldı"** (2026-12-08, Codex + kullanıcı): "≤1 saat", "prim +%1" gibi doğrulanmamış iddia → kullanıcı yanıldı. Kural: sayı/davranış iddiası yalnız test ya da canlı çıktıyla; iş durumu yalnız `node tools/istek.mjs rapor` ile ("kodda var, canlıda doğrulanmadı" ≠ "yapıldı").
+- **Uç değer testi** (2026-12-08): limitOf testi yalnız $1+ primle yazıldı, $0.20'de +%25 kaçtı → sınır/tavan içeren her fonksiyonda uç değer döngüsü (en küçük, adım sınırı, en büyük) yaz.
+- **Çoklu deneme** (2026-12-08): yeni canlı kural ailesi eklerken `bhSet` (gate.mjs) şart; tek tek %95 plasebo yetmez.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

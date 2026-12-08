@@ -8,6 +8,10 @@ import { join } from "node:path";
 import { predLogit } from "./setups.mjs";
 
 export const SETUPS_FILE = "abd_setups.json";
+// 🛑 Son test vetosu (2026-12-08): canlı kurulum = eğitim + doğrulama + son testte (≥ 10 sonuç) aynı yön · model = doğrulama + son test AUC ≥ 0.52 ve eşik üstü ort > 0
+export const SETUP_TE = { N: 10, MODEL_N: 20, AUC: 0.52 };
+export const setupTeOk = a => a?.te?.n >= SETUP_TE.N && a.te.m > 0;
+export const modelTeOk = (aucTe, te) => aucTe >= SETUP_TE.AUC && te?.n >= SETUP_TE.MODEL_N && te.m > 0;
 export const partOf = mins => (mins < 690 ? "sabah" : mins < 840 ? "öğle" : "öğleden sonra");
 // Gün tipi → işlem yönüne göre grup: trend yönünde "lehte", trende karşı "aleyhte", "yatay", diğer "karışık"
 export const dtGroup = (dt, dir) => (dt === "trend↑" ? (dir === "C" ? "lehte" : "aleyhte") : dt === "trend↓" ? (dir === "P" ? "lehte" : "aleyhte") : dt === "yatay" ? "yatay" : "karışık");

@@ -1,0 +1,152 @@
+{
+ "d": "2026-12-08",
+ "items": [
+  {
+   "id": 1,
+   "t": "2026-12-08",
+   "ozet": "Öneriler: paper kaynak kapısı, dönem detayı, saatlik grafik geçmişi, açılış öncesi ℹ, kaynak eğrisi",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "f637dcb"
+   ],
+   "test": [
+    "🚦 paper kapıları + limit giriş",
+    "dönem detayı + ↕ beklenenin tersi",
+    "🌅 açılış öncesi",
+    "🧾 kaynak başına kümülatif"
+   ],
+   "canli": [
+    "paper.rec.by.karne.cum",
+    "vk.bf.cov"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 2,
+   "t": "2026-12-08",
+   "ozet": "Gemini: emtia plasebo kapısı + dağıtım günü 'temkin' etiketi",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "f637dcb"
+   ],
+   "test": [
+    "📉 dağıtım günü eşiği"
+   ],
+   "canli": [
+    "emtia"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 3,
+   "t": "2026-12-08",
+   "ozet": "Ani hareket ℹ bilgi (telefon bildirimi açık)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "7ab1afb"
+   ],
+   "test": [
+    "ℹ️ ani hareket bilgi"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 4,
+   "t": "2026-12-08",
+   "ozet": "Codex: limit fiyat tavanı %3 + dolum/dolmayan emir izleme",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🚦 paper kapıları + limit giriş"
+   ],
+   "canli": [
+    "paper.rec.fill"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 5,
+   "t": "2026-12-08",
+   "ozet": "Codex: son test vetosu (canlı = eğitim + doğrulama + son test)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🛑 son test vetosu"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 6,
+   "t": "2026-12-08",
+   "ozet": "Çoklu deneme düzeltmesi: plasebo p + Benjamini-Hochberg %10 (vk, sıfır toplam, emtia)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📒 çoklu deneme düzeltmesi"
+   ],
+   "canli": [
+    "vk.split.gapdown.p"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 7,
+   "t": "2026-12-08",
+   "ozet": "Etiketler: kararlılık ≠ bağımsız kanıt · opsiyon testi sınır satırı",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "⏸ iki ölçüm tutarlılığı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 8,
+   "t": "2026-12-08",
+   "ozet": "İstek sistemi: defter + kabul ölçütü + İstek: #N commit + doğrulama + uyum puanı",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📋 istek zinciri"
+   ],
+   "canli": [
+    "istek.n"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 9,
+   "t": "2026-12-08",
+   "ozet": "PANEL_KEY secret ekle (yayın şifresi)",
+   "durum": "kullanicida",
+   "kabul": 1,
+   "commits": [],
+   "test": [],
+   "canli": [
+    "ver"
+   ],
+   "eksik": []
+  }
+ ]
+}

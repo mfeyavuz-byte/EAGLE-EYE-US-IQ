@@ -490,7 +490,7 @@ async function researchSummary(st, today, mins, wd) {
   const names = a => [...new Set((a || []).map(x => `${x.name}${x.dir ? (x.dir === "C" ? "↑" : "↓") : ""}`))];
   const paused = Object.entries(ok.src || {}).filter(([k, v]) => v.n >= 12 && v.avg <= -0.15 && v.win <= 0.35).map(([k]) => k);
   const L = ["🧪 HAFTALIK ARAŞTIRMA ÖZETİ",
-    `⚡ Gün içi kurulumlar: ${su?.allow?.length ? `${names(su.allow).length} kural geçerli (${names(su.allow).slice(0, 6).join(", ")})` : "geçen kural yok"}${su?.d ? ` · ${su.d}` : ""}`,
+    `⚡ Gün içi kurulumlar: ${su?.allow?.length ? `${names(su.allow).length} kural canlı — eğitim + doğrulama + son test aynı yönde (${names(su.allow).slice(0, 6).join(", ")})` : "canlı kural yok"}${su?.veto?.length ? ` · 🛑 ${su.veto.length} aday son testte veto` : ""}${su?.d ? ` · ${su.d}` : ""}`,
     `📐 Formasyonlar: ${ta?.allow?.length ? `${names(ta.allow).length} geçerli (${names(ta.allow).slice(0, 6).join(", ")})` : "geçen yok"}${ta?.regime?.filter ? " · risk kapalıda CALL'a temkin notu" : ""}`,
     `📈 Orta vadeli trend: ${ho?.use ? `açık (${ho.variant})` : "kapalı (test geçmedi)"}`,
     `💼 Bilanço sonrası kayma: yukarı ${pe?.up?.pass ? "GEÇTİ" : "geçmedi"} · aşağı ${pe?.dn?.pass ? "GEÇTİ" : "geçmedi"}${pe?.n ? ` (${pe.n} olay)` : ""}`,
@@ -1071,6 +1071,7 @@ async function handleCommands(st, ivStore, ctx) {
         `AL kuralı: momentum en iyi %${Math.round((1 - CFG.MOM_TOP) * 100)} · zirvenin %${Math.round((1 - CFG.HI52_MAX) * 100)}–${Math.round((1 - CFG.HI52_MIN) * 100)} altı · hacim ≥ ${usd(CFG.MIN_DVOL / 1e6)}M`,
         `Opsiyon: yalnız alım · put ${OCFG.PUTS ? "açık" : "kapalı"} · çıkış ${OCFG.LONG_TP != null ? "+%" + Math.round(OCFG.LONG_TP * 100) : "hedefsiz"} / ${OCFG.LONG_SL != null ? "−%" + Math.round(OCFG.LONG_SL * 100) : "stopsuz"} / ${OCFG.LONG_DTE}g`,
         "", fmtFG(st.fg), "", fmtCalib(st.calib), "", `Seans: ${sessionOf().lab} · opsiyon ${sessionOf().opt ? "AÇIK" : "kapalı (yalnız 09:30–16:00 ET)"}`,
+        "", (await import("./istek.mjs")).fmtIstek(readMarket()?.istek),
         ...(PANEL_URL ? ["", "🌐 Panel: " + PANEL_URL] : []),
       ].join("\n"));
     } else if (cmd.startsWith("/")) await sendTG(`Bilinmeyen komut: ${cmdRaw}\nKomut listesi: /yardim`);

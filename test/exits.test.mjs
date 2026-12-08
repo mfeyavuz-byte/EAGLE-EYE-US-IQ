@@ -161,7 +161,13 @@ test("🔍 karne ↔ paper uzlaştırma: kontrat bazında giriş kayması, çık
 test("🚦 paper kapıları + limit giriş: gün içi / straddle kapalı, karne açık · limit = prim + %1 opsiyon adımına yukarı", async () => {
   const { PAPER_SRC, limitOf } = await import("../bot/optpaper.mjs");
   assert.deepEqual(PAPER_SRC, { karne: true, gunici: false, straddle: false });
-  assert.equal(limitOf(2), 2.05); assert.equal(limitOf(1.2), 1.25); assert.equal(limitOf(4), 4.1); assert.equal(limitOf(10), 10.1);
+  for (const p of [0.05, 0.12, 0.2, 0.3, 0.5, 0.95, 1.2, 2, 2.97, 3, 4, 10, 25.3]) for (const c of [false, true]) { const l = limitOf(p, c); assert.ok(l <= p * 1.03 + 1e-9, `${p} ${c} → ${l}`); assert.ok(l > 0); }
+  assert.equal(limitOf(0.2), 0.2); assert.equal(limitOf(0.3), 0.3); assert.equal(limitOf(0.95), 0.96); assert.equal(limitOf(2), 2.02); assert.equal(limitOf(4), 4.05); assert.equal(limitOf(10), 10.1);
+  assert.equal(limitOf(0.3, true), 0.3); assert.equal(limitOf(0.2, true), 0.2); assert.equal(limitOf(1.2, true), 1.2); assert.equal(limitOf(4, true), 4.1);   // kaba adım: tavanı aşan yukarı yuvarlama yerine aşağı
+  const { fillStats, fmtFill } = await import("../bot/optpaper.mjs");
+  const od = [{ side: "buy", type: "limit", symbol: "AAPL261218C00200000", limit_price: "1.02", filled_qty: "1", filled_avg_price: "1.00" }, { side: "buy", type: "limit", symbol: "AAPL261218C00200000", limit_price: "0.31", filled_qty: "0" }, { side: "buy", type: "limit", symbol: "AAPL", limit_price: "5", filled_qty: "1", filled_avg_price: "5" }];
+  assert.deepEqual(fillStats(od), { n: 2, fill: 1, miss: 1, vsLim: -0.0196 });
+  assert.match(fmtFill({ fill: fillStats(od) }), /2 emir · 1 doldu · 1 dolmadı .*altında ort %2\.0/);
 });
 
 test("🧾 kaynak başına kümülatif $ eğrisi (işlem sırasıyla)", async () => {
@@ -176,4 +182,31 @@ test("ℹ️ ani hareket bilgi: karne satırı yalnız fast fikirlerinden, R day
   const I = [{ src: "fast", res: "STOP", r: -1, ts: 1 }, { src: "fast", res: "HEDEF", r: 2, ts: 2 }, { src: "fast", res: "STOP", r: -1, ts: 3 }, { src: "setup", res: "HEDEF", r: 2, ts: 4 }];
   assert.equal(fastKarne(I), "   ℹ️ Kanıtlı kenar yok — karne 3 sonuç · isabet %33 · ort +0.00R (dayanak fiyatıyla)");
   assert.match(fastKarne([]), /ölçüm sürüyor/);
+});
+
+test("🛑 son test vetosu: canlı kurulum = doğrulama + son test aynı yön (≥ 10) · model son test AUC + ort", async () => {
+  const { setupTeOk, modelTeOk } = await import("../bot/setuplive.mjs");
+  assert.equal(setupTeOk({ m: 0.3, te: { n: 12, m: 0.1 } }), true);
+  assert.equal(setupTeOk({ m: 0.3, te: { n: 12, m: -0.05 } }), false);   // doğrulamada iyi, son testte ters → veto
+  assert.equal(setupTeOk({ m: 0.3, te: { n: 6, m: 0.4 } }), false);      // son test yetersiz → canlı değil
+  assert.equal(setupTeOk({ m: 0.3, te: null }), false);
+  assert.equal(modelTeOk(0.55, { n: 30, m: 0.02 }), true); assert.equal(modelTeOk(0.5, { n: 30, m: 0.02 }), false); assert.equal(modelTeOk(0.6, { n: 30, m: -0.01 }), false);
+});
+
+test("📋 istek zinciri: ✅ yalnız tamam + kabul + commit + test + canlı alan; eksik adıyla yazılır", async () => {
+  const { istekEval, fieldOk, fmtIstek } = await import("../bot/istek.mjs");
+  const M = { paper: { rec: { fill: { n: 2 } } }, vk: { split: {} }, x: [] };
+  assert.equal(fieldOk(M, "paper.rec.fill"), true); assert.equal(fieldOk(M, "vk.split"), false); assert.equal(fieldOk(M, "x"), false); assert.equal(fieldOk(M, "yok.alan"), false);
+  const R = { d: "2026-12-08", items: [
+    { id: 1, ozet: "limit", durum: "tamam", kabul: 2, commits: ["abc"], eksik: [], canli: ["paper.rec.fill"] },
+    { id: 2, ozet: "bh", durum: "tamam", kabul: 1, commits: ["abc"], eksik: [], canli: ["vk.split.gapdown.p"] },
+    { id: 3, ozet: "yarım", durum: "acik", kabul: 1, commits: [], eksik: ["commit"], canli: [] },
+    { id: 4, ozet: "anahtar", durum: "kullanicida", kabul: 1, commits: [], eksik: [], canli: [] },
+    { id: 5, ozet: "vazgeçildi", durum: "iptal", kabul: 1, commits: [], eksik: [], canli: [] }] };
+  const E = istekEval(R, M);
+  assert.equal(E.n, 3); assert.equal(E.ok, 1); assert.equal(E.puan, 0.333);
+  assert.deepEqual(E.eksik, [{ id: 2, ozet: "bh", eksik: ["canlı alan vk.split.gapdown.p"] }]);
+  assert.deepEqual(E.acik, [{ id: 3, ozet: "yarım" }]); assert.deepEqual(E.bekle, [{ id: 4, ozet: "anahtar" }]);
+  assert.match(fmtIstek(E), /1\/3 doğrulandı \(%33\)[\s\S]*⚠ #2 bh — eksik: canlı alan vk\.split\.gapdown\.p[\s\S]*⏳ #3 yarım[\s\S]*👤 #4 anahtar/);
+  assert.match(fmtIstek(null), /defter boş/);
 });

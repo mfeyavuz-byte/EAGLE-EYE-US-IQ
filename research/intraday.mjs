@@ -12,7 +12,7 @@ import { alpacaEnabled } from "../data/alpaca.mjs";
 import { nyParts } from "../data/market.mjs";
 import { dayFeatures, setupsAt, breadthSeries, outcomeR, dayType, features, fitLogit, predLogit, auc, FEAT_NAMES } from "../bot/setups.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
-import { SETUPS_FILE, dtGroup, partOf, MEMBERS, SETUP_LABEL } from "../bot/setuplive.mjs";
+import { SETUPS_FILE, dtGroup, partOf, MEMBERS, SETUP_LABEL, setupTeOk, modelTeOk } from "../bot/setuplive.mjs";
 
 const SYMS = ["SPY", "QQQ"], SECS = ["XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLB", "XLU", "XLRE", "XLC"];
 const DAYS = +(process.env.INTRA_DAYS || 730);
@@ -96,7 +96,9 @@ async function main() {
     }
   }
   // Aynı kurulum/yön/ufuk "tümü/tümü" geçtiyse alt kırılımlar gereksiz
-  const slim = allow.filter(a => (a.part === "tümü" && a.dtg === "tümü") || !allow.some(b => b.name === a.name && b.dir === a.dir && b.hor === a.hor && b.part === "tümü" && b.dtg === "tümü"));
+  // 🛑 SON TEST VETOSU (Codex denetimi 2026-12-08): seçim eğitim + doğrulamada; son test YALNIZ ENGELLER (kimseyi canlıya alamaz → seçim yanlılığı yaratmaz).
+  // "Canlı" = eğitim + doğrulama + son testte (≥ 10 sonuç) aynı yön. Son testte tutmayan / ölçülemeyen → veto listesi (ℹ, mesaj yok).
+  const cand = allow.filter(a => (a.part === "tümü" && a.dtg === "tümü") || !allow.some(b => b.name === a.name && b.dir === a.dir && b.hor === a.hor && b.part === "tümü" && b.dtg === "tümü"));
   // Olasılık modeli
   const trX = recs.filter(r => r.ph === "tr"), vaX = recs.filter(r => r.ph === "va"), teX = recs.filter(r => r.ph === "te");
   let model = null;
@@ -109,16 +111,18 @@ async function main() {
       if (s.n >= 20 && (!best || s.m > best.m)) best = { thr, ...s };
     }
     const te = best ? st(teX.filter((r, k) => pt[k] >= best.thr).map(r => r.r30)) : null;   // son test: yalnız rapor
-    model = { w, auc: +Av.toFixed(3), aucTe: +At.toFixed(3), thr: best?.thr ?? null, valAvgR: best ? +best.m.toFixed(3) : null, testAvgR: te?.n ? +te.m.toFixed(3) : null, testN: te?.n ?? 0, use: !!(Av >= 0.55 && best && best.m > 0.05) };
+    model = { w, auc: +Av.toFixed(3), aucTe: +At.toFixed(3), useVal: !!(Av >= 0.55 && best && best.m > 0.05), thr: best?.thr ?? null, valAvgR: best ? +best.m.toFixed(3) : null, testAvgR: te?.n ? +te.m.toFixed(3) : null, testN: te?.n ?? 0, use: !!(Av >= 0.55 && best && best.m > 0.05 && modelTeOk(At, te)) };   // son test vetosu: AUC ≥ 0.52 ve eşik üstü ort > 0
   }
+  const teOk = setupTeOk, slim = cand.filter(teOk), veto = cand.filter(a => !teOk(a));
   const sg = v => `${v >= 0 ? "+" : ""}${v.toFixed(2)}R`;
   console.log(`SONUÇ — GÜN İÇİ KURULUMLAR · ÜÇ PARÇA (${src}, ${days.length} gün: eğitim ${s1} · doğrulama ${s2 - s1} · son test ${days.length - s2} yalnız rapor; SPY+QQQ 5 dk; 1R = girişten stop'a) · ${trials} deneme`);
   for (const r of table.sort((a, b) => b.va.m - a.va.m)) console.log(`${r.k.padEnd(22)} eğitim n ${String(r.tr.n).padStart(4)} ${sg(r.tr.m)} t ${r.tr.t.toFixed(1)} · doğrulama n ${String(r.va.n).padStart(4)} ${sg(r.va.m)} · son test n ${String(r.te.n).padStart(4)} ${sg(r.te.m)}`);
-  console.log(slim.length ? "CANLIYA ALINAN (eğitim + doğrulamada geçen; son test seçime girmedi): " + slim.map(a => `${a.name} ${a.dir} ${a.hor}dk ${a.part}/${a.dtg} (doğrulama ${sg(a.m)} · son test ${a.te ? `${sg(a.te.m)} n ${a.te.n}` : "—"})`).join(" · ")
-    : "CANLIYA ALINAN: yok — hiçbir kurulum hem eğitimde hem doğrulamada geçmedi.");
+  if (veto.length) console.log("🛑 SON TESTTE VETO (doğrulamada geçti, son testte tutmadı / < 10 sonuç → canlı değil): " + veto.map(a => `${a.name} ${a.dir} ${a.hor}dk ${a.part}/${a.dtg} (doğrulama ${sg(a.m)} · son test ${a.te ? `${sg(a.te.m)} n ${a.te.n}` : "—"})`).join(" · "));
+  console.log(slim.length ? "CANLIYA ALINAN (eğitim + doğrulama + son test aynı yönde): " + slim.map(a => `${a.name} ${a.dir} ${a.hor}dk ${a.part}/${a.dtg} (doğrulama ${sg(a.m)} · son test ${a.te ? `${sg(a.te.m)} n ${a.te.n}` : "—"})`).join(" · ")
+    : `CANLIYA ALINAN: yok — ${cand.length ? `${cand.length} aday son testte veto edildi` : "hiçbir kurulum hem eğitimde hem doğrulamada geçmedi"}.`);
   console.log(model ? `MODEL: doğrulama AUC ${model.auc} · son test AUC ${model.aucTe} (0.5 = yazı-tura) · eşik ${model.thr ?? "—"} · eşik üstü doğrulama ${model.valAvgR ?? "—"}R · son test ${model.testAvgR ?? "—"}R (n ${model.testN}) → ${model.use ? "KULLANILIYOR" : "KULLANILMIYOR (yetersiz ayırt etme)"}` : "MODEL: veri yetersiz.");
-  const tOk = slim.filter(a => a.te?.n >= 10), tPos = tOk.filter(a => a.te.m > 0).length;
-  console.log(`📒 Seçilim kontrolü: ${trials} denemeden ${slim.length} seçildi · son testte ölçülebilen ${tOk.length}, pozitif kalan ${tPos}${tOk.length ? ` (%${Math.round(tPos / tOk.length * 100)}; %50 altı = aşırı uyum işareti)` : ""}`);
+  const tOk = cand.filter(a => a.te?.n >= 10), tPos = tOk.filter(a => a.te.m > 0).length;
+  console.log(`📒 Seçilim kontrolü: ${trials} denemeden ${cand.length} aday · ${slim.length} canlı · son testte ölçülebilen ${tOk.length}, pozitif kalan ${tPos}${tOk.length ? ` (%${Math.round(tPos / tOk.length * 100)}; %50 altı = aşırı uyum işareti)` : ""}`);
   if (model?.use) console.log("Ağırlıklar: " + FEAT_NAMES.map((n, j) => `${n} ${model.w[j] >= 0 ? "+" : ""}${model.w[j]}`).join(" · "));
   // VARSAYIM TESTİ: aynı 5 dk mumda hedef + stop → STOP sayılıyor (ihtiyatlı). Ters varsayımla (HEDEF) canlıya alınanların test ortalaması
   const sub = a => recs.filter(r => r.ph === "te" && r.name === a.name && r.dir === a.dir && (a.part === "tümü" || r.part === a.part) && (a.dtg === "tümü" || r.dtg === a.dtg));
@@ -130,11 +134,11 @@ async function main() {
   console.log(ambLine);
   // TELEGRAM ÖZETİ (kısa): yalnız canlıya alınanlar + model kararı
   const when = a => [a.part !== "tümü" ? a.part : null, a.dtg !== "tümü" ? { lehte: "trend yönünde", aleyhte: "trende karşı", yatay: "yatay günde" }[a.dtg] : null].filter(Boolean).join(", ");
-  console.log(["ÖZET", `🧪 Gün içi test (SPY/QQQ, ${days.length} gün · ${trials} deneme; seçim eğitim + doğrulamada, son ${days.length - s2} gün yalnız rapor)`,
+  console.log(["ÖZET", `🧪 Gün içi test (SPY/QQQ, ${days.length} gün · ${trials} deneme; seçim eğitim + doğrulamada, son ${days.length - s2} gün yalnız VETO — canlı = üçünde aynı yön)`,
     ...(slim.length ? slim.map(a => `✅ ${a.dir === "C" ? "CALL" : "PUT"} — ${SETUP_LABEL[a.name]?.[a.dir] || a.name}${when(a) ? ` (${when(a)})` : ""}: doğrulama isabet %${Math.round((a.w || 0) * 100)} · ${a.m >= 0 ? "+" : ""}${a.m}R · son test ${a.te ? `${a.te.m >= 0 ? "+" : ""}${a.te.m}R (n ${a.te.n})` : "—"} → canlıda`)
-      : ["❌ Hiçbir kurulum eğitim + doğrulamayı geçmedi → kurulum mesajı gönderilmeyecek."]),
-    model ? (model.use ? `🦾 Olasılık modeli işe yarıyor → fikirler süzülecek` : "🦾 Olasılık modeli işe yaramadı → kullanılmıyor") : null, pool.length ? ambLine : null].filter(Boolean).join("\n"));
+      : ["❌ Canlı kurulum yok → kurulum mesajı gönderilmeyecek."]), ...veto.map(a => `🛑 ${a.dir === "C" ? "CALL" : "PUT"} — ${SETUP_LABEL[a.name]?.[a.dir] || a.name}${when(a) ? ` (${when(a)})` : ""}: doğrulamada ${a.m >= 0 ? "+" : ""}${a.m}R ama son test ${a.te ? `${a.te.m >= 0 ? "+" : ""}${a.te.m}R (n ${a.te.n})` : "yok"} → canlı değil`),
+    model ? (model.use ? `🦾 Olasılık modeli doğrulama + son testte işe yarıyor → fikirler süzülecek` : model.useVal ? `🦾 Olasılık modeli doğrulamada geçti, son testte tutmadı (AUC ${model.aucTe} · ${model.testAvgR ?? "—"}R) → kullanılmıyor` : "🦾 Olasılık modeli işe yaramadı → kullanılmıyor") : null, pool.length ? ambLine : null].filter(Boolean).join("\n"));
   if (days.length >= 120 && gistEnabled() && process.env.INTRA_SAVE !== "0")
-    console.log((await saveFiles({ [SETUPS_FILE]: { v: 3, d: new Date().toISOString().slice(0, 10), src, days: days.length, trials, allow: slim, model } })) ? "Liste ve model Gist'e yazıldı." : "⚠️ Liste yazılamadı.");
+    console.log((await saveFiles({ [SETUPS_FILE]: { v: 4, d: new Date().toISOString().slice(0, 10), src, days: days.length, trials, allow: slim, veto: veto.map(a => ({ name: a.name, dir: a.dir, hor: a.hor, part: a.part, dtg: a.dtg, m: a.m, te: a.te })), model } })) ? "Liste ve model Gist'e yazıldı." : "⚠️ Liste yazılamadı.");
 }
 main().catch(e => { console.log("SONUÇ\nHata: " + (e?.message || e)); process.exit(1); });

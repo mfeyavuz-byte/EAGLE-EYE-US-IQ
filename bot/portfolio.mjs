@@ -4,7 +4,7 @@ import { dailyCache } from "../spot/scan.mjs";
 import { fetchDaily, valuationQuotes, optionChain, qualityStats, riskFreeRate } from "../data/yahoo.mjs";
 import { alpacaEnabled, liveQuotes } from "../data/alpaca.mjs";
 import { reportDates } from "../data/nasdaq.mjs";
-import { optPaperEnabled, paperBuy, paperClose, paperFill, roundTrips, optRecon } from "./optpaper.mjs";
+import { optPaperEnabled, paperBuy, paperClose, paperFill, roundTrips, optRecon, fillStats } from "./optpaper.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
@@ -16,6 +16,7 @@ import { isOn } from "./prefs.mjs";
 import { aiPick, aiEnabled, aiState } from "./ai.mjs";
 import { sendTG } from "./telegram.mjs";
 import { readMarket, writeMarket } from "./pazar.mjs";
+import { istekEval, readIstek } from "./istek.mjs";
 import { paperEnabled, account as paperAccount, positions as paperPositions, paperState, call as paperCall, perfMetrics, mechOk, tierOf, modelLedger, bracketOk, bracketLegs } from "./paper.mjs";
 import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
@@ -172,9 +173,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
         if (!U.length || U.at(-1)[0] !== today) U.push([today, Math.max(0, +acc.long_market_value || 0)]); if (U.length > 130) U.splice(0, U.length - 130);
         const rf = await riskFreeRate().catch(() => 0.04), use = U.reduce((s, x) => s + x[1], 0) / U.length;
         if (h?.equity?.length) { st.paperM = perfMetrics(h.equity, rf, use); st.paperMD = today; } }
-      if (st.paperRD !== today || !st.optRec?.by || Object.values(st.optRec.by).some(g => !g.cum)) {   /* yeni alan: ilk turda hesaplansın */                                              // 📒 gerçekleşen defter: günde bir (kendi bayrağı — metrik bayrağına bağlı değil)
+      if (st.paperRD !== today || !st.optRec?.by || Object.values(st.optRec.by).some(g => !g.cum) || !("fill" in st.optRec)) {   /* yeni alan: ilk turda hesaplansın */                                              // 📒 gerçekleşen defter: günde bir (kendi bayrağı — metrik bayrağına bağlı değil)
         const od = await paperCall("GET", `/v2/orders?status=closed&limit=500&nested=true&direction=asc&after=${encodeURIComponent((st.paper?.start?.d || today) + "T00:00:00Z")}`).catch(() => null);
-        if (Array.isArray(od)) { st.paperR = modelLedger(od); st.optRec = optRecon(roundTrips(od).trips, st.optKarne || [], ideaBooks?.fast?.ideas || []); st.paperRD = today; } }   // açık K/Z her turda aşağıda
+        if (Array.isArray(od)) { st.paperR = modelLedger(od); st.optRec = { ...optRecon(roundTrips(od).trips, st.optKarne || [], ideaBooks?.fast?.ideas || []), fill: fillStats(od) }; st.paperRD = today; } }   // açık K/Z her turda aşağıda
       const aimS = new Set((st.aimPaper?.lots || []).map(l => l.sym)), U0 = modelLedger([], pos, aimS);
       st.paperL = Object.fromEntries([...new Set([...Object.keys(st.paperR || {}), ...Object.keys(U0)])].map(k => [k, { ...(st.paperR?.[k] || { n: 0, win: 0, pnl: 0, ret: null }), unreal: U0[k]?.unreal ?? 0 }]));
       { const ao = await paperCall("GET", `/v2/orders?status=all&limit=500&nested=true&after=${encodeURIComponent(new Date(Date.now() - 40 * 864e5).toISOString())}`).catch(() => null);   // 🧷 braket uyumu: ana emrin bacakları ('held' stop açık listede yok)
@@ -207,7 +208,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   const zsPub = { live: [...zsLiveSet], pend: zsPend, off: [...rOff], ex: ruleEx((st.optKarne || []).filter(o => o.res && !o.shadow && o.zs), Object.keys(ok.zsb || {}), o => o.zs, o => o.rret), split: ok.zsb, fsplit, decay, kel, log: (st.zsLog || []).slice(-30), ts: Date.now() };
   if (perf) aimEqPoint(st, today, perf);
   const aimPaper = await aimPaperPerf(st, priceOf).catch(() => null);
-  writeMarket({ ver: VER(), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),
+  writeMarket({ ver: VER(), istek: istekEval(readIstek(), M0), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),
     aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800), ...(aimPaper ? { paper: aimPaper } : {}) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), optk: ok, reg: st.reg ? { off: st.reg.off, vix: st.reg.vix } : null,
     calib: { lv: confCalib(st.tradeBook || []), bf: st.vkBf?.calib || null }, elen: elenSum(st.elen || []),

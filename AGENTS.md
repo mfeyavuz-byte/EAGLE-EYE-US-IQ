@@ -35,4 +35,6 @@ Commit için tek komut: `tools/yayinla.sh "başlık" ["PROJECT.md notu"]` (sür�
 - **Karar ve istek defteri:** `.claude/skills/oneri/ISTEKLER.md` (✅ yapıldı · ⏳ bekliyor · 💤 sonraya). Kodda karşılığı olmayan karar satırı yazılmaz.
 - **Kanıt şeması:** kural karnesi `{ y: {n, avg}, n: {n, avg}, pl, t3 }` (`bot/gate.mjs`: plasebo %95 tarih bloğuyla, 3 dönemin üçünde aynı yön; ölçülemeyen = kanıt yetersiz) · araştırma: eğitim → doğrulama (seçim) → son test (yalnız rapor) · `trials` deneme sayısı.
 - **Canlıya alma:** kanıt + kullanıcı onayı (`/kural KOD ac`). Model kendi başına canlıya almaz.
+- **Kanıt eşiği:** plasebo %95 + 3 dönem + çoklu deneme düzeltmesi (Benjamini-Hochberg %10, `bot/gate.mjs bhSet`); gün içi kurulumda son test yalnız VETO (canlı = eğitim + doğrulama + son test aynı yön). İki ardışık geriye dönük ölçüm = kararlılık, bağımsız kanıt değil.
+- **İstek zinciri:** her iş `.claude/istek/defter.jsonl`'a kabul ölçütüyle girer (`node tools/istek.mjs ekle`), commit `ISTEK=<no> tools/yayinla.sh` ile `İstek: #N` taşır; "yapıldı" yalnız `node tools/istek.mjs rapor` ✅ (commit origin + canlı + test + canlı alan) ise. Defterde yalnız kısa özet (depo herkese açık).
 - **Harita ve günlük:** `PROJECT.md`. `.claude/skills/` + `.claude/hooks/` yalnız Claude Code uyarlayıcısıdır; kural orada değil burada tanımlanır.

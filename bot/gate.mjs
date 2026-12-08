@@ -1,7 +1,10 @@
 // 🎲 PLASEBO + 3 DÖNEM KAPISI (BIST ölçüm kuralı) — bir kural canlıya geçmeden önce:
 //  pl: etiketler rastgele karıştırılınca beklenen yöndeki farkın %95'lik değeri → gerçek fark bunu AŞMALI (şans değil)
 //  t3: örnek zaman sırasıyla üçe bölünür, üçünde de aynı yön (her parçada iki taraf ≥ 3) → false ise canlı olmaz
-export const GATE = { R: 400, MIN: 5, T3_MIN: 3 };
+export const GATE = { R: 400, MIN: 5, T3_MIN: 3, FDR: 0.1 };
+//  p: plasebo p-değeri (tek yönlü, beklenen yönde) = (1 + rastgele fark ≥ gerçek fark sayısı) / (R + 1)
+//  ÇOKLU DENEME DÜZELTMESİ (Codex denetimi 2026-12-08): aynı ailede k kural sınanınca %95 plasebo tek başına ~k×0.05 sahte geçiş verir →
+//  Benjamini-Hochberg (yanlış keşif oranı ≤ %10): p'ler sıralanır, p(i) ≤ i/m × q olan en büyük i'ye kadar geçer. Canlı = kapı + BH + onay.
 export const rng = (s = 7) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const p95 = xs => { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(0.95 * a.length))]; };
 const mean = xs => xs.reduce((s, x) => s + x, 0) / xs.length;
@@ -16,10 +19,18 @@ export function gate(rows, sg = 1, R = GATE.R, seed = 7, circ = 0) {
     if (circ) { const off = circ + Math.floor(rnd() * (N - 2 * circ)); for (let j = 0; j < N; j++) if (tg[(j + off) % N]) sy += v[j]; }
     else { const a = v.slice(); for (let j = 0; j < y; j++) { const m = j + Math.floor(rnd() * (N - j)), t = a[j]; a[j] = a[m]; a[m] = t; sy += a[j]; } }
     G.push(sg * (sy / y - (tot - sy) / (N - y))); }
+  const obs = sg * ((sumT => sumT / y - (tot - sumT) / (N - y))(v.reduce((s, x, j) => s + (tg[j] ? x : 0), 0)));
   const q = Math.ceil(N / 3), d = [0, 1, 2].map(i => { const p = rows.slice(i * q, (i + 1) * q), a = p.filter(x => x.tag).map(x => x.v), b = p.filter(x => !x.tag).map(x => x.v);
     return a.length >= GATE.T3_MIN && b.length >= GATE.T3_MIN ? sg * (mean(a) - mean(b)) > 0 : null; });
-  return { pl: +p95(G).toFixed(4), t3: d.includes(null) ? null : d.every(Boolean), d };   // d: dönem başına beklenen yön tuttu mu (null = ölçülemedi) — hangi dönem düşürdü görünür
+  return { pl: +p95(G).toFixed(4), t3: d.includes(null) ? null : d.every(Boolean), d, p: +((1 + G.filter(g => g >= obs - 1e-12).length) / (R + 1)).toFixed(4) };   // d: dönem başına beklenen yön tuttu mu (null = ölçülemedi) — hangi dönem düşürdü görünür
 }
+// BH: [[anahtar, p], ...] → geçen anahtarlar (p'si olmayan sayılmaz ama aile büyüklüğü m = ölçülebilen tüm kurallar)
+export function bhKeys(pairs, q = GATE.FDR) {
+  const a = (pairs || []).filter(([, p]) => Number.isFinite(p)).sort((x, y) => x[1] - y[1]), m = a.length; let k = 0;
+  a.forEach(([, p], i) => { if (p <= ((i + 1) / m) * q + 1e-12) k = i + 1; });
+  return new Set(a.slice(0, k).map(([key]) => key));
+}
+export const bhSet = (split, q = GATE.FDR) => bhKeys(Object.entries(split || {}).map(([k, s]) => [k, s?.p]), q);
 // Kapı: beklenen yöndeki fark plasebonun üstünde VE üç dönemin üçünde aynı yön. Ölçülemeyen (null) = KANIT YETERSİZ → geçmez.
 export const gateOk = (s, diff) => s?.t3 === true && s?.pl != null && diff > s.pl;
 // Zaman kümelenmesi: sıralı tarihlerde `days` günlük pencereye düşen en çok kayıt → dairesel plasebo kayması (aynı gün / örtüşen ufuk
@@ -30,8 +41,10 @@ export function circOf(ds, days = 35) {
   return mx > 1 ? mx : 0;
 }
 // 📒 DENEME DEFTERİ (çoklu sınama): k kural ayrı ayrı %95 plaseboyla sınanırsa kenarsız olsalar da ~k×0.05 şansla geçer → karnede açıkça yazılır
-export const trialNote = split => { const v = Object.values(split || {}), k = v.filter(s => s?.pl != null && s?.t3 != null).length;
-  return `📒 ${v.length} kural sınanıyor (${k}'i ölçülebilir) → kenarı olmasa da şansla ~${(k * 0.05).toFixed(1)} kural plaseboyu geçebilir; canlıya yalnız onayla`; };
+export const trialNote = split => { const v = Object.values(split || {}), k = v.filter(s => s?.pl != null && s?.t3 != null).length, m = v.filter(s => Number.isFinite(s?.p)).length, b = bhSet(split).size;
+  return `📒 ${v.length} kural sınanıyor (${k}'i ölçülebilir) · çoklu deneme düzeltmesi (Benjamini-Hochberg, yanlış keşif ≤ %${GATE.FDR * 100}): ${m ? `${m} p-değerinden ${b} kural geçiyor` : "p-değeri henüz yok → hiçbir kural geçmez"} · canlı = plasebo + 3 dönem + düzeltme + onay`; };
+// Satır eki: plasebo p-değeri + düzeltmeyi geçtiyse ✓ (B = bhSet(split))
+export const pTxt = (s, ok) => (Number.isFinite(s?.p) ? ` · p ${s.p < 0.01 ? s.p.toFixed(3) : s.p.toFixed(2)}${ok ? " ✓" : ""}` : "");
 // Rastgele n'lik örnek ortalamalarının %95'i (endeks karnesi: sinyal ↔ rastgele gün)
 export function sampleP95(xs, n, R = GATE.R, seed = 7) {
   if (!(n >= GATE.MIN) || xs.length < n * 2) return null;

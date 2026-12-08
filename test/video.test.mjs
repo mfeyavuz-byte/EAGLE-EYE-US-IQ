@@ -109,7 +109,7 @@ test("🔁 geriye dönük birleşim + vx + ATR iz süren stop + sektör RS + mak
   const t0 = Date.parse("2026-12-09T13:30:00Z");
   assert.ok(Z.zsTags({ sym: "X", ts: t0 - 20 * 3600e3, ivr: 0.1 }, { macro: [t0] }).includes("makro"));
   assert.ok(Z.zsTags({ sym: "X", ts: t0 - 20 * 3600e3, ivr: 0.1 }, {}).includes("ucuziv"));
-  const sp = { ucuziv: { y: { n: 25, avg: 0.2 }, n: { n: 25, avg: 0.05 }, pl: 0.05, t3: true }, makro: { y: { n: 25, avg: -0.2 }, n: { n: 25, avg: 0.05 }, pl: 0.05, t3: true } };
+  const sp = { ucuziv: { y: { n: 25, avg: 0.2 }, n: { n: 25, avg: 0.05 }, pl: 0.05, t3: true, p: 0.0025 }, makro: { y: { n: 25, avg: -0.2 }, n: { n: 25, avg: 0.05 }, pl: 0.05, t3: true, p: 0.0025 } };
   const L = Z.zsLive(sp); assert.ok(L.has("ucuziv") && L.has("makro"));
   assert.equal(Z.zsLive({ ucuziv: { ...sp.ucuziv, t3: null } }).has("ucuziv"), false);   // 3 dönem ölçülemedi → kanıt yetersiz
   const x = Z.zsApply({ score: 0 }, ["ucuziv", "makro"], L); assert.deepEqual([x.info, x.good, x.score], [["makro"], ["ucuziv"], 0]);
@@ -143,7 +143,7 @@ test("🎲 plasebo + 3 dönem kapısı: şans farkı canlı olmaz, gerçek ve tu
   assert.equal(gate(flip, 1).t3, false);                                         // son dönemde ters yön → canlı olmaz
   assert.deepEqual(gate(real.slice(0, 8), 1), { pl: null, t3: null });
   assert.equal(sampleP95([1, 2], 5), null); assert.ok(sampleP95(Array.from({ length: 200 }, (_, i) => i / 1000), 10) > 0.099);
-  const s = { y: { n: 30, avg: 0.02 }, n: { n: 30, avg: 0.0 }, pl: 0.05, t3: true };
+  const s = { y: { n: 30, avg: 0.02 }, n: { n: 30, avg: 0.0 }, pl: 0.05, t3: true, p: 0.002 };
   assert.equal(V.vkLive({ rs80: s }).has("rs80"), false); assert.equal(V.vkLive({ rs80: { ...s, pl: 0.01 } }).has("rs80"), true);
   assert.equal(V.vkLive({ rs80: { ...s, pl: 0.01, t3: false } }).has("rs80"), false);
   const m = V.vkMerge({ split: { rs80: { y: { n: 1, avg: 0 }, n: { n: 1, avg: 0 }, pl: 0.9, t3: null } } }, { split: { rs80: { y: { n: 30, avg: 0.02 }, n: { n: 30, avg: 0 }, pl: 0.01, t3: true } }, ew: { live: false } });
@@ -262,7 +262,7 @@ test("⏸ iki ölçüm tutarlılığı: yön değiştiren geriye dönük kanıt 
   assert.deepEqual([...vkStable(new Set(["gapdown"]), v3, null)], []);                               // önceki koşu yok → bekler
   assert.deepEqual([...vkStable(new Set(["gapdown"]), null, null)], ["gapdown"]);                    // yalnız canlı veri
   assert.notEqual(bfKey(v2), bfKey(v3));
-  assert.match(fmtVkKarne({ split: {}, wait: ["gapdown"] }), /⏸ Kanıt iki ölçümde aynı yönde değil .*Sert gap down/);
+  assert.match(fmtVkKarne({ split: {}, wait: ["gapdown"] }), /⏸ Kararlılık: kanıt art arda iki ölçümde aynı yönde değil .*Sert gap down/);
 });
 
 test("dönem detayı + ↕ beklenenin tersi: gate d döner, ters yön işaretlenir, canlıya girmez", async () => {
@@ -281,4 +281,26 @@ test("📉 dağıtım günü eşiği: kural canlı değilse 'temkin' yazılmaz (
   const K = { split: {}, reg: { dist: 8, off: true } };
   assert.match(fmtVkKarne(K), /eşik üstü \(ℹ ölçümde kenar yok/); assert.doesNotMatch(fmtVkKarne(K), /· temkin/);
   assert.match(fmtVkKarne(K, new Set(["dagitim"])), /· temkin/);
+});
+
+test("📒 çoklu deneme düzeltmesi: gate p-değeri + Benjamini-Hochberg; p yoksa canlı yok (kapalı başarısızlık)", async () => {
+  const { gate, bhKeys, bhSet, trialNote } = await import("../bot/gate.mjs");
+  const V = await import("../bot/video.mjs"), Z = await import("../options/zerosum.mjs");
+  const real = Array.from({ length: 120 }, (_, i) => ({ tag: i % 3 === 0, v: i % 3 === 0 ? 0.03 + (i % 7) * 0.001 : (i % 5) * 0.002 - 0.004 }));
+  const g = gate(real, 1); assert.ok(g.p > 0 && g.p <= 0.0025, String(g.p));                     // gerçek fark → en küçük p
+  const noise = real.map((x, i) => ({ ...x, v: ((i * 7919) % 13) / 1000 - 0.006 })); assert.ok(gate(noise, 1).p > 0.05);
+  // BH (q = %10, m = 5): eşikler 0.02 0.04 0.06 0.08 0.10 → 0.001 0.03 0.039 geçer, 0.2 0.9 geçmez; tek tek %5 sınaması 0.03/0.039'u da geçirirdi ama BH sırayla bakar
+  assert.deepEqual([...bhKeys([["a", 0.001], ["b", 0.03], ["c", 0.039], ["d", 0.2], ["e", 0.9]])].sort(), ["a", "b", "c"]);
+  assert.deepEqual([...bhKeys([["a", 0.025], ["b", 0.5], ["c", 0.6], ["d", 0.7], ["e", 0.9]])], []);       // tek başına %5 i geçen 0.025, 5 denemede yetmez (eşik 0.02)
+  assert.equal(bhKeys([["a", null]]).size, 0);
+  const s = { y: { n: 30, avg: 0.06 }, n: { n: 30, avg: 0.0 }, pl: 0.01, t3: true };
+  assert.equal(V.vkLive({ rs80: s }).has("rs80"), false);                                                  // p yok → geçmez
+  assert.equal(V.vkLive({ rs80: { ...s, p: 0.0025 } }).has("rs80"), true);
+  const fam = Object.fromEntries(["rs80", "swing", "onay2", "squeeze", "stoch20"].map((k, i) => [k, { ...s, p: [0.04, 0.5, 0.6, 0.7, 0.8][i] }]));
+  assert.equal(V.vkLive(fam).has("rs80"), false);                                                          // ailede yalnız p 0.04 → BH 0.02 eşiğini geçmez
+  assert.equal(Z.zsLive({ ucuziv: { y: { n: 25, avg: 0.2 }, n: { n: 25, avg: 0.05 }, pl: 0.05, t3: true } }).has("ucuziv"), false);
+  assert.match(trialNote(fam), /5 p-değerinden 0 kural geçiyor/); assert.match(trialNote({ a: s }), /p-değeri henüz yok → hiçbir kural geçmez/);
+  assert.equal(bhSet({ a: { p: 0.001 }, b: { p: 0.9 } }).has("a"), true);
+  const M = V.vkMerge({ split: { rs80: { y: { n: 5 }, n: { n: 5 }, p: 0.001 } } }, { split: { rs80: { y: { n: 100 }, n: { n: 100 }, pl: 0.01, t3: true } } });
+  assert.equal(M.split.rs80.p, null);                                                                       // eski geriye dönük dosyada p yok → canlı örnekten alınmaz (karışık örnek yok)
 });

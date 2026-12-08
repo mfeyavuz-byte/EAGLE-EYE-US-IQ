@@ -7,7 +7,8 @@ description: EAGLE EYE US IQ'da bir iş bitince (özellik, düzeltme, "fix bugs"
 
 Her tamamlanan iş = bir commit. Tek komut:
 ```bash
-tools/yayinla.sh "emoji + kısa Türkçe başlık · madde · madde" "PROJECT.md günlüğü için tek satır not"
+ISTEK=4,5 tools/yayinla.sh "emoji + kısa Türkçe başlık · madde · madde" "PROJECT.md günlüğü için tek satır not"
+# ISTEK zorunlu: istek no(ları) → kabul ölçütü + doğrulama yolu (test/canlı alan) yoksa COMMIT YOK; commit'e "İstek: #4 #5" satırı, .claude/istek/rapor.json yazılır. İstekle ilgisiz bakım: ISTEK=-
 ```
 Betik sırasıyla:
 1. `panel/index.html` değiştiyse ve sürüm elle artırılmadıysa `SITE_V` + sw `eagle-us-panel-vN` + `panel/version.json` birlikte +1.

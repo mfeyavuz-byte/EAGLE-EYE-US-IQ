@@ -17,7 +17,7 @@
 // ve sıralamada geri iter ("temkinli ol ama kaldırma"). Yalnız spread kuralı kesintidir → baştan canlı ve fikri eler.
 // YALNIZ ALIM: hiçbir kural opsiyon satışı / yazma / spread kurma önermez.
 
-import { gate, gateOk, circOf, GATE, trialNote } from "../bot/gate.mjs";
+import { gate, gateOk, circOf, GATE, trialNote, bhSet } from "../bot/gate.mjs";
 export const ZS = {
   VRP_HI: 1.4, ITM_DELTA: 0.7,
   SPREAD_MAX: 0.08, SI_HI: 0.2,
@@ -183,7 +183,8 @@ export function zsSplit(items, days = 35) {
 }
 // Canlı kurallar: spread her zaman · diğerleri yalnız ölçülünce (etiketliler anlamlı biçimde kötü)
 export function zsLive(split, gap = ZS.LIVE_GAP, L = new Set(ZS_ALWAYS)) {
-  for (const [k, s] of Object.entries(split || {})) if (s?.y?.n >= ZS.LIVE_N && s?.n?.n >= ZS.LIVE_N && (ZS_POS.has(k) ? s.y.avg > s.n.avg + gap : s.y.avg < s.n.avg - gap) && gateOk(s, ZS_POS.has(k) ? s.y.avg - s.n.avg : s.n.avg - s.y.avg)) L.add(k);
+  const B = bhSet(split);   // çoklu deneme düzeltmesi (spread her zaman canlı — ölçüm kuralı değil, maliyet)
+  for (const [k, s] of Object.entries(split || {})) if (B.has(k) && s?.y?.n >= ZS.LIVE_N && s?.n?.n >= ZS.LIVE_N && (ZS_POS.has(k) ? s.y.avg > s.n.avg + gap : s.y.avg < s.n.avg - gap) && gateOk(s, ZS_POS.has(k) ? s.y.avg - s.n.avg : s.n.avg - s.y.avg)) L.add(k);
   return L;
 }
 // Fikre uygula: canlı kural tetiklendiyse bilgi + geri sıra (silinmez); spread → elenir

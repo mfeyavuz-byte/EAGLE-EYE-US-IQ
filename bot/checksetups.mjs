@@ -18,7 +18,7 @@ const f = await loadFiles([IXSIG_FILE, VKBF_FILE, SETUPS_FILE, HOLD_FILE, TA_FIL
 if (f === READ_FAILED) { console.log("OK"); process.exit(0); }                    // okunamadı → bu sefer tetikleme
 const old = d => !d || Date.now() - Date.parse(d + "T00:00:00Z") > 8 * 864e5;
 const out = [];
-if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE]?.v >= 3)) out.push("STALE:setups");   // v3: üç parça (son test seçime girmez) → eski liste yenilenir
+if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE]?.v >= 4)) out.push("STALE:setups");   // v4: son test vetosu (canlı = eğitim + doğrulama + son test aynı yön) → eski liste yenilenir
 if (old(f[HOLD_FILE]?.d) || old(f[VKBF_FILE]?.d) || old(f[IXSIG_FILE]?.d) || !(f[VKBF_FILE]?.v >= VKBF_V) || !(f[IXSIG_FILE]?.v >= 2)) out.push("STALE:hold");   /* v2: kapı alanları (pl/t3) olmayan eski sonuç yenilenir */              // eğitim kuralları geriye dönük ölçümü aynı iş akışında
 if (f !== READ_FAILED && !(f[EMF]?.v >= 2)) out.push("STALE:emtia");   /* v2 (2026-12-08): emtia→hisse sonucu plasebo + 3 dönem kapısıyla — eski "geçti" şans olabilir */
 if (old(f[PED_FILE]?.d)) out.push("STALE:ped");

@@ -238,7 +238,7 @@ export function report(trades) {
   const L = [];
   const reasons = {};
   trades.forEach(t => { reasons[t.sig.reason] = (reasons[t.sig.reason] || 0) + 1; });
-  L.push(`SONUÇ — ${trades.length} işlem (her biri 1 kontrat) · çıkış nedenleri: ${Object.entries(reasons).map(([k, v]) => `${k} ${v}`).join(" · ")}`);
+  L.push(`SONUÇ — ${trades.length} işlem (her biri 1 kontrat) · ⚠ sınırlar: evren bugünün likit hisseleri (hayatta kalan yanlılığı) · fiyat kapanış son işlemi (alış/satış kotasyonu değil → maliyet duyarlılığı aşağıda) · günlük mum: gün içi stop/hedef sırası görülmez · çıkış nedenleri: ${Object.entries(reasons).map(([k, v]) => `${k} ${v}`).join(" · ")}`);
   for (const c of COSTS) {
     L.push("", `── Maliyet: giriş+çıkışta fiyatın %${(c * 100).toFixed(0)}'i ──`);
     L.push(line("SİNYAL tarafı", summarize(trades.map(t => t.sig), c)));

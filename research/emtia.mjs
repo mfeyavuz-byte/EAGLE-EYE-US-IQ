@@ -6,7 +6,7 @@
 import { fetchHistory } from "../data/yahoo.mjs";
 import { COMMOD, commodTrend, EMTIA_FILE } from "../bot/terminal.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
-import { gate, gateOk, circOf } from "../bot/gate.mjs";
+import { gate, gateOk, circOf, bhKeys } from "../bot/gate.mjs";
 
 const H = 10, COST = 0.001, FROM = "2015-01-01";
 const hist = async s => { const r = (await fetchHistory(s, FROM).catch(() => [])).filter(x => x.close > 0); return new Map(r.map(x => [new Date(x.ts).toISOString().slice(0, 10), x.close])); };
@@ -30,10 +30,11 @@ for (const c of COMMOD) {
   const tr = r("tr"), te = r("te"), rows = [...obs.up.te.map(x => ({ ...x, tag: true })), ...obs.dn.te.map(x => ({ ...x, tag: false }))].sort((a, b) => (a.d < b.d ? -1 : 1)),
     g = gate(rows, 1, 400, 7, circOf(rows.map(x => x.d), H * 1.5)),
     pass = te.n >= 40 && te.up != null && te.dn != null && te.up > COST && te.up - te.dn > 0 && tr.up - tr.dn > 0 && gateOk(g, te.up - te.dn);
-  out.push({ k: c.k, lab: c.lab, px: c.px, links, tr, te, pl: g.pl, t3: g.t3, d3: g.d, pass });
+  out.push({ k: c.k, lab: c.lab, px: c.px, links, tr, te, pl: g.pl, t3: g.t3, d3: g.d, p: g.p, pass });
   console.log(`${c.lab.padEnd(12)} ${c.px.padEnd(5)} → ${links.join(",")} | öğrenme yük ${pc(tr.up)} düş ${pc(tr.dn)} (n ${tr.n}) | TEST yük ${pc(te.up)} düş ${pc(te.dn)} (n ${te.n}) · plasebo ${pc(g.pl)} · 3 dönem ${g.t3 ?? "—"} ${pass ? "✅" : "✗"}`);
 }
 console.log("\nSONUÇ — Emtia → hisse kuralı (10 gün, SPY'a göre fazla getiri, %0,10 maliyet, son %40 örneklem dışı)");
+{ const B = bhKeys(out.map(x => [x.k, x.p])); for (const x of out) { x.bh = B.has(x.k); x.pass = x.pass && x.bh; } }   // çoklu deneme: emtia ailesi (Benjamini-Hochberg %10)
 for (const x of out) console.log(`${x.pass ? "✅" : "✗"} ${x.lab} (${x.px} → ${x.links.join(", ")}): test yükselişte ${pc(x.te.up)}, düşüşte ${pc(x.te.dn)} · n ${x.te.n}`);
 const ok = out.filter(x => x.pass);
 console.log(ok.length ? `\nGeçen: ${ok.map(x => x.lab).join(", ")} — canlıya almak kullanıcı kararı (olc-sonra-ac).` : "\nHiçbiri geçmedi → emtia sekmesi ℹ bilgi olarak kalır.");

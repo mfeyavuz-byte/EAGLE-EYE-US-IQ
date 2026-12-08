@@ -9,3 +9,6 @@ console.log(`Canlı: veri ${age} önce · canlı kod ${live} · yerel ${head}${+
 // Bekleyen kararlar/işler (tek kaynak: istek defterindeki "- ⏳" satırları) — yerel dosya, ağ yok
 const bk = (() => { try { return readFileSync(`${process.env.CLAUDE_PROJECT_DIR || "."}/.claude/skills/oneri/ISTEKLER.md`, "utf8").split("\n").filter(l => l.startsWith("- ⏳")).map(l => l.slice(4).split(/ [—(:]/)[0].trim()).slice(0, 8); } catch { return []; } })();
 if (bk.length) console.log(`Bekleyen: ${bk.join(" · ")}`);
+// 📋 Açık / eksik istekler (yerel defter, ağ yok): oturum başında görünür — sessizce düşen iş kalmasın
+try { const L = readFileSync(`${process.env.CLAUDE_PROJECT_DIR || "."}/.claude/istek/defter.jsonl`, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)), a = L.filter(x => x.durum === "acik");
+  if (a.length) console.log(`İstek defteri: ${a.length} açık → ${a.slice(-4).map(x => `#${x.id} ${x.ozet}`).join(" · ")} (node tools/istek.mjs rapor)`); } catch {}
