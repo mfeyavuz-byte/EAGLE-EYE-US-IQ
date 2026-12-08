@@ -76,6 +76,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-08 Gemini denetimi: dağıtım günü "temkin" yalnız etiketti (kural canlı değil) → "eşik üstü ℹ"; emtia→hisse ölçülüyordu ama plasebo/3 dönem yoktu → eklendi, gümüş dahil hiçbiri geçmiyor (v2, STALE:emtia ile otomatik yeniden koşu). ✅ ani hareket ℹ bilgi (kullanıcı: indir, telefon bildirimi AÇIK kalsın): FAST_INFO + karne satırı; R dayanak fiyatından → kayıp opsiyon uygulaması değil, hareketin kendisi
 
 - ✅ 2026-12-08 Codex denetimi (kullanıcı: hepsini yap, çok iyi inşa et): istek zinciri kuruldu → bundan sonra her istek `.claude/istek/defter.jsonl` (#N, kabul ölçütü, test/canlı alan), durum `node tools/istek.mjs rapor`. Limit tavanı %3 · çoklu deneme düzeltmesi (BH %10) · son test vetosu · kararlılık etiketi
+- ✅ 2026-12-08 Eşlenik denetimi (#10): site BH ikizi ↔ gate.bhKeys test ile eşit · Telegram/site metinleri aynı kaynaktan (test) · son test vetosu eski (v3) listede de canlıda · sıfır toplam satırlarında p ✓ (Telegram + site) · live.mjs dağıtım metni
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.

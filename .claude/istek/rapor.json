@@ -147,6 +147,21 @@
     "ver"
    ],
    "eksik": []
+  },
+  {
+   "id": 10,
+   "t": "2026-12-08",
+   "ozet": "Eşlenik denetimi: bot ↔ motor ↔ Telegram ↔ site/app aynı kural ve aynı veriyle",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "eşlenik"
+   ],
+   "canli": [],
+   "eksik": []
   }
  ]
 }

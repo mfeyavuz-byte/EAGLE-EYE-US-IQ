@@ -28,15 +28,16 @@ export const MEMBERS = membersList();
 // (Eski biçim, testlerde kullanılıyor) satırlar → izinli liste
 
 // Bu kurulum şu an gönderilebilir mi? (gün parçası ve gün tipi eşleşmeli) En iyi (en yüksek test ortalaması) | null
+// Eski biçim (v3) liste de canlıda aynı kuralla süzülür: araştırma yeniden koşana dek son testte tutmayan kurulum mesaj üretmez
 export function allowedFor(allow, name, dir, mins, dt = "erken") {
   const p = partOf(mins), g = dtGroup(dt, dir);
-  return (allow || []).filter(a => a.name === name && a.dir === dir && (a.part === "tümü" || a.part === p) && (!a.dtg || a.dtg === "tümü" || a.dtg === g))
+  return (allow || []).filter(setupTeOk).filter(a => a.name === name && a.dir === dir && (a.part === "tümü" || a.part === p) && (!a.dtg || a.dtg === "tümü" || a.dtg === g))
     .sort((a, b) => b.m - a.m)[0] || null;
 }
 
 // Model varsa ve kullanılıyorsa olasılık + eşik kararı. Dönüş: { p, ok }
 export function modelCheck(model, x) {
-  if (!model?.use || !model.w?.length || !x) return { p: null, ok: true };
+  if (!model?.use || !model.w?.length || !x || !modelTeOk(model.aucTe, { n: model.testN, m: model.testAvgR })) return { p: null, ok: true };   // son test vetosu eski dosyada da (model yoksa süzme yok)
   const p = predLogit(model.w, x);
   return { p, ok: model.thr == null || p >= model.thr };
 }

@@ -47,7 +47,7 @@ test("genişlik: sektörlerin VWAP üstü oranı; eksik veride null", () => {
 });
 
 test("canlı izin listesi: yalnız listedeki kurulum/yön/gün parçası gönderilir", () => {
-  const a = [{ name: "PULLBACK", dir: "C", hor: 30, part: "sabah", dtg: "tümü", m: 0.35 }, { name: "RECLAIM", dir: "C", hor: 60, part: "tümü", dtg: "tümü", m: 0.2 }];
+  const a = [{ name: "PULLBACK", dir: "C", hor: 30, part: "sabah", dtg: "tümü", m: 0.35, te: { n: 12, m: 0.1 } }, { name: "RECLAIM", dir: "C", hor: 60, part: "tümü", dtg: "tümü", m: 0.2, te: { n: 12, m: 0.1 } }];
   assert.ok(allowedFor(a, "PULLBACK", "C", 620)); assert.equal(allowedFor(a, "PULLBACK", "C", 720), null);
   assert.ok(allowedFor(a, "RECLAIM", "C", 900)); assert.equal(allowedFor([], "RECLAIM", "C", 900), null);
   assert.equal(allowedFor(a, "FLUSH", "P", 620), null);
@@ -77,9 +77,9 @@ test("gün tipi, yeni kurulumlar (dünkü tepe, boşluk), model ve gamma", async
   assert.ok(auc(X.map(x => predLogit(w, x)), y) > 0.95);
   assert.equal(features(up, dayFeatures(up), 13, 640, { name: "PDH", dir: "C" }, { dt: "trend↑" }).length, FEAT_NAMES.length);
   assert.deepEqual(modelCheck(null, [1]), { p: null, ok: true });
-  assert.equal(modelCheck({ use: true, w: [-5], thr: 0.5 }, [1]).ok, false);
+  assert.equal(modelCheck({ use: true, w: [-5], thr: 0.5, aucTe: 0.6, testN: 30, testAvgR: 0.1 }, [1]).ok, false);
   // Gün tipi grubuna göre izin
-  const allow = [{ name: "PULLBACK", dir: "C", hor: 30, part: "tümü", dtg: "lehte", m: 0.2 }];
+  const allow = [{ name: "PULLBACK", dir: "C", hor: 30, part: "tümü", dtg: "lehte", m: 0.2, te: { n: 12, m: 0.1 } }];
   assert.ok(allowedFor(allow, "PULLBACK", "C", 700, "trend↑")); assert.equal(allowedFor(allow, "PULLBACK", "C", 700, "yatay"), null);
   assert.equal(dtGroup("trend↓", "C"), "aleyhte");
   // Gamma: call duvarı fiyatın üstünde, put duvarı altında

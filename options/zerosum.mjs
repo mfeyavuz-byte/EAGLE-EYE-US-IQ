@@ -17,7 +17,7 @@
 // ve sıralamada geri iter ("temkinli ol ama kaldırma"). Yalnız spread kuralı kesintidir → baştan canlı ve fikri eler.
 // YALNIZ ALIM: hiçbir kural opsiyon satışı / yazma / spread kurma önermez.
 
-import { gate, gateOk, circOf, GATE, trialNote, bhSet } from "../bot/gate.mjs";
+import { gate, gateOk, circOf, GATE, trialNote, bhSet, pTxt } from "../bot/gate.mjs";
 export const ZS = {
   VRP_HI: 1.4, ITM_DELTA: 0.7,
   SPREAD_MAX: 0.08, SI_HI: 0.2,
@@ -197,11 +197,12 @@ export const fmtZs = (tags, live = new Set()) => (tags?.length ? " · ♟ " + ta
 // Telegram /sifir ve site: kural karnesi
 export function fmtZsKarne(split, live, fsplit = null) {
   const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
+  const BH = bhSet(split);
   return ["♟ SIFIR TOPLAM KURALLARI (son 90 gün · etiketli ↔ etiketsiz)", split ? trialNote(split) : null, ...Object.entries(ZS_RULES).map(([k, lab]) => {
     const s = split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     const f = fsplit?.[k], r = v => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}R`);
-    return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${f?.y?.n ? ` · ani hareket ${f.y.n} ${r(f.y.avg)} ↔ ${f.n.n} ${r(f.n.avg)}` : ""}`;
-  }), "✅ canlı (olumsuz kural bilgi olur · ucuz oynaklık teyit; fikir silinmez) · ℹ️ ölçülüyor (≥ 20 örnek, ≥ 5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön) · yalnız ALIM"].filter(Boolean).join("\n");
+    return `${live.has(k) ? "✅" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${pTxt(s, BH.has(k))}${f?.y?.n ? ` · ani hareket ${f.y.n} ${r(f.y.avg)} ↔ ${f.n.n} ${r(f.n.avg)}` : ""}`;
+  }), "✅ canlı (olumsuz kural bilgi olur · ucuz oynaklık teyit; fikir silinmez) · ℹ️ ölçülüyor (≥ 20 örnek, ≥ 5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön, çoklu deneme düzeltmesi; p ✓ = düzeltmeyi geçti) · yalnız ALIM"].filter(Boolean).join("\n");
 }
 // Bağlam: yayındaki piyasa dosyasından (readMarket) — idxp: { SPY:{ S, pc, gs, skew, pinK, pinDte } } · news · zs.live
 export function zsCtx(M = {}, nyMin = null) {

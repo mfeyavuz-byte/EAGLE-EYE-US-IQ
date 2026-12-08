@@ -29,3 +29,25 @@ test("site dakikada bir yenilenir, bot dakikada bir yayınlar; ara yüklemeler A
   assert.match(html, /\$\{RAW\}\/panel\.json\?t=/); assert.match(html, /\$\{RAW\}\/histref\.json/); assert.match(html, /window\.PANEL_OWNER/);
   assert.match(readFileSync(new URL("../.github/workflows/panel.yml", import.meta.url), "utf8"), /window\.PANEL_OWNER/);
 });
+
+test("eşlenik: bugünkü kurallar Telegram ↔ site ↔ motor aynı anlam ve aynı hesapla", async () => {
+  const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  const { bhKeys, GATE } = await import("../bot/gate.mjs");
+  const src = html.match(/const bhK = (sp => \{[\s\S]*?return new Set\(a\.slice\(0, k\)\.map\(\(\[q\]\) => q\)\); \});/)?.[1];
+  assert.ok(src, "site bhK bulunamadı"); const bhK = eval(src);
+  assert.equal(GATE.FDR, 0.1); assert.match(src, /\* 0\.1 \+ 1e-12/);                                   // site q = bot q
+  for (let r = 1; r < 60; r++) { const ps = Array.from({ length: 3 + (r % 15) }, (_, i) => [`k${i}`, ((r * 7919 + i * 104729) % 1000) / 1000 * (i % 3 ? 1 : 0.05)]);
+    assert.deepEqual([...bhK(Object.fromEntries(ps.map(([k, p]) => [k, { p }])))].sort(), [...bhKeys(ps)].sort(), `BH ikizi farklı (r=${r})`); }
+  const V = readFileSync(new URL("../bot/video.mjs", import.meta.url), "utf8"), O = readFileSync(new URL("../bot/optpaper.mjs", import.meta.url), "utf8");
+  for (const t of ["eşik üstü (ℹ ölçümde kenar yok — karara girmez)", "Kararlılık: kanıt art arda iki ölçümde aynı yönde değil (aynı geçmiş veri — bağımsız kanıt değil", "beklenenin tersi"])
+    { assert.ok(V.includes(t), `Telegram metni yok: ${t}`); assert.ok(html.includes(t), `site metni yok: ${t}`); }
+  for (const t of ["🎯 Limit giriş:", "dolmadı (kovalanmadı)", "dolum limitin"]) { assert.ok(O.includes(t), t); assert.ok(html.includes(t), t); }
+  assert.ok(html.includes("çoklu deneme düzeltmesi (Benjamini-Hochberg, yanlış keşif ≤ %10)") && readFileSync(new URL("../bot/gate.mjs", import.meta.url), "utf8").includes("çoklu deneme düzeltmesi (Benjamini-Hochberg, yanlış keşif ≤ %${GATE.FDR * 100})"));
+  const { pTxt } = await import("../bot/gate.mjs");                                                         // p biçimi: < 0.01 → 3 hane, değilse 2 (site aynı ifade)
+  assert.equal(pTxt({ p: 0.0025 }, true), " · p 0.003 ✓"); assert.equal(pTxt({ p: 0.25 }, false), " · p 0.25");
+  assert.ok(html.includes("v.p < 0.01 ? v.p.toFixed(3) : v.p.toFixed(2)"));
+  const { allowedFor, modelCheck } = await import("../bot/setuplive.mjs");                                  // eski (v3) liste canlıda da vetolu
+  const old = [{ name: "orb", dir: "C", hor: 30, part: "tümü", dtg: "tümü", m: 0.3, te: { n: 15, m: -0.1 } }, { name: "orb", dir: "C", hor: 60, part: "tümü", dtg: "tümü", m: 0.2, te: { n: 15, m: 0.1 } }];
+  assert.equal(allowedFor(old, "orb", "C", 600)?.hor, 60); assert.equal(allowedFor(old.slice(0, 1), "orb", "C", 600), null);
+  assert.deepEqual(modelCheck({ use: true, w: [1], thr: 0.9, aucTe: 0.5, testN: 40, testAvgR: 0.1 }, [5]), { p: null, ok: true });   // son testte tutmayan model süzmez
+});

@@ -20,7 +20,7 @@ import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE
 import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername, setMenuApp } from "./telegram.mjs";
 import { league, fmtLeague } from "./league.mjs";
 import { PED_FILE } from "../research/ped.mjs";
-import { SETUPS_FILE } from "./setuplive.mjs";
+import { SETUPS_FILE, setupTeOk } from "./setuplive.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState } from "./ai.mjs";
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
@@ -490,7 +490,7 @@ async function researchSummary(st, today, mins, wd) {
   const names = a => [...new Set((a || []).map(x => `${x.name}${x.dir ? (x.dir === "C" ? "↑" : "↓") : ""}`))];
   const paused = Object.entries(ok.src || {}).filter(([k, v]) => v.n >= 12 && v.avg <= -0.15 && v.win <= 0.35).map(([k]) => k);
   const L = ["🧪 HAFTALIK ARAŞTIRMA ÖZETİ",
-    `⚡ Gün içi kurulumlar: ${su?.allow?.length ? `${names(su.allow).length} kural canlı — eğitim + doğrulama + son test aynı yönde (${names(su.allow).slice(0, 6).join(", ")})` : "canlı kural yok"}${su?.veto?.length ? ` · 🛑 ${su.veto.length} aday son testte veto` : ""}${su?.d ? ` · ${su.d}` : ""}`,
+    `⚡ Gün içi kurulumlar: ${su?.allow?.length ? `${names(su.allow.filter(setupTeOk)).length} kural canlı — eğitim + doğrulama + son test aynı yönde (${names(su.allow.filter(setupTeOk)).slice(0, 6).join(", ")})` : "canlı kural yok"}${(su?.veto?.length || 0) + (su?.allow || []).filter(a => !setupTeOk(a)).length ? ` · 🛑 ${(su?.veto?.length || 0) + (su?.allow || []).filter(a => !setupTeOk(a)).length} aday son testte veto` : ""}${su?.d ? ` · ${su.d}` : ""}`,
     `📐 Formasyonlar: ${ta?.allow?.length ? `${names(ta.allow).length} geçerli (${names(ta.allow).slice(0, 6).join(", ")})` : "geçen yok"}${ta?.regime?.filter ? " · risk kapalıda CALL'a temkin notu" : ""}`,
     `📈 Orta vadeli trend: ${ho?.use ? `açık (${ho.variant})` : "kapalı (test geçmedi)"}`,
     `💼 Bilanço sonrası kayma: yukarı ${pe?.up?.pass ? "GEÇTİ" : "geçmedi"} · aşağı ${pe?.dn?.pass ? "GEÇTİ" : "geçmedi"}${pe?.n ? ` (${pe.n} olay)` : ""}`,
