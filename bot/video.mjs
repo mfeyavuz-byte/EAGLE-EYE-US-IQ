@@ -9,7 +9,7 @@ import { gate, gateOk, circOf, GATE, trialNote, pairBoot, pbTxt, bhSet, pTxt } f
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3 };
-export const VKBF_V = 4;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
+export const VKBF_V = 5;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
@@ -117,6 +117,23 @@ export function shadowExits(t, rows) {
 }
 // GÜVEN KALİBRASYONU (Sosnoff büyük sayılar): motor güveni dilimlere → gerçekleşen isabet / ortalama · güven arttıkça sonuç iyileşmiyorsa puan yanıltıyor
 export const CAL_B = [[0, 60], [60, 70], [70, 80], [80, 101]];
+// 🧩 GÜVEN SKORU BİLEŞENLERİ (2026-12-08, #11): motorun (core/engine.mjs signals) 10 bileşeni AL yönündeyken ↔ değilken Hisse AL sonucu
+// + güven ≥ 70 / ≥ 80 grupları. Aile: 12 sınama → plasebo p + Benjamini-Hochberg. Kalibrasyon: güven 60+ grupları 0–60'tan kötüyse skor "ℹ kalibre değil".
+export const COMP = { MA: "MA20 üstü", MACD: "MACD", RSI: "RSI", BB: "Bollinger bölgesi", SRSI: "Stokastik RSI", VOL: "Hacim / OBV", ADX: "ADX", STR: "Supertrend", PA: "Fiyat hareketi", MOM: "Momentum", guven70: "Güven ≥ 70", guven80: "Güven ≥ 80" };
+export const compTags = x => [...Object.entries(x.comp || {}).filter(([, d]) => d === "AL").map(([k]) => k), ...(num(x.conf) >= 70 ? ["guven70"] : []), ...(num(x.conf) >= 80 ? ["guven80"] : [])];
+export function compSplit(ideas) {
+  const ok = (ideas || []).filter(x => x.comp && num(x.ret) != null).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), circ = circOf(ok.map(x => x.d));
+  const agg = xs => (xs.length ? { n: xs.length, avg: +(xs.reduce((s, v) => s + v, 0) / xs.length).toFixed(4), win: +(xs.filter(v => v > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null });
+  const T = ok.map(compTags);
+  return Object.fromEntries(Object.keys(COMP).map(k => { const tg = T.map(t => t.includes(k));
+    return [k, { y: agg(ok.filter((_, i) => tg[i]).map(x => x.ret)), n: agg(ok.filter((_, i) => !tg[i]).map(x => x.ret)), ...gate(ok.map((x, i) => ({ tag: tg[i], v: x.ret })), 1, GATE.R, 7, circ) }]; }));
+}
+// Güven sayısının yanına ölçülen grup sonucu: grup 0–60'tan (taban) ≥ 0.5 puan iyiyse ✓, değilse ℹ kalibre değil · az örnek → boş
+export function confNote(c, cal) {
+  const b = (cal || []).find(x => num(c) >= x.lo && num(c) < x.hi), base = (cal || [])[0], P = v => `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`;
+  if (!b || !(b.n >= 100) || b.avg == null || base?.avg == null) return "";
+  return b.lo > 0 && b.avg > base.avg + 0.005 ? ` ✓ ölçüldü (bu grup ort ${P(b.avg)})` : ` · ℹ kalibre değil (bu grup geçmişte ort ${P(b.avg)}, isabet %${Math.round(b.win * 100)})`;
+}
 export function confCalib(items) {
   const ok = (items || []).filter(t => num(t.conf) != null && num(t.ret) != null && t.res && t.res !== "YOK");
   return CAL_B.map(([lo, hi]) => { const a = ok.filter(t => t.conf >= lo && t.conf < hi).map(t => t.ret);
@@ -241,7 +258,7 @@ export function vkMerge(K, bf) {
   const g = (k, f) => bf.split[k]?.[f] ?? K.split?.[k]?.[f] ?? null;
   const g1 = (k, f) => (bf.split[k] ? bf.split[k][f] ?? null : K.split?.[k]?.[f] ?? null);   // p / dönem: plaseboyla AYNI örnekten (eski geriye dönük dosyada yoksa boş → düzeltme geçmez, karışık örnek yok)                  // plasebo / 3 dönem: büyük örnek (geriye dönük) öncelikli
   return { split: Object.fromEntries(Object.keys(VK_RULES).map(k => [k, { y: mAgg(K.split?.[k]?.y, bf.split[k]?.y), n: mAgg(K.split?.[k]?.n, bf.split[k]?.n), pl: g(k, "pl"), t3: g(k, "t3"), d: g1(k, "d"), p: g1(k, "p") }])),
-    so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), sx: Object.fromEntries(SX.KEYS.map(k => [k, mSh(K.sx?.[k], bf.sx?.[k])])), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}), ...(bf.cov ? { cov: bf.cov } : {}) } };
+    ...(bf.comp ? { comp: bf.comp } : {}), so: mSh(K.so, bf.so), tr: mSh(K.tr, bf.tr), sx: Object.fromEntries(SX.KEYS.map(k => [k, mSh(K.sx?.[k], bf.sx?.[k])])), bf: { d: bf.d, n: bf.n, from: bf.from, to: bf.to, ...(bf.ew ? { ew: bf.ew } : {}), ...(bf.cov ? { cov: bf.cov } : {}) } };
 }
 // ↕ Beklenenin tersi: yeterli örnekte ölçülen yön kuralın beklenen yönüne ters → canlıya girmez (kapı zaten yalnız beklenen yönde açar).
 // Örneğin içinden ters kurala çevrilmez (aşırı uydurma); yalnız görünür işaret — ileri veride izlenir.
@@ -266,13 +283,14 @@ export function fmtVkKarne(K, live = new Set(), M = null) {
   return ["🎓 TRADE MOTORU EĞİTİMİ KURALLARI (hisse fikirleri · etiketli ↔ etiketsiz)", K?.split ? trialNote(K.split) : null, K?.wait?.length ? `⏸ Kararlılık: kanıt art arda iki ölçümde aynı yönde değil (aynı geçmiş veri — bağımsız kanıt değil; bağımsız kanıt = onaydan sonraki canlı sonuçlar) — tutarlı olunca sorulur / canlı olur, onayın silinmez: ${K.wait.map(k => VK_RULES[k] || k).join(" · ")}` : null, K?.bf ? `🔁 Geriye dönük ${K.bf.n} Hisse AL fikri dahil (${K.bf.from} → ${K.bf.to}, ileriye bakmadan)` : null, ...Object.entries(VK_RULES).map(([k, lab]) => {
     const s = K?.split?.[k] || { y: { n: 0 }, n: { n: 0 } };
     return `${live.has(k) ? "✅" : (K?.wait || []).includes(k) ? "⏸" : "ℹ️"} ${lab}: ${s.y.n} fikir ${p(s.y.avg)} ↔ ${s.n.n} fikir ${p(s.n.avg)}${pTxt(s, BH.has(k))}${perTxt(s.d)}${(K?.rev || []).includes(k) ? " · ↕ beklenenin tersi" : ""}`;
-  }), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}${pbTxt(K.so.pb, p)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
+  }), ...(K?.comp ? ((B2) => [`🧩 Güven skoru bileşenleri (geriye dönük Hisse AL · bileşen AL yönünde ↔ değil · ${trialNote(K.comp).replace(/^📒 /, "")})`,
+    ...Object.entries(COMP).map(([k, lab]) => { const s = K.comp[k]; return s?.y?.n ? `${B2.has(k) ? "✓" : s.y.avg != null && s.n.avg != null && s.y.avg < s.n.avg ? "↕" : "ℹ️"} ${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)}${pTxt(s, B2.has(k))}${perTxt(s.d)}` : null; }).filter(Boolean)])(bhSet(K.comp)) : []), K?.so ? `📐 Kademeli kâr alma (gölge): ${K.so.n} fikir · mevcut çıkış ${p(K.so.base)} ↔ kademeli ${p(K.so.alt)}${pbTxt(K.so.pb, p)}` : "📐 Kademeli kâr alma (gölge): sonuç bekleniyor",
   K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}${pbTxt(K.tr.pb, p)}` : null,
   ...[["bf", "geriye dönük"], ["lv", "canlı"]].map(([k, l]) => { const a = M?.calib?.[k]?.filter(x => x.n); return a?.length ? `🎚️ Güven kalibrasyonu (${l}): ${a.map(x => `${x.lo}–${Math.min(100, x.hi - 1)} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" | ")}` : null; }),
   M?.elen?.by && Object.keys(M.elen.by).length ? `📓 Elenen opsiyon fikirleri (dayanak yönünde, 90 gün): ${Object.entries(M.elen.by).map(([k, x]) => `${k} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" · ")}` : null,
   ...[["r3", "🎯 3R hedef"], ["gs", "🕳️ Gap dibi stop"], ["mh", "📉 MACD zayıflama çıkışı"]].map(([k, l]) => (K?.sx?.[k] ? `${l} (gölge): ${K.sx[k].n} fikir · mevcut ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}${pbTxt(K.sx[k].pb, p)}` : null)),
   K?.reg ? `📉 SPY dağıtım günü (25 gün): ${K.reg.dist}${K.reg.ftd ? " · takip günü geldi" : ""}${K.reg.off ? (live.has("dagitim") ? " · temkin" : " · eşik üstü (ℹ ölçümde kenar yok — karara girmez)") : ""}` : null,
-  "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön, çoklu deneme düzeltmesi) · p ✓ = düzeltmeyi geçti · dönem ✓✗✓ = üç zaman diliminde beklenen yön tuttu mu · ↕ beklenenin tersi = canlıya girmez, ters kurala çevrilmez · yalnız ALIM"].filter(Boolean).join("\n");
+  "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön, çoklu deneme düzeltmesi) · p ✓ = düzeltmeyi geçti · dönem ✓✗✓ = üç zaman diliminde beklenen yön tuttu mu · 🧩 ✓ bileşen kanıtlı katkı · ↕ ters katkı · ↕ beklenenin tersi = canlıya girmez, ters kurala çevrilmez · yalnız ALIM"].filter(Boolean).join("\n");
 }
 // RS + swing haritası süreçler arası (RUNNER_TEMP) — tarama yazar, tb okur
 const RS_FILE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_rs.json");

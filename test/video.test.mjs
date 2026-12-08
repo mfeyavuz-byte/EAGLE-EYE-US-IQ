@@ -215,7 +215,7 @@ test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yenide
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 4 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 5 } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
 });
@@ -303,4 +303,23 @@ test("📒 çoklu deneme düzeltmesi: gate p-değeri + Benjamini-Hochberg; p yok
   assert.equal(bhSet({ a: { p: 0.001 }, b: { p: 0.9 } }).has("a"), true);
   const M = V.vkMerge({ split: { rs80: { y: { n: 5 }, n: { n: 5 }, p: 0.001 } } }, { split: { rs80: { y: { n: 100 }, n: { n: 100 }, pl: 0.01, t3: true } } });
   assert.equal(M.split.rs80.p, null);                                                                       // eski geriye dönük dosyada p yok → canlı örnekten alınmaz (karışık örnek yok)
+});
+
+test("🧩 güven bileşenleri: bileşen ve güven grubu kapıda (p + BH) · kalibrasyon etiketi · Telegram/site aynı liste", async () => {
+  const V = await import("../bot/video.mjs");
+  const ideas = Array.from({ length: 240 }, (_, i) => ({ d: `2026-${String(1 + (i % 10)).padStart(2, "0")}-${String(1 + (i % 27)).padStart(2, "0")}`, conf: i % 4 === 0 ? 85 : 50,
+    comp: { STR: i % 2 ? "AL" : "SAT", MA: i % 3 ? "AL" : "NÖTR" }, ret: (i % 2 ? 0.03 : -0.01) + ((i * 37) % 11) / 1000 - 0.005 }));
+  const C = V.compSplit(ideas);
+  assert.deepEqual(Object.keys(C), Object.keys(V.COMP));
+  assert.ok(C.STR.y.avg > C.STR.n.avg && C.STR.p < 0.05, String(C.STR.p));                         // gerçek katkı → küçük p (tarih bloğu plasebosu)
+  assert.equal(C.guven80.y.n, 60); assert.ok(Number.isFinite(C.MA.p));
+  assert.deepEqual(V.compTags({ comp: { STR: "AL", RSI: "SAT" }, conf: 72 }), ["STR", "guven70"]);
+  const cal = [{ lo: 0, hi: 60, n: 4147, win: 0.436, avg: 0.0072 }, { lo: 60, hi: 70, n: 204, win: 0.412, avg: -0.0001 }, { lo: 70, hi: 80, n: 543, win: 0.405, avg: -0.0066 }, { lo: 80, hi: 101, n: 1549, win: 0.414, avg: 0.02 }];
+  assert.match(V.confNote(75, cal), /ℹ kalibre değil \(bu grup geçmişte ort −%0\.7, isabet %41\)/);
+  assert.match(V.confNote(90, cal), /✓ ölçüldü \(bu grup ort \+%2\.0\)/);
+  assert.match(V.confNote(40, cal), /ℹ kalibre değil/); assert.equal(V.confNote(65, [{ lo: 0, hi: 60, n: 10, avg: 0 }, { lo: 60, hi: 70, n: 20, avg: 0.1 }]), "");
+  const t = V.fmtVkKarne({ split: {}, comp: C });
+  assert.match(t, /🧩 Güven skoru bileşenleri/); assert.match(t, /✓ Supertrend: \d+ /);
+  const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  for (const lab of Object.values(V.COMP)) assert.ok(html.includes(`"${lab}"`), `site bileşen etiketi yok: ${lab}`);
 });

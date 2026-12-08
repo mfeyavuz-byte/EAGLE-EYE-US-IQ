@@ -210,3 +210,72 @@ test("📋 istek zinciri: ✅ yalnız tamam + kabul + commit + test + canlı ala
   assert.match(fmtIstek(E), /1\/3 doğrulandı \(%33\)[\s\S]*⚠ #2 bh — eksik: canlı alan vk\.split\.gapdown\.p[\s\S]*⏳ #3 yarım[\s\S]*👤 #4 anahtar/);
   assert.match(fmtIstek(null), /defter boş/);
 });
+
+test("🧪 kaynak kapısı + 🎯 çıkış ölçümü: kaynak ↔ diğerleri (p + BH) · kâr al ↔ tut eşli bootstrap · Telegram/site aynı", async () => {
+  const { srcGate, fmtOptKarne } = await import("../bot/optbook.mjs"), { tpStudy } = await import("../bot/optwatch.mjs");
+  const now = Date.parse("2026-12-08");
+  const H = i => (i * 7919) % 13 < 6;                                                               // düzensiz atama (periyodik veri dairesel plaseboyu yanıltır)
+  const book = Array.from({ length: 60 }, (_, i) => ({ res: "SÜRE", src: H(i) ? "Hacim" : "Formasyon", rret: H(i) ? 1 + (i % 5) * 0.1 : -0.5 + (i % 7) * 0.02, peak: H(i) ? 1.5 : 0.1,
+    d: new Date(now - (60 - i) * 864e5).toISOString().slice(0, 10) }));
+  const g = srcGate(book, now);
+  assert.ok(g.Hacim.p < 0.05 && g.Hacim.bh === true, JSON.stringify(g.Hacim)); assert.equal(g.Formasyon.bh, false);
+  assert.equal(srcGate(book.slice(0, 6), now).Hacim, undefined);                                   // < 5 sonuç → sınanmaz
+  const tp = tpStudy(book, now); assert.ok(tp.pb.tp50 && tp.pb.tp50.d < 0 && tp.pb.tp50.hi < 0);  // tutmak açıkça iyi → +%50'de çık anlamlı kötü
+  const t = fmtOptKarne({ all: { n: 60, real: 60, win: 0.5, avg: 0.3, est: { n: 0 } }, hz: {}, src: { Hacim: { n: g.Hacim.n, win: 1, avg: 1.2 } }, sg: g, tp, open: 0, last: [] });
+  assert.match(t, /Hacim: \d+ .* · p 0\.\d+ ✓ kanıtlı kaynak \(bütçe değişikliği onayınla\)/); assert.match(t, /\+%50'de çık ↔ tut \(eşli bootstrap\) · fark .*❌ anlamlı kötü/);
+  const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes("↔ tut (eşli bootstrap)") && html.includes("OK.sg[k].bh ? \" ✓ kanıtlı\""));
+});
+
+test("💸 kâr atfı + 📈 model eğrisi: model başına gerçekleşen + açık, en çok kaybettiren ve payı · kümülatif $ · Telegram/site aynı", async () => {
+  const { attrOf, fmtAttr, modelLedger } = await import("../bot/paper.mjs");
+  const A = attrOf({ hisse: { pnl: -900, unreal: -100 }, m10: { pnl: 200, unreal: 50 }, opsiyon: { pnl: -300, unreal: 0 } });
+  assert.deepEqual(A, { by: { hisse: -1000, m10: 250, opsiyon: -300 }, tot: -1050, worst: "hisse", share: 0.769 });
+  assert.match(fmtAttr(A), /Hisse AL −\$1,000 · Model 10 \+\$250 · Opsiyon −\$300 · toplam −\$1,050 → en çok kaybettiren Hisse AL \(kaybın %77'i\) — bütçe kısma önerisi, değişiklik onayınla/);
+  assert.match(fmtAttr(attrOf({ m10: { pnl: 10, unreal: 0 } })), /kaybettiren model yok/); assert.equal(attrOf({}), null);
+  const o = (side, px, t, sym = "AAA") => ({ symbol: sym, side, filled_qty: "10", filled_avg_price: String(px), filled_at: t, client_order_id: "eagle-h-x" });
+  const L = modelLedger([o("buy", 10, "2026-12-01"), o("sell", 12, "2026-12-02"), o("buy", 10, "2026-12-03"), o("sell", 9, "2026-12-04")]);
+  const k = Object.keys(L)[0]; assert.deepEqual(L[k].cum, [20, 10]);
+  const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes("— bütçe kısma önerisi, değişiklik onayınla") && html.includes("model başına gerçekleşen kümülatif $"));
+});
+
+test("🧪 kurulum listesi sitede + 📋 haftalık istek: Telegram ile aynı süzgeç (son test vetosu), haftalık özette uyum satırı", async () => {
+  const { setupsSum } = await import("../bot/setuplive.mjs");
+  const su = { d: "2026-12-08", v: 3, trials: 400, allow: [{ name: "orb", dir: "C", hor: 30, part: "tümü", dtg: "tümü", m: 0.3, te: { n: 15, m: -0.1 } }, { name: "vwap", dir: "P", hor: 60, part: "sabah", dtg: "tümü", m: 0.2, te: { n: 12, m: 0.1 } }],
+    veto: [{ name: "gap", dir: "C", hor: 30, part: "tümü", dtg: "tümü", m: 0.4, te: { n: 4, m: 0.5 } }], model: { use: true, aucTe: 0.5, testN: 40, testAvgR: 0.1, auc: 0.6 } };
+  const S = setupsSum(su);
+  assert.deepEqual(S.live.map(a => a.name), ["vwap"]); assert.deepEqual(S.veto.map(a => a.name).sort(), ["gap", "orb"]); assert.equal(S.model.use, false);
+  assert.equal(setupsSum(null), null);
+  const { readFileSync } = await import("node:fs"); const run = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8"), html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  assert.match(run, /🏆 Strateji ligi ve ayrıntı: \/lig · \/opsiyonlar`, "", \(await import\("\.\/istek\.mjs"\)\)\.fmtIstek/);
+  assert.ok(html.includes("⚡ Gün içi kurulumlar") && html.includes("son test yalnız engeller"));
+});
+
+test("🔕 ani hareket sorusu: 30 sonuçta kenar yoksa bir kez sorulur · kapalıyken gölge kayıt (mesaj/paper/çıkış yok) · /ani komutu", async () => {
+  const F = await import("../bot/fast.mjs");
+  const mk = (n, r) => Array.from({ length: n }, (_, i) => ({ src: "fast", ts: i, res: i % 5 ? "STOP" : "HEDEF", r }));
+  assert.equal(F.aniAskDue(mk(29, -0.5)), null);                                   // < 30 sonuç → sorma
+  const s = F.aniAskDue(mk(30, -0.5)); assert.equal(s.n, 30);
+  assert.equal(F.aniAskDue(mk(40, 0.2)), null);                                    // kenar var → sorma
+  assert.match(F.fmtAniAsk(s), /30 sonuçta kanıtlı kenar yok .*\n.*\/ani kapat .*ölçüm gölgede sürer.*\/ani ac.*bir kez sorulur/s);
+  const book = { ideas: mk(30, -0.5), aniAsk: 1 };
+  assert.equal(await F.aniAskStep(book, null), false);                             // daha önce soruldu → tekrar yok
+  assert.equal(await F.aniAskStep({ ideas: mk(30, -0.5) }, { on: { ani: false } }), false);   // zaten kapalı → sorma
+  const { recentIdeas } = await import("../bot/panel.mjs");
+  assert.equal(recentIdeas([{ src: "fast", muted: true, ts: 10, sym: "SPY", dir: "C" }], [], 20)[0].src, "ani hareket (gölge)");
+  const { applyPrefCmd, isOn } = await import("../bot/prefs.mjs");
+  assert.equal(isOn(applyPrefCmd({}, ["ani", "kapat"]).p, "ani"), false); assert.equal(isOn(applyPrefCmd({ on: { ani: false } }, ["ani", "ac"]).p, "ani"), true);
+  const { readFileSync } = await import("node:fs"), rd = f => readFileSync(new URL(f, import.meta.url), "utf8");
+  const fast = rd("../bot/fast.mjs"), run = rd("../bot/run.mjs");
+  assert.match(fast, /scanFast\(st, Date\.now\(\), toClose, \{ ev, book, mute: !isOn\(prefs, "ani"\) \}\)/);   // kapalıyken de tarar (gölge)
+  assert.ok(fast.includes("PAPER_SRC.gunici && !opts.mute") && fast.includes("if (!opts.mute) pushOpenLocal"));
+  assert.ok(run.includes('cmd === "/ani" ? (args.length ? ["ani", ...args] : []) : args') && run.includes('"/ani kapat · /ani ac'));
+});
+
+test("🧰 canlı durum aracı: --bekle + --istek tek komut, istek raporunu testlerle koşar · beceri belgesi aynı", async () => {
+  const { readFileSync } = await import("node:fs"), rd = f => readFileSync(new URL(f, import.meta.url), "utf8");
+  const L = rd("../tools/live.mjs"), K = rd("../.claude/skills/canli-durum/SKILL.md");
+  assert.ok(L.includes('ISTEK = process.argv.includes("--istek")') && L.includes('execSync("node tools/istek.mjs rapor --test"'));
+  assert.ok(K.includes("--bekle <kısa sha>") && K.includes("--istek"));
+});

@@ -22,6 +22,16 @@ import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport, ideaStats } f
 // ℹ️ ANİ HAREKET = BİLGİ (2026-12-08, kullanıcı onayı): karne 9 sonuç, isabet %11, ort −0,89R — R dayanak fiyatından (hissenin kendi hareketi tutmuyor,
 // opsiyon uygulaması değil). Mesaj + telefon bildirimi + ölçüm SÜRER; yalnız başlık "ℹ️ bilgi" ve karne satırı. Kanıt kapıyı geçerse false yap.
 export const FAST_INFO = true;
+// 🔕 #17: 30 sonuçta ort R ≤ 0 → bir kez sor (karar kullanıcının). /ani kapat → mesaj/bildirim/paper/çıkış yok, fikir GÖLGE (muted) kaydedilir, karnede sayılır.
+export const ANI_ASK_N = 30;
+export const aniAskDue = ideas => { const s = ideaStats((ideas || []).filter(it => it.src === "fast")); return s.n >= ANI_ASK_N && !(s.avgR > 0) ? s : null; };
+export const fmtAniAsk = s => `🔕 Ani hareket: ${s.n} sonuçta kanıtlı kenar yok (isabet %${Math.round(s.hit / s.n * 100)} · ort ${s.avgR >= 0 ? "+" : "−"}${Math.abs(s.avgR).toFixed(2)}R, dayanak fiyatıyla).\nKarar senin: kapatmak için /ani kapat — mesaj ve bildirim durur, ölçüm gölgede sürer (karnede sayılır). Açmak için /ani ac. Bu soru bir kez sorulur.`;
+export async function aniAskStep(book, prefs, now = Date.now()) {
+  if (!book || book.aniAsk || !isOn(prefs, "ani")) return false;
+  const s = aniAskDue(book.ideas); if (!s) return false;
+  if (await sendTG(fmtAniAsk(s), { panel: "karne" })) { book.aniAsk = now; return true; }
+  return false;
+}
 export const fastKarne = ideas => { const s = ideaStats((ideas || []).filter(it => it.src === "fast")); return s.n ? `   ℹ️ Kanıtlı kenar yok — karne ${s.n} sonuç · isabet %${Math.round(s.hit / s.n * 100)} · ort ${s.avgR >= 0 ? "+" : "−"}${Math.abs(s.avgR).toFixed(2)}R (dayanak fiyatıyla)` : "   ℹ️ Kanıtlı kenar yok — ölçüm sürüyor"; };
 import { riskOff } from "./ta.mjs";
 import { readMarket, seedMarket, writeMarket } from "./pazar.mjs";
@@ -242,18 +252,18 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");
-    if (await sendTG(text, { panel: "fikir" })) {
+    if (opts.mute ? (console.log(`[⚡] ${sym} gölge (ani hareket kapalı)`), true) : await sendTG(text, { panel: "fikir" })) {
       st.cd[sym] = now; st.n++; sent++;
-      const it = { src: "fast", sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
+      const it = { src: "fast", ...(opts.mute ? { muted: true } : {}), sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
         z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}),
         ...(zt.length ? { zs: zt } : {}), ...(spx ? { sp: spx.sp, mid: spx.lim } : {}), ...(hs.near != null ? { avLv: hs.near, avStop: hs.stop } : {}) };
       it.id = ideaId(it);
-      if (it.occ && PAPER_SRC.gunici) {   // 🚦 gün içi paper kapalı (kanıt yok) — fikir/mesaj sürer
+      if (it.occ && PAPER_SRC.gunici && !opts.mute) {   // 🚦 gün içi paper kapalı (kanıt yok) — fikir/mesaj sürer
         it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null);   // sanal hesapta gerçek emir
         if (!it.paper) await warnPaperFail(sendTG, it.occ).catch(() => {});
       }
       if (opts.book) addIdea(opts.book, it);
-      pushOpenLocal([it], now);                                                          // çıkış takibi
+      if (!opts.mute) pushOpenLocal([it], now);                                          // çıkış takibi (gölge fikre çıkış mesajı yok)
       if (i === 0) for (const x of rest) st.cd[x.sym] = now;
       console.log(`[⚡] ${sym} ${sig.dir} gönderildi (${sig.kind}, z ${sig.z})`);
     }
@@ -442,6 +452,7 @@ async function main() {
         }
         if (book && await settleIdeas(book, s => fetchChart(s, "1m", "5d")).catch(() => false)) await saveFiles({ [IDEA_FILES.fast]: book });
         if (book && await pauseNotices(book, prefs, Date.now()).catch(() => false)) await saveFiles({ [IDEA_FILES.fast]: book });
+        if (await aniAskStep(book, prefs).catch(() => false)) await saveFiles({ [IDEA_FILES.fast]: book });
       }
       if (Date.now() - evAt > 30 * 60e3) { ev = await macroEvents().catch(() => []); evAt = Date.now(); }
       if (Date.now() - clkAt > 5 * 60e3) { clk = await marketClock().catch(() => null); clkAt = Date.now(); }
@@ -449,7 +460,7 @@ async function main() {
       const { mins } = nyParts();
       const toClose = clk?.nextClose ? (clk.nextClose - Date.now()) / 60e3 : 960 - mins;
       if ((open && mins >= 575 && toClose >= 10) || process.env.FORCE === "1") {
-        if (isOn(prefs, "ani") && await scanFast(st, Date.now(), toClose, { ev, book }) && book) await saveFiles({ [IDEA_FILES.fast]: book });
+        if (await scanFast(st, Date.now(), toClose, { ev, book, mute: !isOn(prefs, "ani") }) && book) await saveFiles({ [IDEA_FILES.fast]: book });   // kapalıyken gölge ölçüm
         if (isOn(prefs, "kurulum") && await scanSetups(st, Date.now(), toClose, { ev, book, allow, model }).catch(e => { console.error("[kurulum]", e?.message || e); return 0; }) && book) await saveFiles({ [IDEA_FILES.fast]: book });
         saveSt(st);
       }

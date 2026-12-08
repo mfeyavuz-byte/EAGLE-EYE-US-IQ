@@ -4,6 +4,7 @@
 // • Gece kapanan (süre) fikirlerin gerçek sonucu ertesi seansın fiyatıyla yazılır · tepe getiri (peak) eşik ölçümü için saklanır
 // Ayrıca: 🗓️ bilanço haftası listesi (motor AL/SAT) ve hisse sayfası için zincir özeti.
 import { atmStraddle, realizedMoves } from "./earnings.mjs";
+import { pairBoot } from "./gate.mjs";
 
 export const OW = { EVERY_MS: 14 * 60e3, TP1: 0.5, TP2: 1.0, SL: -0.5, DTE_WARN: 7, EARN_DAYS: 7, MAX_EARN_SYMS: 40 };
 const dd = d => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
@@ -52,7 +53,9 @@ export function tpStudy(book, now = Date.now()) {
   const xs = (book || []).filter(o => o.res && !o.shadow && o.rret != null && o.peak != null && Date.parse(o.d) >= now - 90 * 864e5);
   if (xs.length < 5) return null;
   const v = o => o.rret, avg = f => +(xs.reduce((s, o) => s + f(o), 0) / xs.length).toFixed(4);
-  return { n: xs.length, hold: avg(v), tp50: avg(o => (o.peak >= OW.TP1 ? OW.TP1 : v(o))), tp100: avg(o => (o.peak >= OW.TP2 ? OW.TP2 : v(o))), half50: avg(o => (o.peak >= OW.TP1 ? (OW.TP1 + v(o)) / 2 : v(o))) };
+  const F = { tp50: o => (o.peak >= OW.TP1 ? OW.TP1 : v(o)), tp100: o => (o.peak >= OW.TP2 ? OW.TP2 : v(o)), half50: o => (o.peak >= OW.TP1 ? (OW.TP1 + v(o)) / 2 : v(o)) };
+  // 🎯 #13: her kâr al varyantı ↔ tutmak, aynı işlemlerde eşli bootstrap (hafta blokları) — "tutmak daha iyi" şans mı? (pb.lo > 0 varyant anlamlı iyi · hi < 0 anlamlı kötü)
+  return { n: xs.length, hold: avg(v), ...Object.fromEntries(Object.entries(F).map(([k, f]) => [k, avg(f)])), pb: Object.fromEntries(Object.entries(F).map(([k, f]) => [k, pairBoot(xs.map(o => ({ d: o.d, a: f(o), b: v(o) })))])) };
 }
 
 // 🗓️ Bilanço haftası: motorun AL/SAT verdiği hisselerde 7 gün içinde bilanço → fiyatlanan hareket (ATM straddle) vs geçmiş ortalama hareket

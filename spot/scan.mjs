@@ -129,6 +129,7 @@ export async function analyze(sym, { live = null, spyRet60 = 0, daily: pre = nul
     mom12: mom12 != null ? +mom12.toFixed(4) : null, hi52: hi ? +(price / hi).toFixed(4) : null,
     a200: s200 ? +(price / s200 - 1).toFixed(4) : null,
     shock: +shock.toFixed(4),
+    comp: Object.fromEntries(Object.entries(k.signals || {}).map(([nm, s]) => [nm, s?.dir || null])),   // güven skoru bileşenleri (yön) — ölçüm için
   };
   if (MOM_CUTS && a.mom12 != null) a.momRank = a.mom12 >= MOM_CUTS.top ? 0.9 : a.mom12 <= MOM_CUTS.low ? 0.1 : 0.5;
   classify(a);   // opsiyon motoru yalnızca filtreyi geçen sinyale yön verir

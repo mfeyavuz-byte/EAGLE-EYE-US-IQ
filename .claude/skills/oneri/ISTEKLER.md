@@ -51,7 +51,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-07 İndikatör farkı TradingView: tools/indcheck.mjs (BIST'ten) — 9 hisse RSI · MACD · sinyal · ADX · Bollinger · SMA50/200 birebir; bilinen fark ATR (basit ↔ Wilder), Stoch RSI %K=1, MFI hacim
 - ⏳ Ani hareket — kenar yok: geniş stop gürültü stoplarını bitirdi (research/burst.mjs, 7 gün: eski stop 4/17 ↔ yeni 1/17) ama 30 dk'da 0/17 hedef (ort. −0.09R). Düzeltme: karne ZATEN birleşik Yahoo 1 dk ile sonuçlanıyor (IEX stop hipotezi yanlıştı); açık fark canlı GİRİŞ fiyatı (IEX) → her fikirde `dS` ölçülüyor (karne '🔍 Giriş farkı'). 0.3R üstü çıkarsa giriş verisi değişikliği önerilecek
 - ✅ 2026-12-08 Geriye dönük eğitim ölçümü canlıda (v3, 6443 fikir): kök = başarısız gün işareti + eski biçim; plasebo/3 dönem/eşli bootstrap dolu, iki ölçüm tutarlılığı kapısı
-- 💤 Sonraya: New Money özellikleri (tema, hareketliler, takvim, akış, içeriden alım) — çoğu Piyasa'da var; içeriden alım (insider) yok
+- 💤 Sonraya: New Money özellikleri (tema, hareketliler, takvim, akış, içeriden alım) — çoğu Piyasa'da var; içeriden alım VAR (Telegram + site "İçeriden toplu alımlar" + market.ins, 12-08 doğrulandı)
 
 - ✅ 2026-12-06 Sekme içi başlıklar US IQ yazısı (900) + Her Kelime Büyük (🔒 başlık kilidi) · endeks/metal grafikleri 1G 1H 1A 3A YTD 1Y 3Y 5Y 10Y 15Y (ixh.json 15 yıl haftalık)
 - ✅ 2026-12-06 Sekme başlıkları = US IQ yazısı (Mona Sans 900, -0.2px, 🔒 sekme kilidi) · tüm evrene hisse logosu (%99.6, FMP → Elbstream → baş harf, skill `logo`).
@@ -77,6 +77,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 
 - ✅ 2026-12-08 Codex denetimi (kullanıcı: hepsini yap, çok iyi inşa et): istek zinciri kuruldu → bundan sonra her istek `.claude/istek/defter.jsonl` (#N, kabul ölçütü, test/canlı alan), durum `node tools/istek.mjs rapor`. Limit tavanı %3 · çoklu deneme düzeltmesi (BH %10) · son test vetosu · kararlılık etiketi
 - ✅ 2026-12-08 Eşlenik denetimi (#10): site BH ikizi ↔ gate.bhKeys test ile eşit · Telegram/site metinleri aynı kaynaktan (test) · son test vetosu eski (v3) listede de canlıda · sıfır toplam satırlarında p ✓ (Telegram + site) · live.mjs dağıtım metni
+- ✅ 2026-12-08 Ek öneriler #11–#20 (kullanıcı: hepsini eksiksiz yap): 🧩 güven skoru bileşenleri kapıda + güven sayısı yanında kalibrasyon notu · 🧪 opsiyon kaynak kapısı (p + BH, bütçe yalnız öneri) · 🎯 kâr al ↔ tut eşli bootstrap · 💸 paper kâr atfı + model eğrisi · 📋 haftalık özette istek karnesi · ⚡ site gün içi kurulum kartı (veto sonrası) · 🔕 ani hareket: 30 sonuçta kenar yoksa bir kez sor, /ani kapat|ac (kapalıyken gölge ölçüm) · 🧰 live.mjs --istek · insider zaten var (doğrulandı). Canlı alanlar push + günlük kapı/vkbf v5 sonrası dolar.
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.

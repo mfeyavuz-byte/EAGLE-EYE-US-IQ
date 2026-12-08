@@ -7,6 +7,7 @@
 // Öğrenme: kaynak başına son 90 gün sonucu → motor iyi kaynağı öne alır, kötüsünü durdurur; daha iyi çıkan kontrat türü seçilir.
 import { bs } from "../options/bs.mjs";
 import { zsSplit } from "../options/zerosum.mjs";
+import { gate, circOf, GATE, bhSet, pTxt, pbTxt } from "./gate.mjs";
 
 export const OB = { HOLD: { swing: 15, long: 30, short: 5 }, MAX: 800, LEARN_N: 8, PAUSE_N: 12, PAUSE_AVG: -0.15, PAUSE_WIN: 0.35, VAR_N: 10, VAR_EDGE: 0.05 };
 const dayOf = ts => new Date(ts).toISOString().slice(0, 10);
@@ -70,6 +71,15 @@ export function settleOpt(o, rows, today, r = 0.04) {
 }
 const val = o => o.rret;                                                     // 🎯 karar/kapı/Kelly yalnız GERÇEK fiyatla (model tahmini ayrı: est)
 // Son 90 gün: tümü / vade / kaynak / IV dilimi / kontrat türü — { n, real, win, avg } · est: gerçek fiyatı bilinmeyenlerin model tahmini (yalnız bilgi)
+// 🧪 KAYNAK KAPISI (#12): her kaynak (≥ 5 gerçek fiyatlı sonuç) ↔ diğer kaynaklar, 90 gün · tarih bloğu plasebosu + 3 dönem + Benjamini-Hochberg.
+// Sonuç yalnız bilgi + öneri: paper bütçesi / öncelik otomatik DEĞİŞMEZ (kullanıcı onayı).
+export function srcGate(book, now = Date.now()) {
+  const xs = (book || []).filter(o => o.res && !o.shadow && o.rret != null && Date.parse(o.d) >= now - 90 * 864e5).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), c = {};
+  for (const o of xs) c[o.src] = (c[o.src] || 0) + 1;
+  const circ = circOf(xs.map(o => o.d), 7), out = Object.fromEntries(Object.entries(c).filter(([, n]) => n >= GATE.MIN).map(([k, n]) => [k, { n, ...gate(xs.map(o => ({ tag: o.src === k, v: o.rret })), 1, GATE.R, 7, circ) }]));
+  const B = bhSet(out); for (const [k, s] of Object.entries(out)) s.bh = B.has(k);
+  return out;
+}
 export function optStats(book, now = Date.now()) {
   const done = book.filter(o => o.res && val(o) != null && Date.parse(o.d) >= now - 90 * 864e5), main = done.filter(o => !o.shadow);
   const est = book.filter(o => o.res && !o.shadow && o.rret == null && o.ret != null && Date.parse(o.d) >= now - 90 * 864e5);
@@ -100,10 +110,10 @@ export function fmtOptKarne(s) {
   if (!s.all.n) return `🎯 OPSİYON KARNESİ (gerçek opsiyon fiyatıyla, son 90 gün): henüz kapanan yok · açık ${s.open}${E}`;
   const L = [`🎯 OPSİYON KARNESİ (gerçek opsiyon fiyatıyla, son 90 gün) · ${s.all.n} fikir · kazanan %${Math.round(s.all.win * 100)} · ort ${P(s.all.avg)} · açık ${s.open}`,
     ...Object.entries(s.src).filter(([k]) => !Object.values(VARS).some(v => k.endsWith(v))).sort((a, b) => b[1].n - a[1].n)
-      .map(([k, v]) => `${k}: ${v.n} · kazanan %${Math.round(v.win * 100)} · ort ${P(v.avg)}${learnAdj(v).pause ? " · ⏸️ durduruldu" : ""}` +
+      .map(([k, v]) => `${k}: ${v.n} · kazanan %${Math.round(v.win * 100)} · ort ${P(v.avg)}${s.sg?.[k] ? `${pTxt(s.sg[k], s.sg[k].bh)}${s.sg[k].bh ? " kanıtlı kaynak (bütçe değişikliği onayınla)" : " (diğer kaynaklardan ayrışması kanıtlı değil)"}` : ""}${learnAdj(v).pause ? " · ⏸️ durduruldu" : ""}` +
         Object.entries(VARS).map(([lab, suf]) => (s.src[k + suf]?.n ? ` · ${lab} ${P(s.src[k + suf].avg)} (${s.src[k + suf].n})` : "")).join(""))];
   const iv = Object.entries(s.ivb || {}); if (iv.length) L.push("IV sırasına göre: " + iv.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));
   const ih = Object.entries(s.ivhvb || {}); if (ih.length) L.push("IV/HV'ye göre: " + ih.map(([k, v]) => `${k} ${P(v.avg)} (${v.n})`).join(" · "));
-  if (s.tp) L.push(`Kâr alma ölçümü (${s.tp.n}): tutsaydın ${P(s.tp.hold)} · +%50'de ${P(s.tp.tp50)} · +%50'de yarısı ${P(s.tp.half50)} · +%100'de ${P(s.tp.tp100)}`);
+  if (s.tp) L.push(`Kâr alma ölçümü (${s.tp.n}): tutsaydın ${P(s.tp.hold)} · +%50'de ${P(s.tp.tp50)} · +%50'de yarısı ${P(s.tp.half50)} · +%100'de ${P(s.tp.tp100)}`, ...[["tp50", "+%50'de çık"], ["half50", "+%50'de yarısı"], ["tp100", "+%100'de çık"]].map(([k, l]) => (s.tp.pb?.[k] ? `   ${l} ↔ tut (eşli bootstrap)${pbTxt(s.tp.pb[k], P)}` : null)).filter(Boolean));
   return L.join("\n") + E;
 }

@@ -1,12 +1,13 @@
-// CANLI DURUM (yalnız raw gist — API sınırı yok): node tools/live.mjs [--bekle <sha>] [--alan vk.bf,paper.rec]
+// CANLI DURUM (yalnız raw gist — API sınırı yok): node tools/live.mjs [--bekle <sha>] [--alan vk.bf,paper.rec] [--istek]
 //  --bekle: canlı sürüm bu commit olana dek dakikada bir bakar (en çok 25 dk) · --alan: market altındaki alanları kısa JSON yazar (push sonrası doğrulama)
+//  --istek: sonunda istek defteri raporu (istek.mjs rapor --test) — push sonrası tek komut: --bekle <sha> --istek
 import { execSync } from "node:child_process";
 import { unseal } from "../bot/seal.mjs";
 import { histDue } from "../bot/history.mjs";
 const RAW = "https://gist.githubusercontent.com/mfeyavuz-byte/96ad8dc821abd7e50c12ececfba5f8f9/raw", now = Date.now(), dk = t => (t ? Math.round((now - t) / 60e3) + " dk" : "—");
 const j = async f => { try { return await (await fetch(`${RAW}/${f}?t=${now}`)).json(); } catch { return null; } };
 const sh = c => { try { return execSync(c, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "?"; } };
-const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; }, WAIT = arg("--bekle"), FIELDS = arg("--alan");
+const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; }, WAIT = arg("--bekle"), FIELDS = arg("--alan"), ISTEK = process.argv.includes("--istek");
 if (WAIT) for (let i = 0; i < 25; i++) {
   const a = await j("panel.json"), s = a?.enc ? await j("status.json") : a, v = (s?.market?.ver || s?.ver)?.sha || "";
   if (v && (v.startsWith(WAIT) || WAIT.startsWith(v))) { console.log(`✓ canlı sürüm ${v} (${i} dk beklendi)`); break; }
@@ -34,3 +35,4 @@ const ixh = await j("ixh.json"), vk = M.vk, nv = vk?.split ? Math.max(...Object.
 console.log(`Endeks geçmişi: ${ixh?.d ?? "—"} (${Object.keys(ixh?.s || {}).length}/6, ${ixh?.s?.SPX?.length ?? 0} hafta) · 1H ${ix.filter(x => x.h1?.length > 1).length}/6 · sayı denetimi ${p.audit ? (p.audit.length ? "⚠ " + p.audit.slice(0, 3).join(" · ") : "temiz") : "—"}`);
 console.log(`Eğitim kuralları: ${nv} sonuç${vk?.bf ? ` (geriye dönük ${vk.bf.n}, ${vk.bf.d})` : ` · ⚠ geriye dönük ölçüm canlıda yok (${vk?.bfSt || "?"})`} · canlı ${vk?.live?.length ? vk.live.join(", ") : "yok (≥ 20 + 20 gerekir)"} · dağıtım günü ${vk?.reg?.dist ?? "—"}${vk?.reg?.off ? ((vk.live || []).includes("dagitim") ? " temkin" : " eşik üstü (ℹ karara girmez)") : ""} · yeni siparişler ${M.orders ? (M.orders.down ? "düşüşte" : "artışta") : "—"}`);
 if (FIELDS) for (const f of FIELDS.split(",")) { const v = f.split(".").reduce((o, k) => o?.[k], M); console.log(`· ${f}: ${v === undefined ? "— yok" : JSON.stringify(v).slice(0, 400)}`); }
+if (ISTEK) { console.log("— İstek defteri —"); try { execSync("node tools/istek.mjs rapor --test", { stdio: "inherit", cwd: new URL("..", import.meta.url).pathname }); } catch { console.log("⚠ istek raporu: açık / doğrulanmamış madde var (yukarıda)"); } }

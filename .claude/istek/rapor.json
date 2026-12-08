@@ -155,12 +155,174 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "69de1c7"
    ],
    "test": [
     "eşlenik"
    ],
    "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 11,
+   "t": "2026-12-08",
+   "ozet": "Güven skoru: 10 motor bileşeni + güven ≥70 geriye dönük kapıda (p + BH) · gösterimde kalibrasyon etiketi",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🧩 güven bileşenleri"
+   ],
+   "canli": [
+    "vk.comp"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 12,
+   "t": "2026-12-08",
+   "ozet": "Opsiyon karnesi kaynak kapısı (Hacim vb.): p + BH, karar onayla",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🧪 kaynak kapısı"
+   ],
+   "canli": [
+    "optk.sg"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 13,
+   "t": "2026-12-08",
+   "ozet": "Opsiyon çıkışı: tutma ↔ kâr al eşli bootstrap",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🎯 çıkış ölçümü"
+   ],
+   "canli": [
+    "optk.tp.pb"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 14,
+   "t": "2026-12-08",
+   "ozet": "Kâr atfı: paper model başına K/Z + kaybettiren model satırı",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "💸 kâr atfı"
+   ],
+   "canli": [
+    "paper.attr"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 15,
+   "t": "2026-12-08",
+   "ozet": "Haftalık istek karnesi (Telegram haftalık özet)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📋 haftalık istek"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 16,
+   "t": "2026-12-08",
+   "ozet": "Gün içi kurulum: veto sonrası canlı/veto listesi sitede (Telegram eşi) + karne uzlaştırma",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🧪 kurulum listesi sitede"
+   ],
+   "canli": [
+    "setups.d"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 17,
+   "t": "2026-12-08",
+   "ozet": "Ani hareket 30 sonuç sorusu + /ani kapat|ac (kapalıyken gölge ölçüm sürer)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🔕 ani hareket sorusu"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 18,
+   "t": "2026-12-08",
+   "ozet": "Site paper kartı: model başına kümülatif $ eğrisi",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📈 model eğrisi"
+   ],
+   "canli": [
+    "paper.mc"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 19,
+   "t": "2026-12-08",
+   "ozet": "canli-durum: live.mjs --istek (push sonrası tek komut)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🧰 canlı durum aracı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 20,
+   "t": "2026-12-08",
+   "ozet": "İçeriden alım (insider): zaten var mı doğrula, eksikse tamamla",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [],
+   "canli": [
+    "ins"
+   ],
    "eksik": []
   }
  ]

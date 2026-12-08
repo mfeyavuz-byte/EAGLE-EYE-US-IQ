@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-08** — Güven skoru 10 bileşen + kalibrasyon notu; opsiyon kaynak kapısı (p+BH) ve kâr al↔tut eşli bootstrap; paper kâr atfı + model eğrisi; site gün içi kurulum kartı; haftalık istek karnesi; ani hareket 30 sonuç sorusu + /ani kapat|ac (gölge ölçüm); live.mjs --istek; insider doğrulandı
 - **2026-12-08** — Eşlenik denetimi: site bhK = gate.bhKeys (test), ortak metinler testte, son test vetosu v3 listede de, sıfır toplam p ✓, live.mjs dağıtım metni
 - **2026-12-08** — Codex denetimi: limitOf tavan %3 + 422 kaba adım + dolum izleme · gate p + Benjamini-Hochberg (vk/zs/emtia) · son test vetosu (setupTeOk/modelTeOk, setups v4) · kararlılık etiketi · opsiyon testi sınır satırı · istek defteri (tools/istek.mjs, bot/istek.mjs, yayinla ISTEK zorunlu, /durum + site uyum puanı, hook'lar)
 - **2026-12-08** — Karne 9 sonuç %11 isabet −0,89R (dayanak fiyatı); mesaj + bildirim + ölçüm sürer
@@ -70,5 +71,5 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 
 ## Bilinen açık konular
 - Dağıtım günü rejimi: eşik 5/6/7 → son 1 yılın %71/%59/%44 günü temkin; geriye dönük seçim 6 (takip günü silmesi etkisiz). Olumsuz kural yalnız karne + onayla canlı.
-- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
+- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). 12-08: 30 sonuçta kenar yoksa bir kez sorulur (book.aniAsk); /ani kapat → gölge fikir (muted, mesaj/paper/çıkış yok, karnede sayılır). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
 - İndikatör farkı (TradingView): ÇÖZÜLDÜ — tools/indcheck.mjs 9 hisse birebir (RSI/MACD/ADX/BB/SMA); bilinen fark ATR (basit ↔ Wilder), Stoch RSI %K=1

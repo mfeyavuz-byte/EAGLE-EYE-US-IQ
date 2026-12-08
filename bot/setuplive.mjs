@@ -12,6 +12,14 @@ export const SETUPS_FILE = "abd_setups.json";
 export const SETUP_TE = { N: 10, MODEL_N: 20, AUC: 0.52 };
 export const setupTeOk = a => a?.te?.n >= SETUP_TE.N && a.te.m > 0;
 export const modelTeOk = (aucTe, te) => aucTe >= SETUP_TE.AUC && te?.n >= SETUP_TE.MODEL_N && te.m > 0;
+// Site kartı + haftalık özet için tek özet (#16): canlı (veto sonrası) ↔ veto edilen · model kararı · tarih — Telegram ile aynı süzgeç
+export function setupsSum(su) {
+  if (!su?.d) return null;
+  const nm = a => ({ name: a.name, dir: a.dir, hor: a.hor, part: a.part, dtg: a.dtg, m: a.m, te: a.te || null });
+  const live = (su.allow || []).filter(setupTeOk), veto = [...(su.veto || []), ...(su.allow || []).filter(a => !setupTeOk(a))];
+  return { d: su.d, v: su.v || null, days: su.days || null, trials: su.trials || null, live: live.map(nm), veto: veto.map(nm),
+    model: su.model ? { use: !!(su.model.use && modelTeOk(su.model.aucTe, { n: su.model.testN, m: su.model.testAvgR })), auc: su.model.auc ?? null, aucTe: su.model.aucTe ?? null } : null };
+}
 export const partOf = mins => (mins < 690 ? "sabah" : mins < 840 ? "öğle" : "öğleden sonra");
 // Gün tipi → işlem yönüne göre grup: trend yönünde "lehte", trende karşı "aleyhte", "yatay", diğer "karışık"
 export const dtGroup = (dt, dir) => (dt === "trend↑" ? (dir === "C" ? "lehte" : "aleyhte") : dt === "trend↓" ? (dir === "P" ? "lehte" : "aleyhte") : dt === "yatay" ? "yatay" : "karışık");
