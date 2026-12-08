@@ -18,7 +18,11 @@ import { contractIdea, nyTs, IDX, capStop, setSizing } from "./idx15.mjs";
 import { PREFS_FILE, isOn } from "./prefs.mjs";
 import { sendTG } from "./telegram.mjs";
 import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
-import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport } from "./ideabook.mjs";
+import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport, ideaStats } from "./ideabook.mjs";
+// ℹ️ ANİ HAREKET = BİLGİ (2026-12-08, kullanıcı onayı): karne 9 sonuç, isabet %11, ort −0,89R — R dayanak fiyatından (hissenin kendi hareketi tutmuyor,
+// opsiyon uygulaması değil). Mesaj + telefon bildirimi + ölçüm SÜRER; yalnız başlık "ℹ️ bilgi" ve karne satırı. Kanıt kapıyı geçerse false yap.
+export const FAST_INFO = true;
+export const fastKarne = ideas => { const s = ideaStats((ideas || []).filter(it => it.src === "fast")); return s.n ? `   ℹ️ Kanıtlı kenar yok — karne ${s.n} sonuç · isabet %${Math.round(s.hit / s.n * 100)} · ort ${s.avgR >= 0 ? "+" : "−"}${Math.abs(s.avgR).toFixed(2)}R (dayanak fiyatıyla)` : "   ℹ️ Kanıtlı kenar yok — ölçüm sürüyor"; };
 import { riskOff } from "./ta.mjs";
 import { readMarket, seedMarket, writeMarket } from "./pazar.mjs";
 import { zsCtx, zsLiveOf, zsTags, huntStop, spreadOf, fmtZs, ZS_POS } from "../options/zerosum.mjs";
@@ -234,7 +238,7 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const spx = c.pick ? spreadOf(c.pick.bid, c.pick.ask) : null;
     if (spx && !spx.ok) { console.log(`[⚡] ${sym} spread %${(spx.sp * 100).toFixed(1)} > %8 → fikir yok (kesinti)`); st.cd[sym] = now; continue; }
     const zl = zt.filter(k => zlive.has(k));
-    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}${zl.some(k => !ZS_POS.has(k)) ? " · ℹ️ bilgi" : ""}`, ...c.lines,
+    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}${FAST_INFO || zl.some(k => !ZS_POS.has(k)) ? " · ℹ️ bilgi" : ""}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");

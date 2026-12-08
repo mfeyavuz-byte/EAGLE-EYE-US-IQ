@@ -169,3 +169,11 @@ test("🧾 kaynak başına kümülatif $ eğrisi (işlem sırasıyla)", async ()
   const r = optRecon([{ sym: "B", t: "2026-12-02", pnl: -50, ret: -0.5, buy: 1, sell: 0.5 }, { sym: "A", t: "2026-12-01", pnl: 100, ret: 1, buy: 1, sell: 2 }, { sym: "B", t: "2026-12-03", pnl: -20, ret: -0.2, buy: 1, sell: 0.8 }], [{ pq: 1, occ: "A", d: "2026-12-01", prem: 1 }], [{ paper: {}, occ: "B" }]);
   assert.deepEqual(r.by.karne.cum, [100]); assert.deepEqual(r.by.gunici.cum, [-50, -70]);
 });
+
+test("ℹ️ ani hareket bilgi: karne satırı yalnız fast fikirlerinden, R dayanak fiyatıyla", async () => {
+  const { FAST_INFO, fastKarne } = await import("../bot/fast.mjs");
+  assert.equal(FAST_INFO, true);
+  const I = [{ src: "fast", res: "STOP", r: -1, ts: 1 }, { src: "fast", res: "HEDEF", r: 2, ts: 2 }, { src: "fast", res: "STOP", r: -1, ts: 3 }, { src: "setup", res: "HEDEF", r: 2, ts: 4 }];
+  assert.equal(fastKarne(I), "   ℹ️ Kanıtlı kenar yok — karne 3 sonuç · isabet %33 · ort +0.00R (dayanak fiyatıyla)");
+  assert.match(fastKarne([]), /ölçüm sürüyor/);
+});

@@ -73,7 +73,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-08 İki ölçüm tutarlılığı (kullanıcı: evet ekle): geriye dönük kanıt art arda iki koşuda aynı yönde değilse kural canlıya girmez / sorulmaz (⏸), onay silinmez — gapdown bir sonraki koşuya kadar bekler
 
 - ✅ 2026-12-08 Öneriler (kullanıcı: hepsini yap): 🚦 paper kaynak kapısı (gün içi + straddle sanal emri KAPALI, sinyal/mesaj sürer; karne açık) · limit giriş (prim +%1, opsiyon adımı) · vkbf kapsam teşhisi (veri gelmeyen > %10 → yazılmaz) · dönem detayı ✓✗✓ + ↕ beklenenin tersi (ters kurala çevrilmez) · saatlik grafik geçmişi kontrolü (döngü + hist concurrency) · açılış öncesi ℹ karne satırı · paper kaynak başına kümülatif $ eğrisi · live.mjs --bekle/--alan · günlük kapı kuralı (ozellik-ekle + kod-inceleme) · VKBF_V 4
-- ✅ 2026-12-08 Gemini denetimi: dağıtım günü "temkin" yalnız etiketti (kural canlı değil) → "eşik üstü ℹ"; emtia→hisse ölçülüyordu ama plasebo/3 dönem yoktu → eklendi, gümüş dahil hiçbiri geçmiyor (v2, STALE:emtia ile otomatik yeniden koşu). Bekleyen karar: ani hareket sinyalini ℹ bilgiye indirmek (kullanıcı onayı)
+- ✅ 2026-12-08 Gemini denetimi: dağıtım günü "temkin" yalnız etiketti (kural canlı değil) → "eşik üstü ℹ"; emtia→hisse ölçülüyordu ama plasebo/3 dönem yoktu → eklendi, gümüş dahil hiçbiri geçmiyor (v2, STALE:emtia ile otomatik yeniden koşu). ✅ ani hareket ℹ bilgi (kullanıcı: indir, telefon bildirimi AÇIK kalsın): FAST_INFO + karne satırı; R dayanak fiyatından → kayıp opsiyon uygulaması değil, hareketin kendisi
 
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
