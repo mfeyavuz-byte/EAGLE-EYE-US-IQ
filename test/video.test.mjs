@@ -215,7 +215,7 @@ test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yenide
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 6 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 7 } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
 });
@@ -334,6 +334,8 @@ test("🧮 yeni güven skoru: ağırlık yalnız eğitimde, sınama yalnız son 
   assert.ok(C.w.SRSI > 0.01 && Math.abs(C.w.MA) < 0.01, JSON.stringify(C.w)); assert.equal(C.ok, true); assert.ok(C.yeni.y.avg > C.yeni.n.avg && C.yeni.p <= 0.05);
   assert.ok(C.te < C.tr && C.te >= 600);                                                     // son test ayrı (≈ 1/3)
   assert.equal(V.compScore(mk(2400, false)).ok, false); assert.equal(V.compScore(mk(40, true)), null);
+  const dense = mk(2400, true).map((x, i) => (i % 3 ? { ...x, d: `2026-${String(7 + (i % 5)).padStart(2, "0")}-${String(1 + (i % 27)).padStart(2, "0")}` } : x));   // son aylar sık (canlıdaki gibi)
+  const D = V.compScore(dense); assert.ok(Number.isFinite(D.yeni.p) && D.yeni.t3 != null, JSON.stringify(D.yeni)); assert.ok(D.yeni.wk >= 20);                                          // plasebo hafta bazında (fikir yoğunluğundan bağımsız)
   const L = V.fmtCs(C); assert.match(L[0], /🧮 Yeni güven skoru .*sınama yalnız son test .*✓ son testte kanıtlı — canlı skor onayınla değişir/); assert.match(L[1], /Ağırlıklar \(eğitim\): Stokastik RSI \+/);
   assert.match(V.fmtVkKarne({ split: {}, cs: C }), /🧮 Yeni güven skoru/);
   const { readFileSync } = await import("node:fs"); const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");

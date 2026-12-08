@@ -9,7 +9,7 @@ import { gate, gateOk, circOf, GATE, trialNote, pairBoot, pbTxt, bhSet, pTxt } f
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3 };
-export const VKBF_V = 6;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
+export const VKBF_V = 7;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
@@ -136,15 +136,28 @@ export function compScore(ideas) {
   const ok = (ideas || []).filter(x => x.comp && num(x.ret) != null).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   if (ok.length < 60) return null;
   // son test ≥ 150 gün: Hisse AL getirisi 25 işlem günü (≈ 35 takvim) örtüşür → tarih bloğu plasebosu N ≥ 4 × blok ister
-  const c0 = ok[Math.floor(ok.length * 2 / 3)].d, c1 = new Date(Date.parse(ok.at(-1).d) - 150 * 864e5).toISOString().slice(0, 10), cut = c0 < c1 ? c0 : c1, tr = ok.filter(x => x.d < cut), te = ok.filter(x => x.d >= cut), m = xs => xs.reduce((s, v) => s + v, 0) / xs.length;
+  // Sınama birimi HAFTA (her hafta: üst grup ort ↔ diğer ort) — fikir yoğunluğu düzensiz (son aylar sık), fikir başına blok plasebosu koşamıyordu (12-08 canlı: pl yok).
+  // Eşli blok bootstrap (35 günlük bloklar = örtüşen 25 işlem günü getirisi): %95 aralığı > 0 + 3 dönemde aynı yön. Son test ≥ 20 hafta;
+  // sağlanmazsa 15'er gün geri uzar — kural yalnız tarihe bakar (sonuca değil) → seçim yanlılığı yok; eğitim en az örneğin 1/3'ü kalır.
+  const m = xs => xs.reduce((s, v) => s + v, 0) / xs.length;
+  const wk = d => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); };
+  const wPairs = (xs, f) => { const W = {}; for (const x of xs) ((W[wk(x.d)] ||= { y: [], n: [] })[f(x) ? "y" : "n"]).push(x.ret);
+    return Object.keys(W).sort().flatMap(w => (W[w].y.length && W[w].n.length ? [{ d: w, a: m(W[w].y), b: m(W[w].n) }] : [])); };
+  const fits = c => new Set(ok.filter(x => x.d >= c).map(x => wk(x.d))).size >= 20;
+  const c0 = ok[Math.floor(ok.length * 2 / 3)].d, c1 = new Date(Date.parse(ok.at(-1).d) - 150 * 864e5).toISOString().slice(0, 10), back = d => new Date(Date.parse(d) - 15 * 864e5).toISOString().slice(0, 10);
+  let cut = c0 < c1 ? c0 : c1;
+  for (let k = 0; k < 24 && !fits(cut) && ok.filter(x => x.d < back(cut)).length >= ok.length / 3; k++) cut = back(cut);
+  const tr = ok.filter(x => x.d < cut), te = ok.filter(x => x.d >= cut);
   if (tr.length < 30 || te.length < 30) return null;
   const w = Object.fromEntries(CS_KEYS.map(k => { const a = tr.filter(x => x.comp[k] === "AL").map(x => x.ret), b = tr.filter(x => x.comp[k] !== "AL").map(x => x.ret);
     return [k, a.length >= GATE.MIN && b.length >= GATE.MIN ? +(m(a) - m(b)).toFixed(4) : 0]; }));
   const sc = x => CS_KEYS.reduce((s, k) => s + (x.comp[k] === "AL" ? w[k] : 0), 0), ts = tr.map(sc).sort((a, b) => a - b), thr = ts[Math.floor(ts.length * 2 / 3)];
-  const agg = xs => (xs.length ? { n: xs.length, avg: +m(xs).toFixed(4), win: +(xs.filter(v => v > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null }), circ = circOf(te.map(x => x.d));
-  const side = f => { const r = te.map(x => ({ tag: f(x), v: x.ret })); return { y: agg(r.filter(q => q.tag).map(q => q.v)), n: agg(r.filter(q => !q.tag).map(q => q.v)), ...gate(r, 1, GATE.R, 7, circ) }; };
+  const agg = xs => (xs.length ? { n: xs.length, avg: +m(xs).toFixed(4), win: +(xs.filter(v => v > 0).length / xs.length).toFixed(3) } : { n: 0, avg: null, win: null });
+  const side = f => { const r = te.map(x => ({ tag: f(x), v: x.ret })), wp = wPairs(te, f), pb = pairBoot(wp, GATE.R, 7, 35), q = Math.ceil(wp.length / 3);   // gösterim fikir bazında · sınama hafta bazında
+    const d = [0, 1, 2].map(i => { const s3 = wp.slice(i * q, (i + 1) * q); return s3.length >= GATE.T3_MIN ? s3.reduce((s, x) => s + x.a - x.b, 0) > 0 : null; });
+    return { y: agg(r.filter(q => q.tag).map(q => q.v)), n: agg(r.filter(q => !q.tag).map(q => q.v)), wk: wp.length, ...(pb ? { p: pb.p, lo: pb.lo, hi: pb.hi } : {}), d, t3: d.includes(null) ? null : d.every(Boolean) }; };
   const yeni = side(x => sc(x) >= thr), eski = side(x => num(x.conf) >= 70);
-  return { cut, tr: tr.length, te: te.length, w, thr: +thr.toFixed(4), yeni, eski, ok: !!(Number.isFinite(yeni.p) && yeni.p <= 0.05 && yeni.t3 === true && yeni.y.avg > yeni.n.avg) };
+  return { cut, tr: tr.length, te: te.length, w, thr: +thr.toFixed(4), yeni, eski, ok: !!(yeni.lo > 0 && yeni.t3 === true && yeni.y.avg > yeni.n.avg) };   // %95 aralığı sıfırın üstünde + 3 dönem
 }
 // Telegram karnesi + site (panel attr ikizi gibi csTxt — test/parity birebir aynı metin)
 export const fmtCs = C => { if (!C) return []; const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`), y = C.yeni, e = C.eski;
