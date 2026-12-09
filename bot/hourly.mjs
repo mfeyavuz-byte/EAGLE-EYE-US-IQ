@@ -10,7 +10,7 @@ import { nyParts, nyTs } from "../data/market.mjs";
 import { bucketOf, HIST_BUCKETS } from "./history.mjs";
 import { histRef } from "./intraday.mjs";
 
-export const HOURLY = { SESS: 22, EVERY_MS: 30 * 60e3, FULL_DAYS: 34, FULL_CHUNK: 25, DAY_CHUNK: 400 };
+export const HOURLY = { SESS: 22, EVERY_MS: 30 * 60e3, FULL_DAYS: 34, FULL_CHUNK: 10, DAY_CHUNK: 300, BACKFILL: 500, GAP_MS: 350 };
 const CACHE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_hourly.json");
 const r = x => (x >= 1 ? Math.round(x * 100) / 100 : Math.round(x * 1e4) / 1e4);
 const dOf = m => nyParts(new Date(m * 60e3)).date;
@@ -58,20 +58,27 @@ export async function hourlyStep(st, syms, { force = false, now = Date.now() } =
     const parts = await Promise.all(Array.from({ length: HIST_BUCKETS }, (_, b) => fetch(`https://gist.githubusercontent.com/${hr.owner}/${hr.id}/raw/ih_${String(b).padStart(2, "0")}.json?t=${now}`).then(x => (x.ok ? x.json() : null)).catch(() => null)));
     const s = Object.assign({}, ...parts.map(decode)); if (Object.keys(s).length > 50) C = { s };
   }
-  const last = C?.s?.SPY?.at(-1)?.[0], full = !last || now - last * 60e3 > 6 * 864e5;
-  const startD = full ? new Date(now - HOURLY.FULL_DAYS * 864e5).toISOString().slice(0, 10) : dOf(last);
-  const start = new Date(nyTs(startD, 4, 0)).toISOString(), ch = full ? HOURLY.FULL_CHUNK : HOURLY.DAY_CHUNK, s = { ...(C?.s || {}) };
-  let got = 0;
-  for (let i = 0; i < syms.length; i += ch) {
-    const bars = await intradayBars(syms.slice(i, i + ch), start, "1Hour").catch(() => null); if (!bars) continue;
+  // geçmişi olan hisseler: yalnız son kayıtlı günden bugüne (ucuz) · geçmişi eksik olanlar: tam ay, turda en çok BACKFILL hisse, günde bir deneme
+  const s = { ...(C?.s || {}) }, tried = { ...(C?.tried || {}) }, today = nyParts(new Date(now)).date, last = s.SPY?.at(-1)?.[0];
+  const has = x => s[x]?.length >= 7 && now - s[x].at(-1)[0] * 60e3 < 6 * 864e5;
+  const fullStart = new Date(nyTs(new Date(now - HOURLY.FULL_DAYS * 864e5).toISOString().slice(0, 10), 4, 0)).toISOString();
+  const dayStart = last && has("SPY") ? new Date(nyTs(dOf(last), 4, 0)).toISOString() : fullStart;
+  const back = syms.filter(x => !has(x) && tried[x] !== today).slice(0, HOURLY.BACKFILL), upd = syms.filter(has);
+  let got = 0, fail = 0;
+  const pull = async (list, start, ch) => { for (let i = 0; i < list.length; i += ch) {
+    let bars = await intradayBars(list.slice(i, i + ch), start, "1Hour").catch(() => null);
+    if (!bars) { await new Promise(r => setTimeout(r, 2000)); bars = await intradayBars(list.slice(i, i + ch), start, "1Hour").catch(() => null); }
+    if (!bars) { fail++; continue; }
     for (const [sym, arr] of Object.entries(bars)) { const h = sessHours(arr); if (h.length) { s[sym] = mergeHours(s[sym], h); got++; } }
-  }
-  if (!got) { console.log("[1S] saatlik veri gelmedi"); return false; }
-  try { writeFileSync(CACHE, JSON.stringify({ s })); } catch {}
+    await new Promise(r => setTimeout(r, HOURLY.GAP_MS)); } };
+  await pull(upd, dayStart, HOURLY.DAY_CHUNK);
+  await pull(back, fullStart, HOURLY.FULL_CHUNK); for (const x of back) tried[x] = today;
+  if (!got) { console.log(`[1S] saatlik veri gelmedi (hata ${fail})`); return false; }
+  try { writeFileSync(CACHE, JSON.stringify({ s, tried })); } catch {}
   const files = encodeHours(s);
   const body = JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { content: JSON.stringify(v) }])) });
   const ok = await fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(x => x.ok).catch(() => false);
-  if (ok) { st.ihTs = now; st.ihD = nyParts(new Date(now)).date; }
-  console.log(`[1S] saatlik ${got} hisse${full ? " (tam)" : ""} · ${(body.length / 1e6).toFixed(1)} MB · ${ok ? "yazıldı" : "YAZILAMADI"}`);
+  if (ok) { st.ihTs = now; st.ihD = today; st.ihPart = back.length > 0; }   // ihPart: eksik geçmiş sürüyor → seans dışında da devam
+  console.log(`[1S] saatlik ${got} güncellendi · ${back.length} tamamlandı · toplam ${Object.keys(s).length}/${syms.length} · hata ${fail} · ${(body.length / 1e6).toFixed(1)} MB · ${ok ? "yazıldı" : "YAZILAMADI"}`);
   return ok;
 }

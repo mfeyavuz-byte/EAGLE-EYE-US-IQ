@@ -1227,7 +1227,7 @@ export async function main() {
       await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ixSigStep(st, nyDate()).catch(e => console.error("[Endeks sinyali]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
       if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d;
-      if (!st.ihTs || (st.ihFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 965 && P.mins < 1080)) { if (await ihStep(st, true)) st.ihFin = d; } }   // ⏱ kapanış sonrası son saatlik (ya da hiç yazılmadıysa)
+      if (!st.ihTs || (st.ihPart && Date.now() - st.ihTs > 20 * 60e3) || (st.ihFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 965 && P.mins < 1080)) { if (await ihStep(st, true)) st.ihFin = d; } }   // ⏱ kapanış sonrası son saatlik (ya da hiç yazılmadıysa)
     await saveFiles({ [STATE_FILE]: st });
     return 3;
   }

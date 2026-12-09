@@ -50,5 +50,6 @@ test("⏱ saatlik grafik: seans saatlik kapanışları · 22 seans · parça kod
   assert.deepEqual(ihPts(f[k("NVDA")], "NVDA").map(x => x.c), s.map(x => x[1])); assert.equal(ihPts(f[k("NVDA")], "NVDA")[0].t, s[0][0] * 60e3);
   assert.ok(html.includes("const HRB = {}, HR_RANGE = new Set([7, 31]);") && html.includes("{ hourly: true, spy:") && html.includes("(d === 7 || d === 31) && h1.length > 1"));
   const run = rd("bot/run.mjs"); assert.ok(run.includes("if (mins >= 605 || !st.ihTs) await ihStep(st);") && run.includes("await ihStep(st, true)"));
+  const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = back.length > 0") && run.includes("(st.ihPart && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
   assert.ok(rd("bot/fast.mjs").includes('fetchChart(y, "60m", "1mo")'));
 });

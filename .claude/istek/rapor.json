@@ -501,7 +501,8 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "f861186"
+    "f861186",
+    "bu"
    ],
    "test": [
     "⏱ saatlik grafik"
@@ -518,7 +519,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "b500b66"
    ],
    "test": [
     "📵 telegram sade"
