@@ -450,13 +450,47 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "08e3125"
    ],
    "test": [
     "📶 bildirim teslimi"
    ],
    "canli": [
     "push.log"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 29,
+   "t": "2026-12-10",
+   "ozet": "Telegram sade: yalnız çıkış/stop, ani hareket, sabah özeti, onay düğmeli; fikir/tema/emtia/karne yalnız app",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📵 telegram sade"
+   ],
+   "canli": [
+    "market.ver"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 30,
+   "t": "2026-12-10",
+   "ozet": "Grafiklerde iki nokta arası % ölçüm (fare 2 tık, telefonda 2 parmak)",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📏 grafik ölçüm"
+   ],
+   "canli": [
+    "market.ver"
    ],
    "eksik": []
   }

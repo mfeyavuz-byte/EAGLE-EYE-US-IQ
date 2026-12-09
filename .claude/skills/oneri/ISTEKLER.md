@@ -86,6 +86,8 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-10 #26 Dönüş adayları kapsamlı ölçüm (kullanıcı: hacimli ilk 100, CALL dipten + PUT zirveden, kapsamlı, stop geniş olabilir ama stopsuz işlem YOK): research/rebound.mjs + bot/rebstudy.mjs, haftalık (hold-research vkbf işi), abd_reb.json → market.reb, Telegram + site aynı metin. Opsiyon = model tahmini.
 - ✅ 2026-12-10 #27 Hareketliler satırı + tema ETF adı → hisse kartı; tema satırı → ETF'nin en büyük 10 varlığı (Yahoo topHoldings, haftalık, market.etfH) → kart; emtia yön değişimi app bildirimine eklendi (PUSH_CATS + NCATS).
 - ✅ 2026-12-10 #28 Kullanıcı: "app yeterince geliştiyse Telegram'ı bıraksak mı" → karar: şimdi bırakma, ölç. Bildirim teslim ölçümü kuruldu (bot kimlikli gönderim kaydı push.log ↔ telefondaki uygulamanın aldıkları; Backtest → Telefon bildirimleri). Telegram'ı bırakma ölçütü: çıkışlarda %99+ teslim (4 hafta) + PANEL_KEY ile app'ten komut + push düşerse Telegram yedeği.
+- ✅ 2026-12-10 #29 Telegram sade (kullanıcı onayladı): Telegram'a yalnız çıkış, opsiyon stop uyarısı (ouyari), ani hareket, sabah özeti, onay düğmeli kural, tek seferlik duyuru, komut cevapları/arıza/hesap mesajları (etiketsiz); diğerleri yalnız app (akış + bildirim). /ayarlar tgsade → eski düzen.
+- ✅ 2026-12-10 #30 Grafik ölçümü: tüm grafiklerde fare 2 tık / telefonda 2 parmak → iki nokta arası % (eskiden yeniye), fark, tarih, süre, mum.
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.

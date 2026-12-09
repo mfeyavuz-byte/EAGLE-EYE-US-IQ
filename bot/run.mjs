@@ -17,7 +17,7 @@ import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuatio
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
-import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername, setMenuApp } from "./telegram.mjs";
+import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername, setMenuApp, setTgSade } from "./telegram.mjs";
 import { league, fmtLeague } from "./league.mjs";
 import { PED_FILE } from "../research/ped.mjs";
 import { SETUPS_FILE, setupTeOk, setupsSum } from "./setuplive.mjs";
@@ -96,7 +96,7 @@ async function duyuruRequest(st) {
   if (!reqExists(f)) return;
   let r = null; try { r = JSON.parse(reqRead(f, "utf8")); } catch { return; }
   if (!r?.id || !r.text || (st.reqDone ||= {})[r.id]) return;
-  if (await sendTG(r.text, { panel: "duyuru" })) { st.reqDone[r.id] = Date.now(); console.log(`[Duyuru] ${r.id} gönderildi`); }
+  if (await sendTG(r.text, { panel: "duyuru", keep: true })) { st.reqDone[r.id] = Date.now(); console.log(`[Duyuru] ${r.id} gönderildi`); }
 }
 import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus, mergePushLog } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
@@ -1145,7 +1145,7 @@ export async function commandsOnly() {
   if (off != null) { const peek = await fetchCommands(off); if (!peek.updates.length) { if (peek.offset !== off) writeTgOff(peek.offset); return 0; } }
   const files = await loadFiles([STATE_FILE, IVHIST_FILE, IDEA_FILES.fast]);
   if (files === READ_FAILED) return 0;
-  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore;
+  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore; setTgSade(st.prefs);
   setMomCuts(st.momCuts); writeFav(st.fav || []);
   const ideaBooks = { fast: files[IDEA_FILES.fast] }; CUR_FAST = ideaBooks.fast?.ideas || []; CUR_EXITS = ideaBooks.fast?.exits || {};
   let _r = null, _spy = null;
@@ -1165,7 +1165,7 @@ export async function main() {
     console.log("⚠️ Gist okunamadı (geçici) — bu run atlandı, durum korunuyor.");
     return 0;
   }
-  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore;
+  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore; setTgSade(st.prefs);
   writeFav(st.fav || []);
   if (!st.botUser) st.botUser = await botUsername().catch(() => null);
   if (st.botUser) writeMarket({ botUser: st.botUser });

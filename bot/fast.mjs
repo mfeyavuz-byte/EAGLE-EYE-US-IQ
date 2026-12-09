@@ -16,7 +16,7 @@ import { intradayBars, liveQuotes, alpacaEnabled, marketClock } from "../data/al
 import { fetchChart, fetchDaily, riskFreeRate } from "../data/yahoo.mjs";
 import { contractIdea, nyTs, IDX, capStop, setSizing } from "./idx15.mjs";
 import { PREFS_FILE, isOn } from "./prefs.mjs";
-import { sendTG } from "./telegram.mjs";
+import { sendTG, setTgSade } from "./telegram.mjs";
 import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport, ideaStats } from "./ideabook.mjs";
 // ℹ️ ANİ HAREKET = BİLGİ (2026-12-08, kullanıcı onayı): karne 9 sonuç, isabet %11, ort −0,89R — R dayanak fiyatından (hissenin kendi hareketi tutmuyor,
@@ -252,7 +252,7 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");
-    if (opts.mute ? (console.log(`[⚡] ${sym} gölge (ani hareket kapalı)`), true) : await sendTG(text, { panel: "fikir" })) {
+    if (opts.mute ? (console.log(`[⚡] ${sym} gölge (ani hareket kapalı)`), true) : await sendTG(text, { panel: "fikir", keep: true })) {   // ⚡ ani hareket: Telegram'a da (sade modda istisna)
       st.cd[sym] = now; st.n++; sent++;
       const it = { src: "fast", ...(opts.mute ? { muted: true } : {}), sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
         z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}),
@@ -447,7 +447,7 @@ async function main() {
             FAST.Z_BURST = tunedValue(f[TUNE_FILE], "fast");                       // karneye göre σ eşiği
             allow = f[SETUPS_FILE]?.allow || [];                                    // ölçümü geçen kurulumlar
             model = f[SETUPS_FILE]?.model || null;                                  // olasılık modeli (yalnız testte işe yaradıysa "use")
-            prefs = f[PREFS_FILE] || null; setSizing(prefs);                         // /ayarlar + /hesap
+            prefs = f[PREFS_FILE] || null; setSizing(prefs); setTgSade(prefs);                         // /ayarlar + /hesap
           }
         }
         if (book && await settleIdeas(book, s => fetchChart(s, "1m", "5d")).catch(() => false)) await saveFiles({ [IDEA_FILES.fast]: book });

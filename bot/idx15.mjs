@@ -9,7 +9,7 @@ import { fetchChart, optionChain, riskFreeRate } from "../data/yahoo.mjs";
 import { bs, impliedVol } from "../options/bs.mjs";
 import { paritySpot } from "../options/chain.mjs";
 import { popLong } from "./morning.mjs";
-import { sendTG } from "./telegram.mjs";
+import { sendTG, setTgSade } from "./telegram.mjs";
 import { loadFiles, READ_FAILED } from "./state.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice } from "./liveaudit.mjs";
@@ -163,7 +163,7 @@ async function main() {
     if (!(await isMarketOpen())) { console.log("[15dk] piyasa kapalı (tatil)."); return 3; }
     if ((await closeTsOf(nyParts().date)) - Date.now() < 10 * 60e3) { console.log("[15dk] kapanışa < 10 dk."); return 3; }
   }
-  const pf = await loadFiles([PREFS_FILE]).catch(() => READ_FAILED), prefs = pf === READ_FAILED ? null : pf[PREFS_FILE];
+  const pf = await loadFiles([PREFS_FILE]).catch(() => READ_FAILED), prefs = pf === READ_FAILED ? null : pf[PREFS_FILE]; setTgSade(prefs);
   setSizing(prefs);                                                            // /hesap → kontrat sayısı
   const ev = await macroEvents().catch(() => []);
   let ok = true;

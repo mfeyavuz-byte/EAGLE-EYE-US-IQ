@@ -37,13 +37,20 @@ export function keyboard(buttons) {
 }
 
 // panel: "plan" | "fikir" | ... → mesaj web paneline de kaydedilir (bot/panel.mjs; kişisel satırlar silinir). Komut cevapları etiketlenmez.
-export async function sendTG(text, { buttons = null, panel = null } = {}) {
-  const kb = keyboard(buttons);
+// 📵 TELEGRAM SADE (#29, varsayılan): Telegram'a yalnız çıkış/stop, ani hareket, sabah özeti, onay düğmeli mesajlar, komut cevapları ve arıza
+// uyarıları (etiketsiz) gider; diğer her şey (fikir, tema, emtia, karne…) yalnız app'e: site akışı + telefon bildirimi aynen. /ayarlar tgsade → eski düzen.
+export const TG_KEEP = new Set(["cikis", "ouyari", "sabah"]);
+let TG_SADE = true;
+export const setTgSade = prefs => { TG_SADE = prefs?.on?.tgsade !== false; };
+export const tgRoute = (panel, keep = false, sade = TG_SADE) => !sade || !panel || keep || TG_KEEP.has(panel);
+export async function sendTG(text, { buttons = null, panel = null, keep = false } = {}) {
+  const kb = keyboard(buttons), app = !tgRoute(panel, keep);
   if (DRY || !tgEnabled()) {
-    console.log("\n----- [TG] -----\n" + text + (kb ? "\n[butonlar] " + kb.inline_keyboard.map(r => r.map(b => b.text).join(" | ")).join(" / ") : "") + "\n----------------");
+    console.log("\n----- [TG" + (app ? " → yalnız app" : "") + "] -----\n" + text + (kb ? "\n[butonlar] " + kb.inline_keyboard.map(r => r.map(b => b.text).join(" | ")).join(" / ") : "") + "\n----------------");
     if (panel) panelRecord(panel, text);
     return true;
   }
+  if (app) { panelRecord(panel, text); await pushPhone(panel, text); await pushFav(panel, text); return true; }
   let ok = true;
   const parts = chunks(text);
   for (let i = 0; i < parts.length; i++) {
