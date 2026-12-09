@@ -89,6 +89,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Uç değer testi** (2026-12-08): limitOf testi yalnız $1+ primle yazıldı, $0.20'de +%25 kaçtı → sınır/tavan içeren her fonksiyonda uç değer döngüsü (en küçük, adım sınırı, en büyük) yaz.
 - **Çoklu deneme** (2026-12-08): yeni canlı kural ailesi eklerken `bhSet` (gate.mjs) şart; tek tek %95 plasebo yetmez.
 
+- 2026-12-10 CI testi yerelde geçip canlıda düştü, zincir durdu: testin okuduğu `requests/duyuru.json` yayinla.sh `git add` listesinde yoktu → commit'e girmedi. Kural: test/kodun okuduğu her dosya commit'te olmalı; yayinla "commit dışında kalan" uyarısı verirse push etme.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

@@ -23,10 +23,11 @@ for f in .github/workflows/*.yml; do ruby -ryaml -e "YAML.load_file('$f')" || ex
 [ -n "$NOCOMMIT" ] && { echo "NOCOMMIT: kontroller geçti, commit yok"; exit 0; }
 [ -n "$2" ] && NOT="$2" python3 -c 'import os,datetime;p="PROJECT.md";h="## Geliştirme günlüğü (son → ilk)\n";s=open(p).read();s=s.replace(h,h+"- **%s** — %s\n"%(datetime.date.today(),os.environ["NOT"]),1);open(p,"w").write(s)'
 node tools/istek.mjs rapor --yaz --bu "${ISTEK#-}" > /dev/null || true   # rapor.json: bot canlıda alanları denetler (/durum + site)
-git add -A -- bot spot options research core data universe panel tools test .github AGENTS.md PROJECT.md CLAUDE.md SKILLS.md README.md .claude .gitignore package.json 2>/dev/null
+git add -A -- bot spot options research core data universe panel tools test requests .github AGENTS.md PROJECT.md CLAUDE.md SKILLS.md README.md .claude .gitignore package.json 2>/dev/null
 git commit -qm "$1
 ${TR:+
 $TR
 }
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git log --oneline -1 | cut -c1-80
+LEFT=$(git status --porcelain --untracked-files=no); [ -n "$LEFT" ] && echo "⚠ commit dışında kalan izlenen dosya (CI farklı dosyayla koşar!):" && echo "$LEFT"
 git fetch -q origin 2>/dev/null; git status -sb | head -1

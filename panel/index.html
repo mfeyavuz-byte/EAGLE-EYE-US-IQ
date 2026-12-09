@@ -1208,7 +1208,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v74";
+const SITE_V = "v75";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -1232,16 +1232,16 @@ function usState(now = new Date()) {
   const wk = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(wd), off = !wk || NYSE_OFF.has(d), cl = NYSE_HALF.has(d) ? 780 : 960;
   const left = t => { const x = t - m; return x >= 60 ? `${Math.floor(x / 60)} sa ${x % 60} dk` : `${x} dk`; }, hm = `${p.hour % 24 < 10 ? "0" : ""}${+p.hour % 24}:${p.minute}`;
   const r = (k, lab, det) => ({ k, lab, det, hm, traded: !off && m >= 570 });
-  if (on && !off && ((wd !== "Fri" && m >= 1260) || m < 240)) return r("ext", "GECE SEANSI", "açılışa " + left(m >= 1260 ? 570 + 1440 : 570) + " · yalnız hisse");
-  if (on && !wk && wd === "Sun" && m >= 1260) return r("ext", "GECE SEANSI", "yalnız hisse");
+  if (on && !off && ((wd !== "Fri" && m >= 1260) || m < 240)) return r("ext", "GECE SEANSI", "açılışa " + left(m >= 1260 ? 570 + 1440 : 570));
+  if (on && !wk && wd === "Sun" && m >= 1260) return r("ext", "GECE SEANSI", "");
   if (off) return r("off", "KAPALI", wk ? "borsa tatili" : "hafta sonu" + (on ? " · gece seansı Pazar 21:00'de" : ""));
-  if (m >= 240 && m < 570) return r("ext", "AÇILIŞ ÖNCESİ", "açılışa " + left(570) + " · opsiyon kapalı");
+  if (m >= 240 && m < 570) return r("ext", "AÇILIŞ ÖNCESİ", "açılışa " + left(570));
   if (m >= 570 && m < cl) return r("on", "PİYASA AÇIK", "kapanışa " + left(cl) + (cl < 960 ? " · erken kapanış" : ""));
-  if (m >= cl && m < 1200) return r("ext", "KAPANIŞ SONRASI", "yalnız hisse · opsiyon kapalı");
+  if (m >= cl && m < 1200) return r("ext", "KAPANIŞ SONRASI", "bitişe " + left(1200));
   return r("off", "KAPALI", on && wd !== "Fri" ? "gece seansı " + left(1260) + " sonra" : m < 570 ? "bugün 09:30'da açılır" : wd === "Fri" ? "Pazartesi 09:30'da açılır" : "yarın 09:30'da açılır");
 }
 const sessTick = () => { const el = document.getElementById("sess"); if (!el) return; const S = usState();
-  el.innerHTML = `<b class="nyt">🗽 NY ${S.hm} <span class="ist">· IST ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}</span></b><span class="mk ${S.k}">● ${S.lab}</span><span class="sd">${S.det}</span>`; };
+  el.innerHTML = `<b class="nyt">🗽 NY ${S.hm} <span class="ist">· IST ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}</span></b><span class="mk ${S.k}">● ${S.lab}</span>${S.det ? `<span class="sd">${esc(S.det)}</span>` : ""}`; };
 sessTick(); setInterval(sessTick, 30e3);
 { const T = document.querySelector(".top"), f = () => document.documentElement.style.setProperty("--toph", T.offsetHeight + "px"); f(); try { new ResizeObserver(f).observe(T); } catch {} addEventListener("resize", f); }
 if ("serviceWorker" in navigator) { const hadC = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadC && !sessionStorage.getItem("cc")) { try { sessionStorage.setItem("cc", 1); } catch {} location.reload(); } }); navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(() => pushCheck()).catch(() => {}); openPending(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { pushCheck(); openPending(); } }); }

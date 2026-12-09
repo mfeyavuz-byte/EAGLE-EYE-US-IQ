@@ -501,10 +501,27 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "f861186"
    ],
    "test": [
     "⏱ saatlik grafik"
+   ],
+   "canli": [
+    "market.ver"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 32,
+   "t": "2026-12-10",
+   "ozet": "Üst bant: 'yalnız hisse · opsiyon kapalı' yazısı kaldır; CI düşüşü (duyuru dosyası commit dışı) düzelt",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📵 telegram sade"
    ],
    "canli": [
     "market.ver"
