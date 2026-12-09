@@ -163,3 +163,20 @@ export async function alpacaClock() {
   const j = await getJSON("https://paper-api.alpaca.markets/v2/clock");
   return j && typeof j.is_open === "boolean" ? j.is_open : null;
 }
+
+// SEANS DIŞI / GECE FİYATI (#33): snapshot, besleme seçilir (overnight: ücretsiz planda gece 20:00–04:00 · boats: Blue Ocean ATS · delayed_sip: 15 dk gecikmeli)
+// Dönüş: { SYM: { p, t } } — son işlem (yoksa alış-satış ortası) · null = istek tümden başarısız
+export async function extSnap(symbols, feed) {
+  if (!alpacaEnabled()) return null;
+  const out = {}; let ok = 0;
+  for (let i = 0; i < symbols.length; i += 100) {
+    const j = await getJSON(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(symbols.slice(i, i + 100).join(","))}&feed=${feed}`);
+    if (!j) continue; ok++;
+    for (const [sym, s] of Object.entries(j)) {
+      const tr = s?.latestTrade, q = s?.latestQuote, tt = Date.parse(tr?.t) || 0, qt = Date.parse(q?.t) || 0, mid = q?.bp > 0 && q?.ap > 0 && q.ap >= q.bp ? (q.bp + q.ap) / 2 : null;
+      if (tr?.p > 0 && tt >= qt - 15 * 60e3) out[sym] = { p: tr.p, t: tt }; else if (mid) out[sym] = { p: mid, t: qt };
+    }
+  }
+  return ok ? out : null;
+}
+

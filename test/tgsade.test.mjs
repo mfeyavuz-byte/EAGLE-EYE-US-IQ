@@ -53,3 +53,20 @@ test("⏱ saatlik grafik: seans saatlik kapanışları · 22 seans · parça kod
   const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = back.length > 0") && run.includes("(st.ihPart && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
   assert.ok(rd("bot/fast.mjs").includes('fetchChart(y, "60m", "1mo")'));
 });
+
+test("🌙 seans dışı fiyat: seansa ait taze fiyat · son kapanışa göre · gece Alpaca yedeği · bot yalnız izlenen + eşik + bir kez · site bant/kart", async () => {
+  const X = await import("../bot/extpx.mjs"), now = Date.parse("2026-12-10T03:00:00Z");
+  const Y = { px: { NVDA: { p: 140, t: now - 60e3, k: "gece" }, AAPL: { p: 350, t: now - 60e3, k: "sonrasi" }, OLD: { p: 9, t: now - 5 * 3600e3, k: "gece" } }, ref: { NVDA: 132.82, AAPL: 352.27, OLD: 10, TSLA: 350 } };
+  const E = X.buildExt(Y, { TSLA: { p: 357, t: now - 120e3 }, NVDA: { p: 1, t: now } }, "gece", now, "overnight");
+  assert.deepEqual(Object.keys(E.s).sort(), ["NVDA", "TSLA"]);                                     // gece seansında sonrası fiyatı / eski fiyat yok · Yahoo önce
+  assert.deepEqual(E.s.NVDA.slice(0, 2), [140, 0.0541]); assert.equal(E.s.TSLA[1], 0.02); assert.match(E.src, /Yahoo \+ Alpaca overnight \(gösterge/);
+  assert.deepEqual(Object.keys(X.buildExt(Y, null, "sonrasi", now).s), ["AAPL"]);
+  const sent = {}, w = { NVDA: "⭐ listende", TSLA: "açık pozisyon" }, m = X.extAlerts(E, w, sent, "d:");
+  assert.match(m, /🌙 Gece seansı — sert hareket\n🟢 NVDA \+%5\.4 → \$140 \(son kapanışa göre\) · ⭐ listende/); assert.ok(!m.includes("TSLA"));   // %2 < eşik
+  assert.equal(X.extAlerts(E, w, sent, "d:"), null);                                               // aynı seans tekrar yok
+  const run = rd("bot/run.mjs"); assert.ok(run.includes('publishPanel(E, "ext.json")') && run.includes("send: t => sendTG(t, { keep: true })") && !/extStep[\s\S]{0,400}panel: "/.test(run));
+  const html = rd("panel/index.html"), extOf = eval(html.match(/const extOf = ([^\n]+);\n/)[1]);
+  assert.deepEqual(extOf(E, "NVDA"), { p: 140, c: 0.0541, t: E.s.NVDA[2] * 60e3, k: "gece", src: E.src }); assert.equal(extOf(E, "ZZZ"), null);
+  assert.ok(html.includes("const e = extOn() ? extOf(extFresh(), x.s) : null, P = e ? e.p : x.p") && html.includes('<div id="spExt"') && html.includes("${RAW}/ext.json"));
+});
+

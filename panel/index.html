@@ -147,6 +147,7 @@
   .tape:hover .tape-in { animation-play-state: paused; }
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   .ti { display: flex; align-items: baseline; gap: 6px; padding: 7px 14px; border-right: 1px solid var(--line); font-size: 12px; white-space: nowrap; cursor: pointer; font-feature-settings: "tnum"; }
+  .ti.xh b::before { content: attr(data-x); margin-right: 3px; }   /* 🌙 seans dışı fiyat */
   .ti b { font-weight: 700; color: #0a3161; letter-spacing: .2px; } .ti i { font-style: normal; color: var(--tx); } .ti u { text-decoration: none; font-size: 11px; font-weight: 700; }
   .ti.fu i { animation: flU 1.2s; } .ti.fd i { animation: flD 1.2s; }
   @keyframes flU { 0% { background: rgba(155,205,157,.5); } 100% { background: transparent; } } @keyframes flD { 0% { background: rgba(213,77,77,.25); } 100% { background: transparent; } }
@@ -770,7 +771,7 @@ async function openStock(sym) {
   const inAim = MK.aim?.picks?.find(z => z.sym === sym), trs = Object.values(MK.trades || {}).filter(t => t?.open).flatMap(t => t.open.filter(z => z.sym === sym).map(z => ({ ...z, lab: t.lab })));
   const ops = Object.values(MK.opts || {}).filter(Array.isArray).flat().filter(z => z?.sym === sym);
   el.innerHTML = `<div class="sp-top"><button id="spBack">← Geri</button><div style="flex:1;min-width:0">${LOGO(sym, "lx")}<b style="font-size:20px">${esc(sym)}</b> <span id="spName" style="font-weight:600"></span><div class="t" style="margin:0;display:block">${x?.sec ? esc(x.sec) : ""}</div></div><button id="spFav">${FAV.has(sym) ? "⭐ İzleniyor" : "☆ İzle"}</button></div><div id="spFavNote"></div>
-    <div id="spHead"><div class="sp-px">${x ? "$" + x.p : "—"}</div></div><div id="spChart" class="empty">Grafik yükleniyor…</div>
+    <div id="spExt" class="t" style="margin:2px 0 0;display:block;font-weight:600"></div><div id="spHead"><div class="sp-px">${x ? "$" + x.p : "—"}</div></div><div id="spChart" class="empty">Grafik yükleniyor…</div>
     <div class="ranges">${RANGES.map(([k, d]) => `<button data-d="${d}" class="${d === SP_D() ? "on" : ""}">${k}</button>`).join("")}</div>
     <div class="ov">${sym === "SPY" ? "" : `<button data-o="spy" class="${OV.spy ? "on" : ""}">SPY ile karşılaştır</button>`}<button data-o="ma" class="${OV.ma ? "on" : ""}">50/200 gün ort.</button></div><div id="spLg"></div><div id="spFund"></div>
     ${x ? scanDetail(x) : `<div class="empty">Bu hisse botun tarama evreninde değil (S&P 500 + Nasdaq likit hisseler).</div>`}
@@ -782,6 +783,7 @@ async function openStock(sym) {
       <div class="t" style="margin:6px 0 0"><span>Motor AL/SAT verdiği hisselerde 15 dk'da bir · ATM ± 2 strike</span></div></div>` : ""))(MK.chains?.s?.[sym])}
     ${rel.length ? `<h2>Bu hisseyle ilgili mesajlar</h2>${rel.map(f => card(f)).join("")}` : ""}`;
   $("#spBack").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
+  extGet().then(E => { const el = $("#spExt"); if (el && location.hash === "#/h/" + sym) el.textContent = extLine(extOf(E, sym)); });   // 🌙 seans dışı fiyat
   const favNote = () => { $("#spFavNote").innerHTML = FAV.has(sym) ? `<div class="t" style="margin:6px 2px 0;display:block">⭐ İzleme listende (Tara → ⭐).${favLink() ? ` <a class="sym-l" href="${favLink()}" target="_blank" rel="noopener">📲 Listeyi Telegram'a bağla</a> — bu hisselerde fikir/sinyal gelince telefonuna ayrıca bildirim gelir.` : ""}</div>` : ""; };
   favNote();
   fundOf(sym).then(f => { if (location.hash !== "#/h/" + sym || !f) return; const [nm, pe, pb, mc, lo52, hi52, dlo, dhi, fpe] = f, n = v => (v == null ? "—" : v);
@@ -1103,6 +1105,17 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
 // ---------- KAYAN ŞERİT: SPY QQQ GLD SLV + en hacimli 100 hisse, canlı fiyat (bot ~2 dk'da bir yazar; yoksa tarama verisi) ----------
 // Hız BIST tarafıyla aynı: kalem başına 4,8 sn (BIST: 50 kalem / 240 sn). Fiyat değişince şerit durmaz, yalnız rakam güncellenir.
 let TAPE_KEY = "";
+// 🌙 SEANS DIŞI FİYAT (#33): ext.json (bot 10 dk'da bir, yalnız seans dışında) → bant + hisse kartı · değişim son normal kapanışa göre
+let EXTD = null, extAt = 0;
+const EXT_ICO = { oncesi: "🌅", sonrasi: "🌆", gece: "🌙" }, EXT_NM = { oncesi: "Açılış öncesi", sonrasi: "Kapanış sonrası", gece: "Gece seansı" };
+const extOn = () => usState().k === "ext", extFresh = () => (EXTD && Date.now() - EXTD.ts < 45 * 60e3 ? EXTD : null);
+const extOf = (E, sym) => { const x = E?.s?.[sym]; return x ? { p: x[0], c: x[1], t: x[2] * 60e3, k: E.k, src: E.src } : null; };
+const extLine = e => (e ? `${EXT_ICO[e.k] || ""} ${EXT_NM[e.k] || ""}: $${e.p} ${pct(e.c)} · ${new Date(e.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} · son kapanışa göre · ${e.src}` : "");
+async function extGet(force = false) {
+  if (!RAW || !extOn()) return null;
+  if (force || Date.now() - extAt > 120e3) { extAt = Date.now(); const j = await fetch(`${RAW}/ext.json?t=${Math.floor(Date.now() / 60e3)}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null); if (j?.ts) EXTD = j; }
+  return extFresh();
+}
 function renderTape(p) {
   let rows = (p?.tape || []).filter(x => x.p > 0);
   if (!rows.length && SCAN?.rows?.length) rows = SCAN.rows.slice(0, 104).map(x => ({ s: x.s, p: x.p, c: x.c }));
@@ -1115,9 +1128,11 @@ function renderTape(p) {
     el.innerHTML = one + one;
   }
   for (const x of rows) for (const n of el.querySelectorAll(`.ti[data-s="${CSS.escape(x.s)}"]`)) {
-    const i = n.querySelector("i"), u = n.querySelector("u"), txt = (+x.p).toFixed(2), old = i.textContent;
+    const e = extOn() ? extOf(extFresh(), x.s) : null, P = e ? e.p : x.p, C = e ? e.c : x.c;   // seans dışında: son fiyat + son kapanışa göre değişim
+    n.classList.toggle("xh", !!e); n.querySelector("b").dataset.x = e ? EXT_ICO[e.k] || "" : "";
+    const i = n.querySelector("i"), u = n.querySelector("u"), txt = (+P).toFixed(2), old = i.textContent;
     if (old && old !== txt) { n.classList.remove("fu", "fd"); void n.offsetWidth; n.classList.add(+txt > +old ? "fu" : "fd"); }
-    i.textContent = txt; u.textContent = x.c == null ? "" : `${x.c >= 0 ? "▲" : "▼"}${Math.abs(x.c * 100).toFixed(2)}%`; u.style.color = x.c == null ? "" : x.c >= 0 ? "var(--up)" : "var(--dn)";
+    i.textContent = txt; u.textContent = C == null ? "" : `${C >= 0 ? "▲" : "▼"}${Math.abs(C * 100).toFixed(2)}%`; u.style.color = C == null ? "" : C >= 0 ? "var(--up)" : "var(--dn)";
   }
 }
 $("#tapeIn").onclick = e => { const t = e.target.closest(".ti"); if (t) location.hash = "#/h/" + t.dataset.s; };
@@ -1208,7 +1223,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v75";
+const SITE_V = "v76";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -1243,6 +1258,7 @@ function usState(now = new Date()) {
 const sessTick = () => { const el = document.getElementById("sess"); if (!el) return; const S = usState();
   el.innerHTML = `<b class="nyt">🗽 NY ${S.hm} <span class="ist">· IST ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}</span></b><span class="mk ${S.k}">● ${S.lab}</span>${S.det ? `<span class="sd">${esc(S.det)}</span>` : ""}`; };
 sessTick(); setInterval(sessTick, 30e3);
+setInterval(() => { if (extOn()) extGet().then(E => { if (E && last) renderTape(last); const s = location.hash.match(/^#\/h\/(.+)$/)?.[1], el = $("#spExt"); if (el && s) el.textContent = extLine(extOf(E, decodeURIComponent(s))); }); }, 60e3);
 { const T = document.querySelector(".top"), f = () => document.documentElement.style.setProperty("--toph", T.offsetHeight + "px"); f(); try { new ResizeObserver(f).observe(T); } catch {} addEventListener("resize", f); }
 if ("serviceWorker" in navigator) { const hadC = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadC && !sessionStorage.getItem("cc")) { try { sessionStorage.setItem("cc", 1); } catch {} location.reload(); } }); navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(() => pushCheck()).catch(() => {}); openPending(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { pushCheck(); openPending(); } }); }
 // ANINDA AÇILIŞ: son kayıtlı veri hemen çizilir, taze veri gelince güncellenir (ağ beklenmez) · betiğin SONUNDA: tüm sabitler (NYSE_OFF, usState…) tanımlı olsun, yoksa ilk çizim sessizce düşer

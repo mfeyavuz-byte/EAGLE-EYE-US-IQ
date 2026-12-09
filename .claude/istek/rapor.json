@@ -501,8 +501,8 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "f861186",
-    "bu"
+    "ac7da43",
+    "f861186"
    ],
    "test": [
     "⏱ saatlik grafik"
@@ -526,6 +526,23 @@
    ],
    "canli": [
     "market.ver"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 33,
+   "t": "2026-12-10",
+   "ozet": "Seans dışı fiyat: açılış öncesi, kapanış sonrası, gece (21:00–04:00) sitede; bot dar uyarı",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🌙 seans dışı fiyat"
+   ],
+   "canli": [
+    "ext.json"
    ],
    "eksik": []
   }

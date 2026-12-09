@@ -71,6 +71,7 @@ import { tmpdir } from "node:os";
 import { evalList, fmtDegerle } from "./degerle.mjs";
 import { intraPublish } from "./intraday.mjs";
 import { hourlyStep } from "./hourly.mjs";
+import { extStep } from "./extpx.mjs";
 import { fetchHeadlines } from "./headlines.mjs";
 import { writeSignals } from "./optflow.mjs";
 import { beat } from "./health.mjs";
@@ -1227,6 +1228,9 @@ export async function main() {
       await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ixSigStep(st, nyDate()).catch(e => console.error("[Endeks sinyali]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
       if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d;
+      { const W = {}; for (const s of st.fav || []) W[s] = "⭐ listende"; for (const p of st.mypos || []) W[p.sym] = "açık pozisyon";
+        await extStep(st, [...new Set([...Object.keys(W), "SPY", "QQQ", "IWM", ...SYMS])], { watch: W,                 // 🌙 seans dışı fiyat → site (ext.json) · bot dar: yalnız izlenenler
+          publish: E => publishPanel(E, "ext.json").then(ok => { if (ok) writeMarket({ ext: { ts: E.ts, k: E.k, src: E.src, n: E.n } }); return ok; }), send: t => sendTG(t, { keep: true }) }).catch(e => console.error("[🌙]", e?.message || e)); }
       if (!st.ihTs || (st.ihPart && Date.now() - st.ihTs > 20 * 60e3) || (st.ihFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 965 && P.mins < 1080)) { if (await ihStep(st, true)) st.ihFin = d; } }   // ⏱ kapanış sonrası son saatlik (ya da hiç yazılmadıysa)
     await saveFiles({ [STATE_FILE]: st });
     return 3;

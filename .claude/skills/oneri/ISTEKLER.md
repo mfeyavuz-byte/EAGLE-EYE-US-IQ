@@ -89,6 +89,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-10 #29 Telegram sade (kullanıcı onayladı): Telegram'a yalnız çıkış, opsiyon stop uyarısı (ouyari), ani hareket, sabah özeti, onay düğmeli kural, tek seferlik duyuru, komut cevapları/arıza/hesap mesajları (etiketsiz); diğerleri yalnız app (akış + bildirim). /ayarlar tgsade → eski düzen.
 - ✅ 2026-12-10 #30 Grafik ölçümü: tüm grafiklerde fare 2 tık / telefonda 2 parmak → iki nokta arası % (eskiden yeniye), fark, tarih, süre, mum.
 - ✅ 2026-12-10 #31 Grafik çözünürlüğü (kullanıcı değişiklik isteyebilir): 1G 5 dk · 1H + 1A seans saatlik kapanış (10:00…16:00 NY, ih_XX.json, 30 dk'da bir; endekste Yahoo 60m 1 ay) · 3A/6A/1Y/5Y/Tümü günlük kapanış · endeks 3Y+ haftalık.
+- ✅ 2026-12-10 #33 Seans dışı fiyat (kullanıcı: gece seansı fiyatı yalnız sitede, bot dar): ext.json 10 dk'da bir (Yahoo öncesi/sonrası; gece Yahoo yoksa Alpaca overnight→boats→delayed_sip), bant + hisse kartı son kapanışa göre; bot yalnız ⭐ + /aldim pozisyonları ≥ %5 → Telegram bir kez. Sonraki aday: 1G grafiğinde seans dışı bölge.
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.

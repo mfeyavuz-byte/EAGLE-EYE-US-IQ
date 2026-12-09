@@ -79,8 +79,8 @@ function parseChart(j) {
   return rows;
 }
 
-export async function fetchChart(sym, interval = "1d", range = "2y") {
-  const j = await yget(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(toYahoo(sym))}?interval=${interval}&range=${range}&includePrePost=false`);
+export async function fetchChart(sym, interval = "1d", range = "2y", { prepost = false } = {}) {   // prepost: açılış öncesi + kapanış sonrası + gece mumları
+  const j = await yget(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(toYahoo(sym))}?interval=${interval}&range=${range}&includePrePost=${prepost}`);
   return parseChart(j);
 }
 export const fetchDaily = sym => fetchChart(sym, "1d", "2y");
@@ -194,4 +194,19 @@ export async function etfHoldings(sym) {
   if (!j) return null;                                                   // ağ/oturum hatası → boş liste olarak bir hafta saklanmasın
   const h = j?.quoteSummary?.result?.[0]?.topHoldings?.holdings || [], v = x => (x && typeof x === "object" ? x.raw : x) ?? null;
   return h.map(x => ({ s: String(x.symbol || "").toUpperCase().replace(/\s.*$/, ""), w: v(x.holdingPercent) })).filter(x => /^[A-Z]{1,5}([.-][A-Z])?$/.test(x.s) && x.w > 0).slice(0, 10);
+}
+// SEANS DIŞI FİYAT (#33, Yahoo v7 quote, ≤ 40 sembol/istek): açılış öncesi / kapanış sonrası (+ varsa gece) son fiyat
+// Dönüş: { px: { SYM: { p, t, k: "oncesi" | "sonrasi" | "gece" } }, ref: { SYM: son NORMAL seans kapanışı } } (ref seans dışında regularMarketPrice)
+export async function extQuotesY(symbols) {
+  const px = {}, ref = {};
+  for (let i = 0; i < symbols.length; i += 40) {
+    const j = await yget(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols.slice(i, i + 40).map(toYahoo).join(","))}`, { auth: true }).catch(() => null);
+    for (const q of j?.quoteResponse?.result || []) {
+      const s = String(q.symbol).replace(/-/g, "."); if (q.regularMarketPrice > 0) ref[s] = q.regularMarketPrice;
+      const c = [["gece", q.overnightMarketPrice, q.overnightMarketTime], ["sonrasi", q.postMarketPrice, q.postMarketTime], ["oncesi", q.preMarketPrice, q.preMarketTime]]
+        .filter(x => x[1] > 0 && x[2] > 0).sort((a, b) => b[2] - a[2])[0];
+      if (c) px[s] = { p: c[1], t: c[2] * 1000, k: c[0] };
+    }
+  }
+  return { px, ref };
 }
