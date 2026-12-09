@@ -1,5 +1,5 @@
 {
- "d": "2026-12-08",
+ "d": "2026-12-10",
  "items": [
   {
    "id": 1,
@@ -399,13 +399,30 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "9b634a1"
    ],
    "test": [
     "🩺 sinyal sağlığı"
    ],
    "canli": [
     "vk.sh"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 26,
+   "t": "2026-12-10",
+   "ozet": "Dönüş adayları kapsamlı ölçüm: hacimli ilk 100, CALL (dipten) + PUT (zirveden), 7 seçenek ailesi, stop geniş ama var",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🔄 dönüş ölçümü"
+   ],
+   "canli": [
+    "reb"
    ],
    "eksik": []
   }

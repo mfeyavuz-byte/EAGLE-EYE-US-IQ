@@ -82,6 +82,8 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-08 #23 Yeni güven skoru ölçümü: bileşen ağırlıkları eğitimde, sınama yalnız son testte (≥ 150 gün, plasebo + 3 dönem), eski güven ≥ 70 ile kıyas. Canlı skor değişmez — kanıt çıkarsa kullanıcı onayı. (12-08 bileşen ölçümü: yalnız Stokastik RSI kanıtlı; MA/ADX/PA/MOM AL yönündeyken ters)
 - ✅ 2026-12-08 #23 sonucu: yeni skor son testte kanıt vermedi (haftalık bootstrap p 0,35, dönem ✓✓✗) → canlı skor değişmedi. #24 Hisse AL aylık karne + piyasa ortamı (SPY 200G, dağıtım; haftalık tarih bloğu plasebosu) + SPY'a göre fazla getiri — yalnız ölçüm.
 - ✅ 2026-12-08 #24 sonucu: Hisse AL Haziran'dan beri SPY'ın gerisinde (son 150 gün fikir başına −1,9 puan); SPY 200G / dağıtım açıklamıyor (momentum seçimi dönemi). #25 sinyal sağlığı ölçümü (son 56 gün sonuçlanan fikir SPY gerisinde → zayıf; plasebo + 3 dönem + son test) — yalnız ölçüm, kanıt = öneri.
+- ✅ 2026-12-08 #25 sonucu: sinyal sağlığı ters çalıştı (zayıf dönem +%1,2 ↔ sağlıklı −%0,6, p 0,75) → canlı değişmez; ters kural veri gözetleme olur, önerilmez.
+- ✅ 2026-12-10 #26 Dönüş adayları kapsamlı ölçüm (kullanıcı: hacimli ilk 100, CALL dipten + PUT zirveden, kapsamlı, stop geniş olabilir ama stopsuz işlem YOK): research/rebound.mjs + bot/rebstudy.mjs, haftalık (hold-research vkbf işi), abd_reb.json → market.reb, Telegram + site aynı metin. Opsiyon = model tahmini.
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.

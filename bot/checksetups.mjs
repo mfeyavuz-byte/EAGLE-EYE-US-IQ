@@ -12,14 +12,15 @@ import { VIX_FILE } from "./vix.mjs";
 import { RADAR_FILE } from "./radar.mjs";
 import { THEME_FILE } from "./pazar.mjs";
 import { PED_FILE } from "../research/ped.mjs";
+import { REB_FILE, REB_V } from "./rebstudy.mjs";
 if (!gistEnabled()) { console.log("OK"); process.exit(0); }
 const EMF = "abd_emtia.json";   // bot/terminal.mjs EMTIA_FILE (ağır içe aktarma yok)
-const f = await loadFiles([IXSIG_FILE, VKBF_FILE, SETUPS_FILE, HOLD_FILE, TA_FILE, VIX_FILE, RADAR_FILE, THEME_FILE, PED_FILE, EMF]);
+const f = await loadFiles([IXSIG_FILE, VKBF_FILE, SETUPS_FILE, HOLD_FILE, TA_FILE, VIX_FILE, RADAR_FILE, THEME_FILE, PED_FILE, EMF, REB_FILE]);
 if (f === READ_FAILED) { console.log("OK"); process.exit(0); }                    // okunamadı → bu sefer tetikleme
 const old = d => !d || Date.now() - Date.parse(d + "T00:00:00Z") > 8 * 864e5;
 const out = [];
 if (old(f[SETUPS_FILE]?.d) || !(f[SETUPS_FILE]?.v >= 4)) out.push("STALE:setups");   // v4: son test vetosu (canlı = eğitim + doğrulama + son test aynı yön) → eski liste yenilenir
-if (old(f[HOLD_FILE]?.d) || old(f[VKBF_FILE]?.d) || old(f[IXSIG_FILE]?.d) || !(f[VKBF_FILE]?.v >= VKBF_V) || !(f[IXSIG_FILE]?.v >= 2)) out.push("STALE:hold");   /* v2: kapı alanları (pl/t3) olmayan eski sonuç yenilenir */              // eğitim kuralları geriye dönük ölçümü aynı iş akışında
+if (old(f[HOLD_FILE]?.d) || old(f[VKBF_FILE]?.d) || old(f[IXSIG_FILE]?.d) || !(f[VKBF_FILE]?.v >= VKBF_V) || old(f[REB_FILE]?.d) || !(f[REB_FILE]?.v >= REB_V) || !(f[IXSIG_FILE]?.v >= 2)) out.push("STALE:hold");   /* v2: kapı alanları (pl/t3) olmayan eski sonuç yenilenir */              // eğitim kuralları geriye dönük ölçümü aynı iş akışında
 if (f !== READ_FAILED && !(f[EMF]?.v >= 2)) out.push("STALE:emtia");   /* v2 (2026-12-08): emtia→hisse sonucu plasebo + 3 dönem kapısıyla — eski "geçti" şans olabilir */
 if (old(f[PED_FILE]?.d)) out.push("STALE:ped");
 if (old(f[TA_FILE]?.d) || old(f[VIX_FILE]?.d) || old(f[RADAR_FILE]?.d) || old(f[THEME_FILE]?.d)) out.push("STALE:ta");          // VIX testi formasyon iş akışında

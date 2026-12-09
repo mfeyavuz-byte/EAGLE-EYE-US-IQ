@@ -21,6 +21,7 @@ import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername, setMenuApp } f
 import { league, fmtLeague } from "./league.mjs";
 import { PED_FILE } from "../research/ped.mjs";
 import { SETUPS_FILE, setupTeOk, setupsSum } from "./setuplive.mjs";
+import { REB_FILE } from "./rebstudy.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState } from "./ai.mjs";
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
@@ -1191,7 +1192,8 @@ export async function main() {
   await degerleRequest(st, ctx).catch(e => console.error("[Değerle]", e?.message || e));
   if (st.prefsDirty) { if (!gistEnabled() || await saveFiles({ [PREFS_FILE]: st.prefs })) delete st.prefsDirty; }   // 15 dk / ani hareket süreçleri okur
   await premarketStep(st).catch(e => console.error("[Açılış öncesi]", e?.message || e));
-  if (st.suPubD !== nyDate()) await loadFiles([SETUPS_FILE]).then(f => { if (f !== READ_FAILED) { writeMarket({ setups: setupsSum(f[SETUPS_FILE]) }); st.suPubD = nyDate(); } }).catch(() => {});   // 🧪 site kurulum kartı (günde bir)
+  const suK = nyDate() + ":" + Math.floor(nyParts().mins / 180);                                  // 3 saatte bir (araştırma gün içinde biter → aynı gün görünür)
+  if (st.suPubD !== suK) await loadFiles([SETUPS_FILE, REB_FILE]).then(f => { if (f !== READ_FAILED) { writeMarket({ setups: setupsSum(f[SETUPS_FILE]), reb: f[REB_FILE]?.d ? f[REB_FILE] : null }); st.suPubD = suK; } }).catch(() => {});   // 🧪 site kurulum kartı (günde bir)
   await eodStep(st, ideaBooks).catch(e => console.error("[Gün sonu]", e?.message || e));
 
   // --- AÇILIŞ ÖNCESİ (07:30–09:29 NY, işlem günü, günde 1): SPY/QQQ gün içi eğilim + hedef/stop ---

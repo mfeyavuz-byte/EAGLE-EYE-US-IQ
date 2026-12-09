@@ -36,7 +36,7 @@ jobs:
   vkbf:
     # 🔁 Trade motoru eğitimi kuralları — geriye dönük doldurma (son ~1 yıl Hisse AL, ileriye bakmadan) → abd_vkbf.json
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -58,3 +58,13 @@ jobs:
           set -o pipefail
           node research/ixsig.mjs | tee ix.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' ix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Dönüş adayları — kapsamlı ölçüm (hacimli ilk 100, CALL + PUT, seçenek ailesi)
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+        run: |
+          set -o pipefail
+          node research/rebound.mjs | tee reb.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' reb.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
