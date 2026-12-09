@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 export const ISTEK_RAPOR = new URL("../.claude/istek/rapor.json", import.meta.url);
 export const DURUM = { acik: "⏳ yapılıyor", tamam: "tamam", bilincli: "⚠️ bilinçli farklı", kullanicida: "👤 kullanıcıda", iptal: "iptal" };
 // Canlı alan: market altındaki yol dolu mu (boş dizi / boş nesne / null = yok)
-export const fieldOk = (M, path) => { const v = String(path).split(".").reduce((o, k) => o?.[k], M);
+export const fieldOk = (M, path) => { const v = String(path).replace(/^market\./, "").split(".").reduce((o, k) => o?.[k], M);   // yol market içinden; "market." öneki tolere edilir
   return v != null && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length); };
 // rapor.json (yerel denetim) + canlı market → son durum. ✅ = tamam + kabul + commit + test + canlı alanlar; eksik olan adıyla yazılır.
 export function istekEval(R, M = {}) {

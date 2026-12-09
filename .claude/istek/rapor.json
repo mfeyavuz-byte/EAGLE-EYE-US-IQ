@@ -501,9 +501,9 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
+    "cd0a780",
     "ac7da43",
-    "f861186",
-    "bu"
+    "f861186"
    ],
    "test": [
     "⏱ saatlik grafik"
@@ -537,6 +537,7 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
+    "cd0a780",
     "a834104",
     "bu"
    ],
@@ -544,7 +545,7 @@
     "🌙 seans dışı fiyat"
    ],
    "canli": [
-    "ext.json"
+    "ext"
    ],
    "eksik": []
   },
@@ -555,7 +556,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "cd0a780"
    ],
    "test": [
     "📏 grafik ölçüm"
