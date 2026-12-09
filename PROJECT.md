@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-10** — Bot her bildirimi kimlikle kaydeder (14 gün, durumda saklanır, panelde push.log); telefondaki uygulama aldıklarını kaydeder ve Telefon bildirimleri kartında ulaşan/gönderilen, çıkış, gecikme, kaçanları gösterir — Telegram'ı bırakma kararı için
 - **2026-12-10** — Tema satırına dokun → ETF'nin en büyük 10 varlığı (ağırlık + günlük değişim) → hisse kartı; ETF adı ve hareketliler satırı karta gider; emtia yön değişimi app bildirimi
 - **2026-12-10** — Hacimli ilk 100, 2015→: CALL dipten (canlı kural) + PUT zirveden, rastgele güne karşı plasebo + 3 dönem, yıl yıl, opsiyon model tahmini; 10 seçenek (RSI2, derinlik, VIX, SPY 200G, momentum, stop 3/4 ATR, çıkış 5G/3 gün) ≤2022 seçim + BH, 2023+ son test; canlı kural değişmez
 - **2026-12-08** — Son 8 haftada sonuçlanan Hisse AL SPY gerisindeyse zayıf etiketi (ileriye bakmasız); tarih bloğu plasebosu + 3 dönem + son test; uygulansaydı satırı; yalnız ölçüm; VKBF v9

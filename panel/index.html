@@ -938,7 +938,7 @@ async function pushCheck() {
     const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint)));
     const h = btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 10);
     const k = sub.options?.applicationServerKey, key = last?.market?.vapid;
-    myPush = { h, stale: !!(k && key && b64bytes(new Uint8Array(k)) !== b64bytes(u8(key))) }; pushSt();
+    myPush = { h, stale: !!(k && key && b64bytes(new Uint8Array(k)) !== b64bytes(u8(key))) }; await rcptLoad(); pushSt();
   } catch {}
 }
 document.addEventListener("click", e => {
@@ -952,6 +952,23 @@ async function openPending() {
     const o = await r.json(); await c.delete("open.json"); if (o?.id && Date.now() - (o.t || 0) < 10 * 60e3) location.hash = "#/n/" + encodeURIComponent(o.id); } catch {}
 }
 const b64bytes = a => btoa(String.fromCharCode(...a));
+// 📶 TESLİM ÖLÇÜMÜ (#28): botun gönderim kaydı (last.push.log) ↔ bu cihazın aldıkları (servis çalışanı önbelleği) · saf, test edilir
+const rcptStats = (log, h, got, since, now) => { const ok2 = s => s >= 200 && s < 300, X = { n: 0, ok: 0, fail: 0, cat: {}, miss: [], lag: [] };
+  for (const e of log || []) { if (e.t < since || e.t > now - 10 * 60e3) continue; const r = (e.r || []).find(x => x[0] === h); if (!r) continue;
+    if (!ok2(r[1])) { X.fail++; continue; } const g = got.get(e.p), c = (X.cat[e.c] ||= [0, 0]); X.n++; c[0]++;
+    if (g != null) { X.ok++; c[1]++; X.lag.push(Math.max(0, g - e.t)); } else X.miss.push({ t: e.t, c: e.c }); }
+  X.lag.sort((a, b) => a - b); X.med = X.lag.length ? X.lag[X.lag.length >> 1] : null; return X; };
+const rcptTxt = (X, since, now) => { if (!X) return ""; const d = Math.max(1, Math.round((now - since) / 864e5)), ex = X.cat.cikis;
+  if (!X.n && !X.fail) return `📶 Teslim ölçümü başladı (bu cihaz) — bildirim gelince burada sayılır · karar ölçütü: çıkışlarda %99+ (4 hafta)`;
+  const lag = X.med == null ? "" : ` · gecikme ${X.med < 60e3 ? Math.round(X.med / 1e3) + " sn" : Math.round(X.med / 60e3) + " dk"}`;
+  return `📶 Teslim (bu cihaz, ${d} gün): ${X.ok}/${X.n} ulaştı (%${X.n ? Math.round((X.ok / X.n) * 100) : 0})` + (ex ? ` · çıkış ${ex[1]}/${ex[0]}` : "") + lag +
+    (X.fail ? ` · bot gönderemedi ${X.fail}` : "") + (X.miss.length ? ` · kaçan: ${X.miss.slice(-3).map(m => `${new Date(m.t).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} ${m.c}`).join(", ")}` : "") +
+    ` · karar ölçütü: çıkışlarda %99+ (4 hafta)`; };
+let myRcpt = null;                                                   // { got: Map(kimlik → alış), since }
+async function rcptLoad() { try { if (!("caches" in window)) return; const c = await caches.open("eagle-us-rcpt"), ks = await c.keys(), got = new Map(); let since = null;
+  for (const k of ks) { const m = new URL(k.url).pathname.match(/\/rcpt\/([^/]+)\/(\d+)$/); if (!m) continue; const id = decodeURIComponent(m[1]), t = +m[2];
+    if (id === "_since") { since = since == null ? t : Math.min(since, t); continue; } if (Date.now() - t > 20 * 864e5) { c.delete(k); continue; } got.set(id, t); }
+  if (since != null) myRcpt = { got, since }; } catch {} }
 function pushSt() {
   const P = last?.push, perm = "Notification" in window ? Notification.permission : "yok", mine = myPush?.h && P?.h?.includes(myPush.h);
   if (mine && PUSH_OUT) { PUSH_OUT = ""; const o = $("#pushOut"); if (o) o.innerHTML = ""; }
@@ -969,6 +986,7 @@ function pushSt() {
     myPush?.none || perm === "default" ? "Bu cihaz kayıtlı değil — 🔔 Bildirimleri aç → kodu Telegram'da bota gönder." :
     myPush?.h && P ? "⚠️ Bu cihaz botun listesinde yok — 🔔 Bildirimleri aç → çıkan kodu Telegram'da bota gönder." : "",
     P ? `Botta ${P.n} cihaz kayıtlı` + (lr ? ` · son gönderim ${ago(L.ts)} ${okS(lr) ? "✅" : `⚠️ ${esc(String(lr.st || "ağ"))}${lr.why ? " " + esc(lr.why) : ""}`}` : " · henüz gönderim yok") + " · Telegram: /bildirim test" : "",
+    mine && myRcpt ? esc(rcptTxt(rcptStats(P.log, myPush.h, myRcpt.got, myRcpt.since, Date.now()), myRcpt.since, Date.now())) : "",
   ].filter(Boolean).join("<br>");
 }
 async function enablePush() {
@@ -1154,7 +1172,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v71";
+const SITE_V = "v72";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

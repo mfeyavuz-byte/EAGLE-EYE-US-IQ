@@ -46,22 +46,30 @@ export function parseSubCode(code) {
 }
 export const readPushLocal = () => { try { return JSON.parse(readFileSync(PUSH_FILE, "utf8")); } catch { return null; } };
 // son gönderim sonucu (last) korunur: süreçler dosyayı yeniden yazınca teşhis kaybolmasın
-export const writePushLocal = (vapid, subs, dead = [], last = undefined) => {
-  try { const prev = last === undefined ? readPushLocal()?.last : last; writeFileSync(PUSH_FILE, JSON.stringify({ vapid, subs, dead: dead.slice(-20), ...(prev ? { last: prev } : {}) })); } catch {}
+export const writePushLocal = (vapid, subs, dead = [], last = undefined, log = undefined) => {
+  try { const P0 = last === undefined || log === undefined ? readPushLocal() : null, prev = last === undefined ? P0?.last : last, lg = log === undefined ? P0?.log : log;
+    writeFileSync(PUSH_FILE, JSON.stringify({ vapid, subs, dead: dead.slice(-20), ...(prev ? { last: prev } : {}), ...(lg?.length ? { log: lg } : {}) })); } catch {}
 };
 // cihaz kimliği: uç noktanın kısa özeti (uç noktanın kendisi yayınlanmaz) — site kendi aboneliğini bununla tanır
 export const subHash = endpoint => crypto.createHash("sha256").update(String(endpoint)).digest("base64url").slice(0, 10);
 // siteye/duruma: kaç cihaz, hangileri, son gönderim nasıl gitti (anahtar/uç nokta YOK)
 export function pushStatus(P = readPushLocal()) {
   if (!P) return null;
-  return { n: P.subs?.length || 0, h: (P.subs || []).map(s => subHash(s.endpoint)), ...(P.last ? { last: P.last } : {}) };
+  return { n: P.subs?.length || 0, h: (P.subs || []).map(s => subHash(s.endpoint)), ...(P.last ? { last: P.last } : {}), ...(P.log?.length ? { log: P.log } : {}) };
 }
+// 📶 TESLİM ÖLÇÜMÜ (#28): her gönderim kimlikli kaydedilir { p: kimlik, t: zaman, c: tür, r: [[cihaz özeti, durum]] } → panel → telefondaki uygulama
+// kendi aldıklarıyla karşılaştırır (bot yalnız "push servisi kabul etti"yi bilir, "telefona ulaştı"yı uygulama bilir). Son 14 gün, en çok 300.
+export const PLOG = { DAYS: 14, MAX: 300 };
+export const mergePushLog = (a, b, now = Date.now()) => { const m = new Map();
+  for (const x of [...(a || []), ...(b || [])]) if (x?.p && now - x.t < PLOG.DAYS * 864e5) m.set(x.p, x);
+  return [...m.values()].sort((x, y) => x.t - y.t).slice(-PLOG.MAX); };
+export const pushId = (ts = Date.now()) => ts.toString(36) + crypto.randomBytes(3).toString("hex");
 const okSt = s => s >= 200 && s < 300;
 export const pushResTxt = r => r.map(x => (okSt(x.status) ? "✅" : `⚠️ ${x.status || "ağ"}${x.why ? " " + x.why : ""}`)).join(" ");
 // yük sınırı: push servisleri ~4 KB üstünü reddeder (413) → gövde bayt olarak kırpılır
-export function pushPayload(title, body, tag, ts = Date.now()) {
+export function pushPayload(title, body, tag, ts = Date.now(), pid = undefined) {
   let b = String(body || "").slice(0, 900), p;
-  while ((p = JSON.stringify({ title: String(title || "").slice(0, 120), body: b, tag, ts })) && Buffer.byteLength(p) > 3000) b = b.slice(0, Math.floor(b.length * 0.8));
+  while ((p = JSON.stringify({ title: String(title || "").slice(0, 120), body: b, tag, ts, ...(pid ? { pid } : {}) })) && Buffer.byteLength(p) > 3000) b = b.slice(0, Math.floor(b.length * 0.8));
   return p;
 }
 
@@ -69,7 +77,7 @@ export function pushPayload(title, body, tag, ts = Date.now()) {
 export async function sendPush(title, body, { tag = "eagle", urgent = false } = {}) {
   const P = readPushLocal();
   if (!P?.vapid?.jwk || !P.subs?.length) return [];
-  const payload = pushPayload(title, body, tag);
+  const ts = Date.now(), pid = pushId(ts), payload = pushPayload(title, body, tag, ts, pid);
   const out = [];
   for (const s of P.subs) {
     try {
@@ -83,6 +91,7 @@ export async function sendPush(title, body, { tag = "eagle", urgent = false } = 
   const dead = out.filter(x => x.status === 404 || x.status === 410).map(x => x.endpoint);
   const last = { ts: Date.now(), tag, res: out.map(x => ({ h: subHash(x.endpoint), st: x.status, ...(x.why ? { why: x.why } : {}) })) };
   if (!out.some(x => okSt(x.status))) console.error("[push] gönderilemedi:", pushResTxt(out));
-  writePushLocal(P.vapid, P.subs.filter(s => !dead.includes(s.endpoint)), [...(P.dead || []), ...dead], last);
+  const log = mergePushLog(readPushLocal()?.log ?? P.log, [{ p: pid, t: ts, c: tag, r: out.map(x => [subHash(x.endpoint), x.status]) }]);   // dosya yeniden okunur: eşzamanlı gönderim kaydı silmesin
+  writePushLocal(P.vapid, P.subs.filter(s => !dead.includes(s.endpoint)), [...(P.dead || []), ...dead], last, log);
   return out;
 }

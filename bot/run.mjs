@@ -98,7 +98,7 @@ async function duyuruRequest(st) {
   if (!r?.id || !r.text || (st.reqDone ||= {})[r.id]) return;
   if (await sendTG(r.text, { panel: "duyuru" })) { st.reqDone[r.id] = Date.now(); console.log(`[Duyuru] ${r.id} gönderildi`); }
 }
-import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus } from "./webpush.mjs";
+import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus, mergePushLog } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
@@ -1189,7 +1189,8 @@ export async function main() {
   // TELEFON BİLDİRİMİ (web push): anahtar bir kez üretilir (özel durum dosyasında), açık anahtar siteye; biten abonelikler temizlenir
   st.vapid ||= genVapid(); st.pushSubs ||= [];
   { const dead = readPushLocal()?.dead || []; if (dead.length) st.pushSubs = st.pushSubs.filter(s => !dead.includes(s.endpoint)); }
-  writePushLocal(st.vapid, st.pushSubs); writeMarket({ vapid: st.vapid.pub });                 // 15 dk artık plan: fikir defteri yok
+  st.pushLog = mergePushLog(st.pushLog, readPushLocal()?.log);                                // 📶 teslim kaydı durumda da saklanır (zincir yeniden başlayınca kaybolmaz)
+  writePushLocal(st.vapid, st.pushSubs, undefined, undefined, st.pushLog); writeMarket({ vapid: st.vapid.pub });                 // 15 dk artık plan: fikir defteri yok
   const ctx = { r: async () => (_r ??= await riskFreeRate()), spy: async () => (_spy ??= await spyReturn60()), ideas: ideaBooks };
 
   await handleCommands(st, ivStore, ctx);

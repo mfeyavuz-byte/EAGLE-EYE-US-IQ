@@ -1,8 +1,8 @@
 // Ağ önce: sayfa her açılışta güncel; çevrimdışıyken son kopya. Veri (api.github.com) ASLA önbelleğe alınmaz.
 const HIST = "eagle-us-hist";                                         // grafik geçmişi parçaları (sürüm güncellemesinde silinmez)
-const C = "eagle-us-panel-v71", OPEN = "eagle-us-open";              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
+const C = "eagle-us-panel-v72", OPEN = "eagle-us-open", RC = "eagle-us-rcpt";   // RC: 📶 alınan bildirim kayıtları (teslim ölçümü, sürümde silinmez)              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "manifest.json", "icon-192.png", "logo.png"]))); });
-self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== OPEN && k !== HIST).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== OPEN && k !== HIST && k !== RC).map(k => caches.delete(k)))).then(() => caches.open(RC)).then(c => c.keys().then(ks => ks.some(k => k.url.includes("/rcpt/_since/")) || c.put("rcpt/_since/" + Date.now(), new Response("1")))).catch(() => {}).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method === "GET" && u.hostname === "gist.githubusercontent.com" && /\/h_\d\d\.json$/.test(u.pathname)) {   // önbellekten anında, ağdan tazele
@@ -32,6 +32,7 @@ self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "EAGLE-EYE", body: e.data ? e.data.text() : "" }; }
   const n = { id: nid(d.tag || "eagle", d.title || "EAGLE-EYE", d.body), ts: d.ts || Date.now(), cat: d.tag || "eagle", title: d.title || "EAGLE-EYE", body: d.body || "", read: false };
   e.waitUntil(Promise.all([
+    d.pid ? caches.open(RC).then(c => c.put("rcpt/" + encodeURIComponent(d.pid) + "/" + Date.now(), new Response("1"))).catch(() => {}) : null,   // 📶 teslim kaydı (kimlik/alış zamanı)
     nSave(n).catch(() => {}).then(() => clients.matchAll({ type: "window", includeUncontrolled: true })).then(ws => ws.forEach(w => w.postMessage({ notif: n.id }))),
     self.registration.showNotification(n.title, { body: n.body, tag: n.cat, icon: "icon-192.png", badge: "icon-192.png", renotify: true, data: { id: n.id } }),
   ]));

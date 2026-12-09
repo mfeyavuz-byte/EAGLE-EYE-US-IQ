@@ -433,13 +433,30 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "894e6cb"
    ],
    "test": [
     "🗂 tema varlıkları"
    ],
    "canli": [
     "etfH"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 28,
+   "t": "2026-12-10",
+   "ozet": "Telefon bildirimi teslim ölçümü (Telegram'ı bırakma kararı için)",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📶 bildirim teslimi"
+   ],
+   "canli": [
+    "push.log"
    ],
    "eksik": []
   }
