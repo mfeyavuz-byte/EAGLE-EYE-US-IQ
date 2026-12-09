@@ -502,7 +502,8 @@
    "kabul": 3,
    "commits": [
     "ac7da43",
-    "f861186"
+    "f861186",
+    "bu"
    ],
    "test": [
     "⏱ saatlik grafik"
@@ -536,6 +537,7 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
+    "a834104",
     "bu"
    ],
    "test": [
@@ -543,6 +545,23 @@
    ],
    "canli": [
     "ext.json"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 34,
+   "t": "2026-12-10",
+   "ozet": "Grafik ölçüm başlığı: cetvel ikonu ve mum sayısı kalksın",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "📏 grafik ölçüm"
+   ],
+   "canli": [
+    "market.ver"
    ],
    "eksik": []
   }

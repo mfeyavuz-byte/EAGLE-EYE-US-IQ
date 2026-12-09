@@ -50,7 +50,7 @@ test("⏱ saatlik grafik: seans saatlik kapanışları · 22 seans · parça kod
   assert.deepEqual(ihPts(f[k("NVDA")], "NVDA").map(x => x.c), s.map(x => x[1])); assert.equal(ihPts(f[k("NVDA")], "NVDA")[0].t, s[0][0] * 60e3);
   assert.ok(html.includes("const HRB = {}, HR_RANGE = new Set([7, 31]);") && html.includes("{ hourly: true, spy:") && html.includes("(d === 7 || d === 31) && h1.length > 1"));
   const run = rd("bot/run.mjs"); assert.ok(run.includes("if (mins >= 605 || !st.ihTs) await ihStep(st);") && run.includes("await ihStep(st, true)"));
-  const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = back.length > 0") && run.includes("(st.ihPart && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
+  const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = back.length > 0") && run.includes("(st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
   assert.ok(rd("bot/fast.mjs").includes('fetchChart(y, "60m", "1mo")'));
 });
 
@@ -61,6 +61,7 @@ test("🌙 seans dışı fiyat: seansa ait taze fiyat · son kapanışa göre ·
   assert.deepEqual(Object.keys(E.s).sort(), ["NVDA", "TSLA"]);                                     // gece seansında sonrası fiyatı / eski fiyat yok · Yahoo önce
   assert.deepEqual(E.s.NVDA.slice(0, 2), [140, 0.0541]); assert.equal(E.s.TSLA[1], 0.02); assert.match(E.src, /Yahoo \+ Alpaca overnight \(gösterge/);
   assert.deepEqual(Object.keys(X.buildExt(Y, null, "sonrasi", now).s), ["AAPL"]);
+  assert.deepEqual(X.buildExt({ px: {}, ref: {} }, { AMD: { p: 110, t: now, ref: 100 } }, "sonrasi", now, "iex").s.AMD.slice(0, 2), [110, 0.1]);   // Yahoo yoksa Alpaca fiyat + günlük kapanış
   const sent = {}, w = { NVDA: "⭐ listende", TSLA: "açık pozisyon" }, m = X.extAlerts(E, w, sent, "d:");
   assert.match(m, /🌙 Gece seansı — sert hareket\n🟢 NVDA \+%5\.4 → \$140 \(son kapanışa göre\) · ⭐ listende/); assert.ok(!m.includes("TSLA"));   // %2 < eşik
   assert.equal(X.extAlerts(E, w, sent, "d:"), null);                                               // aynı seans tekrar yok

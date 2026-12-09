@@ -91,6 +91,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-10 CI testi yerelde geçip canlıda düştü, zincir durdu: testin okuduğu `requests/duyuru.json` yayinla.sh `git add` listesinde yoktu → commit'e girmedi. Kural: test/kodun okuduğu her dosya commit'te olmalı; yayinla "commit dışında kalan" uyarısı verirse push etme.
 
+- 2026-12-10 Tavuk-yumurta bayrağı: "devam et" koşulu (`st.ihPart`) yalnız adımın KENDİSİ çalışınca konuyordu → eski durumda hiç çalışmadı (saatlik 794 hissede takıldı). Yeni bayrak koşulunda `undefined` = çalıştır (`!== false`). Seans dışı adımlar canlı teşhisi (`market.extDiag`) yayınlar; günlük okunamıyorsa kök neden tahmin edilmez.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

@@ -174,7 +174,8 @@ export async function extSnap(symbols, feed) {
     if (!j) continue; ok++;
     for (const [sym, s] of Object.entries(j)) {
       const tr = s?.latestTrade, q = s?.latestQuote, tt = Date.parse(tr?.t) || 0, qt = Date.parse(q?.t) || 0, mid = q?.bp > 0 && q?.ap > 0 && q.ap >= q.bp ? (q.bp + q.ap) / 2 : null;
-      if (tr?.p > 0 && tt >= qt - 15 * 60e3) out[sym] = { p: tr.p, t: tt }; else if (mid) out[sym] = { p: mid, t: qt };
+      const ref = s?.dailyBar?.c > 0 ? s.dailyBar.c : null;                       // son normal seans kapanışı (yalnız Yahoo ref yoksa kullanılır)
+      if (tr?.p > 0 && tt >= qt - 15 * 60e3) out[sym] = { p: tr.p, t: tt, ref }; else if (mid) out[sym] = { p: mid, t: qt, ref };
     }
   }
   return ok ? out : null;

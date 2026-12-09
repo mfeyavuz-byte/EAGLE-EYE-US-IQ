@@ -744,7 +744,7 @@ function drawChart(box, head, pts, days, ov = {}) {
     for (const [l, d, i] of [[cx, cd, M.i], [cx2, cd2, M.j]]) { l.setAttribute("x1", X(i)); l.setAttribute("x2", X(i)); d.setAttribute("cx", X(i)); d.setAttribute("cy", Y(p[i].c)); }
     mb.setAttribute("x", X(M.i)); mb.setAttribute("width", Math.max(0.5, X(M.j) - X(M.i))); mb.style.fill = M.ch >= 0 ? "#387744" : "#d54d4d";
     [cx, cd, cx2, cd2, mb].forEach(z => (z.style.display = ""));
-    head.innerHTML = `<div class="sp-px ${k}">${pct(M.ch)}</div><div class="${k}" style="font-weight:700">${M.ch >= 0 ? "+" : "−"}${cur}${fv(Math.abs(M.b - M.a))} · ${cur}${fv(M.a)} → ${cur}${fv(M.b)} <span class="t" style="display:inline;color:var(--mut);font-weight:400">📏 ${fmtD(p[M.i].t)} → ${fmtD(p[M.j].t)} · ${spanTxt(M.ms, ov.intra)} · ${M.j - M.i} mum</span></div>`; };
+    head.innerHTML = `<div class="sp-px ${k}">${pct(M.ch)}</div><div class="${k}" style="font-weight:700">${M.ch >= 0 ? "+" : "−"}${cur}${fv(Math.abs(M.b - M.a))} · ${cur}${fv(M.a)} → ${cur}${fv(M.b)} <span class="t" style="display:inline;color:var(--mut);font-weight:400">${fmtD(p[M.i].t)} → ${fmtD(p[M.j].t)} · ${spanTxt(M.ms, ov.intra)}</span></div>`; };
   const off = () => { if (mOn) return; cx.style.display = cd.style.display = "none"; show(p.length - 1); };
   const two = () => { const [a, b] = [...ptr.values()]; meas(ix(a), ix(b)); };
   svg.addEventListener("pointerdown", e => {
@@ -1223,7 +1223,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v76";
+const SITE_V = "v77";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

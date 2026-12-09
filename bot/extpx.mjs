@@ -19,7 +19,7 @@ export function buildExt(Y, A, k, now, srcA = null) {
     s[sym] = [rp(x.p), r4(x.p / ref - 1), Math.round(x.t / 60e3)]; nY++;
   }
   for (const [sym, x] of Object.entries(A || {})) {
-    const ref = Y?.ref?.[sym];
+    const ref = Y?.ref?.[sym] ?? x.ref;
     if (s[sym] || !(ref > 0) || !(x.t >= minT)) continue;
     s[sym] = [rp(x.p), r4(x.p / ref - 1), Math.round(x.t / 60e3)]; nA++;
   }
@@ -45,15 +45,18 @@ export async function extStep(st, syms, { now = Date.now(), publish, send, watch
   if (!EXT_SES.has(S.k) || (st.extTs && now - st.extTs < EXT.EVERY_MS)) return false;
   st.extTs = now;
   const Y = await extQuotesY(syms).catch(() => ({ px: {}, ref: {} }));
-  let A = null, srcA = null;
-  if (S.k === "gece" && Object.values(Y.px).filter(x => x.k === "gece" && x.t > now - EXT.STALE_MS).length < EXT.MIN_N)
-    for (const f of ["overnight", "boats", "delayed_sip"]) {
-      const a = await extSnap(syms, f).catch(() => null);
+  // Yahoo bu seansın fiyatını yeterince vermediyse (gece alanı yok / sunucudan erişim yok) → Alpaca: gece overnight → boats → 15 dk gecikmeli SIP · öncesi/sonrası iex → SIP
+  let A = null, srcA = null; const tried = [];
+  if (Object.values(Y.px).filter(x => x.k === S.k && x.t > now - EXT.STALE_MS).length < EXT.MIN_N)
+    for (const f of S.k === "gece" ? ["overnight", "boats", "delayed_sip"] : ["iex", "delayed_sip"]) {
+      const a = await extSnap(syms, f).catch(() => null); tried.push(`${f}:${a ? Object.keys(a).length : "×"}`);
       if (a && Object.keys(a).length >= EXT.MIN_N) { A = a; srcA = f; break; }
     }
   const E = buildExt(Y, A, S.k, now, srcA);
-  console.log(`[🌙 seans dışı] ${S.lab} · ${E.n} hisse · ${E.src}`);
-  if (E.n && publish) await publish(E);
+  const diag = { ts: now, k: S.k, y: Object.keys(Y.px).length, ref: Object.keys(Y.ref || {}).length, a: tried.join(" "), n: E.n };   // canlı teşhis (cd okur)
+  console.log(`[🌙 seans dışı] ${S.lab} · ${E.n} hisse · ${E.src} · Yahoo ${diag.y}/${diag.ref}${tried.length ? " · Alpaca " + diag.a : ""}`);
+  diag.pub = E.n && publish ? !!(await publish(E)) : false;
+  st.extDiag = diag;
   const d = nyParts(new Date(now)).date;
   st.extSent = keepToday(st.extSent, d);
   const msg = extAlerts(E, watch, st.extSent, d + S.k + ":");
