@@ -13,7 +13,7 @@ import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
 import { paperEnabled, runPaper, paperSummary, tierOf, account as paperAccount, paperState } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
-import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart } from "../data/yahoo.mjs";
+import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
@@ -308,6 +308,10 @@ async function marketStep(st, today, mins, all, wd) {
     await fetchHeadlines().then(h => { if (h.items.length) writeMarket({ news: h.items, newsTs: Date.now() }); console.log(`[Haber] ${h.ok}/4 kaynak · ${h.items.length} başlık`); }).catch(e => console.error("[Haber]", e?.message || e));                     // temalar 30 dk'da bir (yeni makinede yerel dosya boşsa hemen)
     const rows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, await fetchDaily(e).catch(() => [])])));
     const tbl = themeTable(rows); if (tbl.length) { writeMarket({ themes: tbl, themesTs: now }); st.thTs = now; }
+    // 🗂 #27 tema ETF'lerinin en büyük 10 varlığı (haftada bir, taramada en çok 8 ETF) → site tema satırı → hisse kartları
+    st.etfH ||= {}; const hDue = THEMES.map(([e]) => e).filter(e => !st.etfH[e] || now - st.etfH[e].t > 7 * 864e5).slice(0, 8);
+    for (const e of hDue) { const h = await etfHoldings(e).catch(() => null); if (h) st.etfH[e] = { t: now, h: h.map(x => [x.s, +x.w.toFixed(4)]) }; }
+    if (hDue.length || !readMarket().etfH) writeMarket({ etfH: Object.fromEntries(Object.entries(st.etfH).map(([k, v]) => [k, v.h])) });
   }
   if (st.cal?.d !== today) {                                                                         // takvim günde 1
     const top = new Set(holdUniverse(UNI, 300)), earn = {};

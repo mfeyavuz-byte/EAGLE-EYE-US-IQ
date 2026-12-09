@@ -416,13 +416,30 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "a3c7f4c"
    ],
    "test": [
     "🔄 dönüş ölçümü"
    ],
    "canli": [
     "reb"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 27,
+   "t": "2026-12-10",
+   "ozet": "Hareketliler + temalar → hisse kartı; tema satırı ETF'nin en büyük 10 hissesi; emtia bildirimi app'e",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "🗂 tema varlıkları"
+   ],
+   "canli": [
+    "etfH"
    ],
    "eksik": []
   }

@@ -94,7 +94,7 @@ export async function botUsername() {
   return _me;
 }
 // TELEFON BİLDİRİMİ (isteğe bağlı): NTFY_TOPIC secret'ı varsa önemli fikirler ntfy uygulamasına da gider (kişisel satırlar silinir).
-const NTFY = process.env.NTFY_TOPIC || "", PUSH_CATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari", "duyuru", "x10", "kural"]);
+const NTFY = process.env.NTFY_TOPIC || "", PUSH_CATS = new Set(["fikir", "cikis", "ta", "wma", "tutus", "donus", "analiz", "ouyari", "duyuru", "x10", "kural", "emtia"]);   // emtia: yön değişimi (seyrek) → app bildirimi (#27)
 async function pushPhone(cat, text) {
   if (!PUSH_CATS.has(cat)) return;
   const t = sanitize(text), [title, ...rest] = t.split("\n");

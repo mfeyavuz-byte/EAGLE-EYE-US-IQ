@@ -51,3 +51,12 @@ test("eşlenik: bugünkü kurallar Telegram ↔ site ↔ motor aynı anlam ve ay
   assert.equal(allowedFor(old, "orb", "C", 600)?.hor, 60); assert.equal(allowedFor(old.slice(0, 1), "orb", "C", 600), null);
   assert.deepEqual(modelCheck({ use: true, w: [1], thr: 0.9, aucTe: 0.5, testN: 40, testAvgR: 0.1 }, [5]), { p: null, ok: true });   // son testte tutmayan model süzmez
 });
+
+test("🗂 tema varlıkları: tema → ETF'nin en büyük 10 varlığı → hisse kartı · hareketliler kartı açar · emtia app bildirimi", async () => {
+  const html = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8"), run = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8"), tg = readFileSync(new URL("../bot/telegram.mjs", import.meta.url), "utf8");
+  assert.ok(html.includes('class="row throw" data-etf=') && html.includes("MK.etfH?.[t.etf]") && html.includes('href="#/h/${esc(t.etf)}"'));
+  assert.ok(html.includes('class="row hrow" data-s="${esc(x.sym)}"') && html.includes('location.hash = "#/h/" + h.dataset.s'));
+  assert.ok(run.includes("etfHoldings(e)") && run.includes("writeMarket({ etfH:"));
+  assert.match(tg, /PUSH_CATS = new Set\(\[[^\]]*"emtia"/);
+  const src = readFileSync(new URL("../data/yahoo.mjs", import.meta.url), "utf8"); assert.ok(src.includes("modules=topHoldings"));
+});

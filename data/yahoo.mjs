@@ -188,3 +188,10 @@ export async function riskFreeRate() {
   const v = rows.length ? rows[rows.length - 1].close / 100 : null;
   return v && v > 0 && v < 0.2 ? v : 0.04;
 }
+// ETF en büyük 10 varlık (Yahoo topHoldings, oturumlu) → [{ s, w }] (w: ağırlık 0–1) · site tema satırı → hisse kartları (#27)
+export async function etfHoldings(sym) {
+  const j = await yget(`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(toYahoo(sym))}?modules=topHoldings`, { auth: true }).catch(() => null);
+  if (!j) return null;                                                   // ağ/oturum hatası → boş liste olarak bir hafta saklanmasın
+  const h = j?.quoteSummary?.result?.[0]?.topHoldings?.holdings || [], v = x => (x && typeof x === "object" ? x.raw : x) ?? null;
+  return h.map(x => ({ s: String(x.symbol || "").toUpperCase().replace(/\s.*$/, ""), w: v(x.holdingPercent) })).filter(x => /^[A-Z]{1,5}([.-][A-Z])?$/.test(x.s) && x.w > 0).slice(0, 10);
+}
