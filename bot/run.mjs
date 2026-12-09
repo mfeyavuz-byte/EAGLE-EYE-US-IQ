@@ -70,10 +70,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { evalList, fmtDegerle } from "./degerle.mjs";
 import { intraPublish } from "./intraday.mjs";
+import { hourlyStep } from "./hourly.mjs";
 import { fetchHeadlines } from "./headlines.mjs";
 import { writeSignals } from "./optflow.mjs";
 import { beat } from "./health.mjs";
 // Site "1G": bugünün 5 dk mumları (seans içinde ~10 dk'da bir, kapanıştan sonra son kez) — pc: dünkü kapanış
+const ihStep = (st, force = false) => hourlyStep(st, [...new Set(["SPY", "QQQ", "IWM", ...SYMS])], { force }).catch(e => (console.error("[1S]", e?.message || e), false));   // ⏱ #31 1H/1A saatlik
 const intraStep = (st, today, force = false) => intraPublish(st, [...new Set([...SYMS, "SPY", "QQQ", "IWM"])], nyTs(today, 9, 30), today,
   s => dailyCache.get(s)?.filter(r => nyParts(new Date(r.ts)).date < today).at(-1)?.close ?? null, { force }).catch(e => (console.error("[1G]", e?.message || e), false));
 import { existsSync as reqExists, readFileSync as reqRead, readFileSync, writeFileSync } from "node:fs";
@@ -1224,7 +1226,8 @@ export async function main() {
       await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e));
       await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ixSigStep(st, nyDate()).catch(e => console.error("[Endeks sinyali]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
-      if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d; }
+      if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d;
+      if (!st.ihTs || (st.ihFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 965 && P.mins < 1080)) { if (await ihStep(st, true)) st.ihFin = d; } }   // ⏱ kapanış sonrası son saatlik (ya da hiç yazılmadıysa)
     await saveFiles({ [STATE_FILE]: st });
     return 3;
   }
@@ -1258,6 +1261,7 @@ export async function main() {
   // --- SİTE TARA SEKMESİ (20 dk'da bir) ---
   await scanPublishStep(st, all, today).catch(e => console.error("[Tara]", e?.message || e));
   if (mins >= 575) await intraStep(st, today);                                  // 09:35 NY'den itibaren
+  if (mins >= 605 || !st.ihTs) await ihStep(st);                                // ⏱ saatlik grafik: 10:05 NY'den itibaren 30 dk'da bir
 
   // --- PİYASA PANOSU (temalar, hareketliler, takvim, opsiyon akışı, içeriden alımlar) ---
   await marketStep(st, today, mins, all, nyParts().wd).catch(e => console.error("[Pano]", e?.message || e));

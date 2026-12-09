@@ -658,6 +658,16 @@ async function hrefReady() {
   const h = await HREF_P; if (h?.id) { HREF = h; try { localStorage.setItem("href", JSON.stringify(h)); } catch {} } else HREF_P = null;
   return HREF;
 }
+// ⏱ SAATLİK (#31): son 22 seansın seans saatlik kapanışları (ih_XX.json, 30 dk'da bir) → 1H / 1A
+const HRB = {}, HR_RANGE = new Set([7, 31]);
+const ihPts = (j, sym) => { const c = j?.s?.[sym]; return c?.length ? c.map((v, i) => ({ t: j.ax[i] * 60e3, c: v })).filter(x => x.c > 0) : []; };
+async function hourOf(sym) {
+  await hrefReady();
+  if (!((HREF?.id && HREF.owner) || HREF?.local)) return [];
+  const b = String(bucketOf(sym)).padStart(2, "0"), k = b + "|" + Math.floor(Date.now() / 900e3);
+  HRB[k] ||= fetch(HREF.local ? `${HREF.local}ih_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/ih_${b}.json?t=${k.split("|")[1]}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  return ihPts(await HRB[k], sym);
+}
 async function intraOf(sym) {
   await hrefReady();
   if (!((HREF?.id && HREF.owner) || HREF?.local)) return null;
@@ -699,7 +709,7 @@ let OV = { spy: false, ma: false }; try { OV = { ...OV, ...JSON.parse(localStora
 const maOf = (pts, t, w) => { let s = 0, n = 0; for (let i = pts.length - 1; i >= 0 && pts[i].t > t - w * 864e5; i--) if (pts[i].t <= t) { s += pts[i].c; n++; } return n ? s / n : null; };
 // 📏 ÖLÇÜM (#30): iki nokta arası değişim — zaman sırasıyla (eskiden yeniye) · saf, test edilir
 const chMeas = (p, i, j) => { if (i > j) [i, j] = [j, i]; const a = p[i].c, b = p[j].c; return { i, j, a, b, ch: a > 0 ? b / a - 1 : 0, ms: p[j].t - p[i].t }; };
-const spanTxt = (ms, intra) => (intra ? (ms < 3600e3 ? Math.round(ms / 60e3) + " dk" : +(ms / 3600e3).toFixed(1) + " sa") : Math.round(ms / 864e5) + " gün");
+const spanTxt = (ms, intra) => (intra || ms < 864e5 ? (ms < 3600e3 ? Math.round(ms / 60e3) + " dk" : +(ms / 3600e3).toFixed(1) + " sa") : Math.round(ms / 864e5) + " gün");
 function drawChart(box, head, pts, days, ov = {}) {
   const end = pts.at(-1).t; let p = ov.intra ? pts : pts.filter(x => x.t >= end - days * 864e5); if (p.length < 2) p = pts.slice(-2);
   const base = ov.base > 0 ? ov.base : p[0].c;
@@ -718,7 +728,7 @@ function drawChart(box, head, pts, days, ov = {}) {
     <line id="cx" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><circle id="cd" r="4" fill="${col}" style="display:none"/>
     <rect id="mb" y="0" height="${H}" fill-opacity=".12" style="display:none"/><line id="cx2" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><circle id="cd2" r="4" fill="${col}" style="display:none"/></svg>`;
   const svg = box.querySelector("svg"), cx = svg.querySelector("#cx"), cd = svg.querySelector("#cd"), cx2 = svg.querySelector("#cx2"), cd2 = svg.querySelector("#cd2"), mb = svg.querySelector("#mb");
-  const fmtD = t => (ov.intra ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  const fmtD = t => (ov.intra ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ov.hourly ? new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
     : new Date(t).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: days > 366 ? "numeric" : undefined }));
   const show = i => { const x = p[i], ch = x.c / base - 1;
     const fv = v => (ov.money ? Math.round(v).toLocaleString("en-US") : v.toFixed(2));
@@ -781,7 +791,7 @@ async function openStock(sym) {
   $("#spChart").className = "";
   let days = SP_D(), spyPts = null, pts = null;                                   // kullanıcı seçmediyse 1G (5 dk mumlar); geçmiş yalnız gerekince
   const redraw = async () => {
-    el.querySelector(".ov").style.display = days === 1 ? "none" : ""; $("#spLg").innerHTML = "";
+    el.querySelector(".ov").style.display = days === 1 ? "none" : ""; $("#spLg").innerHTML = ""; { const mb = el.querySelector('.ov [data-o="ma"]'); if (mb) mb.style.display = HR_RANGE.has(days) ? "none" : ""; }   // 50/200 gün ort. yalnız günlük grafikte
     if (days !== 1 && !pts) { pts = await histOf(sym); if (location.hash !== "#/h/" + sym) return;
       if (pts.length < 2) { pts = null; $("#spChart").innerHTML = x?.sp ? spark(x.sp) + `<div class="t">Geçmiş henüz yok — son 22 gün gösteriliyor.</div>` : "Grafik verisi yok."; return; } }
     if (days === 1) {
@@ -790,6 +800,11 @@ async function openStock(sym) {
       const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
       return drawChart($("#spChart"), $("#spHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl) });
     }
+    if (HR_RANGE.has(days)) {                                                     // ⏱ 1H / 1A: saatlik mumlar (yoksa günlük)
+      const d0 = days, hp = await hourOf(sym); if (location.hash !== "#/h/" + sym || days !== d0) return;
+      const end = hp.at(-1)?.t, hs = end ? hp.filter(z => z.t >= end - days * 864e5) : [];
+      if (hs.length > 8) { const sh = OV.spy && sym !== "SPY" ? await hourOf("SPY") : null; if (location.hash !== "#/h/" + sym || days !== d0) return;
+        return drawChart($("#spChart"), $("#spHead"), hs, days, { hourly: true, spy: sh?.length > 1 ? sh : null }); } }
     if (OV.spy && !spyPts && sym !== "SPY") { spyPts = await histOf("SPY"); if (location.hash !== "#/h/" + sym) return; }
     drawChart($("#spChart"), $("#spHead"), pts, days, { spy: OV.spy && sym !== "SPY" ? spyPts : null, ma: OV.ma }); };
   redraw();
@@ -870,7 +885,7 @@ function renderHome() {
   const H = (MK.home || []).map(s => R.get(s) || { s }); needFund();
   el.innerHTML = cards + `<h2>S&P 500 · İlk 100</h2><div class="card">` + (H.length ? H.map(r => sRow(r, `${r.p ? "$" + (+r.p).toFixed(2) : ""}${r.sec ? " · " + esc(r.sec) : ""}`)).join("") : `<div class="empty">Liste botun bir sonraki taramasında gelir.</div>`) + `</div>`;
 }
-// Endeks/metal aralıkları: 1G gün içi 5 dk · 1H saatlik (5 gün) · 1A–1Y günlük · 3Y–15Y haftalık (ixh.json, günde bir, yalnız açılınca iner)
+// Endeks/metal aralıkları: 1G gün içi 5 dk · 1H ve 1A saatlik (1 ay) · 3A–1Y günlük · 3Y–15Y haftalık (ixh.json, günde bir, yalnız açılınca iner)
 const IX_R = [["1G", 1], ["1H", 7], ["1A", 31], ["3A", 92], ["YTD", "ytd"], ["1Y", 366], ["3Y", 1096], ["5Y", 1827], ["10Y", 3653], ["15Y", 5480]];
 let IXH = null, IXH_P = null;
 async function ixhGet() {
@@ -890,11 +905,11 @@ function openIx(k) {
   let want = null;
   const draw = async d => {
     want = d; if (d === "ytd") d = Math.max(2, Math.ceil((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5));
-    let pts = d === 1 ? it : d === 7 ? (h1.length > 1 ? h1 : dl) : dl;
+    let pts = d === 1 ? it : (d === 7 || d === 31) && h1.length > 1 ? (e => h1.filter(z => z.t >= e - d * 864e5))(h1.at(-1).t) : dl;   // ⏱ 1H / 1A saatlik
     if (d > 366) { const w0 = want; $("#spChart").innerHTML = `<div class="empty">Grafik yükleniyor…</div>`; const H = await ixhGet(); if (want !== w0 || !$("#spChart")) return;
       const w = (H?.s?.[k] || []).map(([a, c]) => ({ t: a * 864e5, c })); if (!w.length) { $("#spChart").innerHTML = `<div class="empty">Uzun geçmiş günde bir yüklenir — bot ilk çalışmasında gelir.</div>`; return; } pts = [...w, ...dl.filter(z => z.t > w.at(-1).t)]; }
     if (pts.length < 2) { $("#spChart").innerHTML = `<div class="empty">Grafik verisi yok (seans dışı olabilir).</div>`; return; }
-    drawChart($("#spChart"), $("#spHead"), pts, d, { nocur: true, rLab: want === "ytd" ? "YTD" : null, ...(d === 1 ? { intra: true, base: x.pc, dayLab: (q => (q === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${q.slice(8, 10)}.${q.slice(5, 7)}`))(new Date(it.at(-1).t).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) } : {}) }); };
+    drawChart($("#spChart"), $("#spHead"), pts, d, { nocur: true, hourly: (d === 7 || d === 31) && h1.length > 1, rLab: want === "ytd" ? "YTD" : null, ...(d === 1 ? { intra: true, base: x.pc, dayLab: (q => (q === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${q.slice(8, 10)}.${q.slice(5, 7)}`))(new Date(it.at(-1).t).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) } : {}) }); };
   draw(d0);
   el.querySelector(".ranges").onclick = e => { const b = e.target.closest("button"); if (!b) return; try { localStorage.setItem("ixR", b.dataset.d); } catch {} el.querySelectorAll(".ranges button").forEach(z => z.classList.toggle("on", z === b)); draw(b.dataset.d === "ytd" ? "ytd" : +b.dataset.d); };
 }
@@ -1193,7 +1208,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v73";
+const SITE_V = "v74";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

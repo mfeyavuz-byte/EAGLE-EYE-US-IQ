@@ -26,7 +26,7 @@ export function encodeIntra(bars, t0, d, pcOf = () => null, now = Date.now()) {
 
 // Grafik Gist'inin kimliği panel Gist'indeki histref.json'dan (araştırma işi yazar)
 let ref = null;
-async function histRef(H, PID) {
+export async function histRef(H, PID) {
   if (ref) return ref;
   const j = await fetch(`https://api.github.com/gists/${PID}`, { headers: H }).then(x => (x.ok ? x.json() : null)).catch(() => null);
   try { ref = JSON.parse(j?.files?.["histref.json"]?.content || "null"); } catch {}

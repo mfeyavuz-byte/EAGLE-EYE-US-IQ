@@ -467,7 +467,7 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "8d99194"
    ],
    "test": [
     "📵 telegram sade"
@@ -484,10 +484,27 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "8d99194"
    ],
    "test": [
     "📏 grafik ölçüm"
+   ],
+   "canli": [
+    "market.ver"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 31,
+   "t": "2026-12-10",
+   "ozet": "Grafik çözünürlüğü: 1H ve 1A saatlik mum, diğerleri uygun mum",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "⏱ saatlik grafik"
    ],
    "canli": [
     "market.ver"
