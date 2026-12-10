@@ -49,15 +49,14 @@ async function yget(url, { auth = false, timeout = 10000, tries = 3 } = {}) {
     for (const host of ["query1", "query2"]) {
       const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), timeout);
       try {
-        const r = await fetch(u.replace("://query1.", `://${host}.`), { headers, signal: ctrl.signal });
-        clearTimeout(tid);
+        const r = await fetch(u.replace("://query1.", `://${host}.`), { headers, signal: ctrl.signal });   // süre sınırı gövde okunana kadar sürer (finally)
         if (r.status === 401 && auth) { session = null; break; }        // crumb süresi doldu → yenile
         if (r.status === 429) { strikes++; coolUntil = Math.max(coolUntil, Date.now() + Math.min(60e3, 3e3 * strikes)); break; }
         if (r.status >= 500) { await sleep(800 * (a + 1)); continue; }
         if (!r.ok) return null;                                        // 404 vb. → sembol yok
         if (strikes > 0) strikes -= 0.25;                              // başarı → fren yavaşça gevşer
         return await r.json();
-      } catch { clearTimeout(tid); }
+      } catch {} finally { clearTimeout(tid); }
     }
   }
   return null;

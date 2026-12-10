@@ -93,6 +93,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-10 Tavuk-yumurta bayrağı: "devam et" koşulu (`st.ihPart`) yalnız adımın KENDİSİ çalışınca konuyordu → eski durumda hiç çalışmadı (saatlik 794 hissede takıldı). Yeni bayrak koşulunda `undefined` = çalıştır (`!== false`). Seans dışı adımlar canlı teşhisi (`market.extDiag`) yayınlar; günlük okunamıyorsa kök neden tahmin edilmez.
 
+- 2026-12-11 Zaman aşımı yalnız başlığa kadar: `clearTimeout` fetch dönünce çağrılıyordu, `r.json()` gövdesi süresiz bekleyebiliyordu (yerelde Yahoo yavaşlayınca tur dakikalarca asıldı) → zaman aşımı `finally` ile gövde okunduktan sonra temizlenir.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).
