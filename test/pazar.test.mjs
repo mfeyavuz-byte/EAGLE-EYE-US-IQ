@@ -47,3 +47,11 @@ test("takvim: makro + bilanço; boşsa null", () => {
   assert.match(t, /🏛️ .* FOMC faiz kararı/); assert.match(t, /💼 .* bilanço: ORCL↓/);
   assert.equal(fmtCalendar([], {}), null);
 });
+
+test("içeriden kaynak hatası: boş/hatalı sayfa gün işareti koymaz, listeyi ezmez; site tam liste", async () => {
+  const { parseClusterBuys } = await import("../bot/pazar.mjs"), { readFileSync } = await import("node:fs");
+  assert.deepEqual(parseClusterBuys("<html>ERROR: Unable to select tables for main.</html>"), []);   // openinsider aralıklı hata sayfası
+  const run = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8");
+  assert.ok(run.includes("now - (st.insTry || 0) > 3600e3") && run.includes("if (rows.length) { st.insDay = today; writeMarket({ ins: fresh, insTs: now }); }"));
+  assert.ok(!/st\.insDay = today;\n\s+const book/.test(run));                                  // işaret çekişten ÖNCE konmaz
+});

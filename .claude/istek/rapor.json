@@ -1,5 +1,5 @@
 {
- "d": "2026-12-10",
+ "d": "2026-12-11",
  "items": [
   {
    "id": 1,
@@ -629,12 +629,29 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "909e9bc"
    ],
    "test": [
     "kart canlı fiyat"
    ],
    "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 39,
+   "t": "2026-12-11",
+   "ozet": "İçeriden alım listesi boş: openinsider aralıklı hata verince gün işareti konup boş liste yazılıyordu",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "içeriden kaynak hatası"
+   ],
+   "canli": [
+    "ins"
+   ],
    "eksik": []
   }
  ]

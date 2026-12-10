@@ -53,7 +53,7 @@ if (cmd === "ekle") {
       if (!(x.test?.length || x.canli?.length)) ek.push("doğrulama yolu");
       if (bu.has(x.id) || (cs.length && !cs.every(c => anc(c, "origin/main")))) yerel.push("push bekliyor");   // "bu" = henüz commit edilmemiş iş → canlı değil
       else if (cs.length && live && !cs.every(c => anc(c, live))) yerel.push("canlıya geçmedi");
-      if (!P?.enc) for (const p of x.canli || []) if (!fieldOk(M, p)) yerel.push(`canlı alan ${p}`); }
+      if (!P?.enc) for (const p of x.canli || []) if (!fieldOk(M, p) && !fieldOk(P, p)) yerel.push(`canlı alan ${p}`); }   // önce market, sonra panel üst düzeyi (push.log)
     return { id: x.id, t: x.t, ozet: x.ozet, durum: x.durum, kabul: x.kabul?.length || 0, commits: [...cs, ...(bu.has(x.id) ? ["bu"] : [])], test: x.test || [], canli: x.canli || [], eksik: ek, yerel }; });
   if (has("--yaz")) { writeFileSync(RAP, JSON.stringify({ d: today(), items: items.map(({ yerel, ...r }) => r) }, null, 1) + "\n"); }
   const E = istekEval({ d: today(), items: items.map(x => ({ ...x, canli: [], eksik: [...x.eksik, ...x.yerel] })) }, {});   // canlı alanlar yerel listede zaten denetlendi

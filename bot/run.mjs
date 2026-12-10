@@ -342,15 +342,17 @@ async function marketStep(st, today, mins, all, wd) {
     console.log(`[Opsiyon akışı] ${out.length} olağandışı bacak`);
   }
   // İçeriden toplu alımlar (hafta içi 08:00 NY sonrası, günde 1) + canlı karne (60 işlem günü sonra SPY'a göre)
-  if ((FS("iceriden") || (weekday && st.insDay !== today && mins >= 480)) && isOn(st.prefs, "iceriden")) {
-    st.insDay = today;
+  // kaynak (openinsider) aralıklı "Unable to select tables" hatası verir → gün işareti yalnız satır gelince; değilse saatte bir yeniden
+  if ((FS("iceriden") || (weekday && st.insDay !== today && mins >= 480 && now - (st.insTry || 0) > 3600e3)) && isOn(st.prefs, "iceriden")) {
+    st.insTry = now;
     const book = (st.insBook ||= []), spyR = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
     for (const b of book.filter(x => x.res == null && Date.parse(today) - Date.parse(x.d) > 85 * 864e5)) {
       const r = await fetchDaily(b.sym).catch(() => null); if (r) settleInsider(b, r, spyR);
     }
     const html = await fetch("http://openinsider.com/latest-cluster-buys", { headers: { "User-Agent": "Mozilla/5.0 (compatible; market-research)" } }).then(r => (r.ok ? r.text() : "")).catch(() => "");
-    const sent = new Set(book.map(b => b.sym + "|" + b.fd)), list = insiderFilter(parseClusterBuys(html), today).filter(x => !sent.has(x.sym + "|" + x.fd));
-    writeMarket({ ins: list, insTs: now });
+    const rows = parseClusterBuys(html), fresh = insiderFilter(rows, today), sent = new Set(book.map(b => b.sym + "|" + b.fd)), list = rows.length ? fresh.filter(x => !sent.has(x.sym + "|" + x.fd)) : [];
+    if (rows.length) { st.insDay = today; writeMarket({ ins: fresh, insTs: now }); }                       // site: güncel toplu alımların tamamı · boş/hatalı yanıt eski listeyi ezmez
+    else console.log(`[İçeriden] kaynak boş/hatalı (${html.length} bayt) — 1 saat sonra yeniden`);
     const txt = fmtInsiders(list, insiderStat(book));
     if (txt && await sendTG(txt, { panel: "iceriden" })) for (const x of list) book.push({ sym: x.sym, fd: x.fd, d: today, px: x.price, res: null });
     if (book.length > 400) book.splice(0, book.length - 400);

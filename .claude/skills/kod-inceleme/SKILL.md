@@ -103,6 +103,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-10 Kart fiyatı ≠ liste: kart başlığı grafiğin SON NOKTASI; 1H/1A saatlik veri (SIP, 15 dk gecikmeli, 30 dk'da bir) ve 1G (10 dk) canlı fiyatın gerisinde → "karta girince fiyat değişiyor". Kural: gecikmeli grafik verisinin sonuna canlı fiyat eklenir (`liveTail` · `livePx`: bant → tarama · seans dışı ext). Yeni grafik kaynağı eklerken başlık fiyatını listeyle karşılaştır.
 
+- 2026-12-11 Kaynak "200 + hata sayfası": openinsider aralıklı "Unable to select tables" döner (HTTP 200) → ayrıştırıcı 0 satır, gün işareti önceden konduğu için o gün tekrar yok, site boş liste. Kural: dış kaynakta 0 satır = başarısız say; işaret/yazım yalnız veri gelince, saatte bir yeniden dene.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).
