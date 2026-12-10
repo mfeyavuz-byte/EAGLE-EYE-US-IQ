@@ -74,3 +74,12 @@ test("🌙 seans dışı fiyat: seansa ait taze fiyat · son kapanışa göre ·
   assert.ok(html.includes("const e = extOn() ? extOf(extFresh(), x.s) : null, P = e ? e.p : x.p") && html.includes('<div id="spExt"') && html.includes("${RAW}/ext.json"));
 });
 
+
+test("kart canlı fiyat: grafik son noktası liste/bant fiyatı (1G/1H/1A gecikmeli veri ezmez)", () => {
+  const html = rd("panel/index.html"), liveTail = eval("(" + html.match(/function liveTail\(sym, pts, L = livePx\(sym\)\) \{[\s\S]*?\n\}/)[0].replace("L = livePx(sym)", "L") + ")");
+  const t0 = Date.parse("2026-12-10T15:00:00Z"), pts = [{ t: t0 - 3600e3, c: 100 }, { t: t0, c: 101 }];
+  assert.deepEqual(liveTail("X", pts, { p: 105, t: t0 + 20 * 60e3 }).at(-1), { t: t0 + 20 * 60e3, c: 105 });   // daha yeni → eklenir
+  assert.deepEqual(liveTail("X", pts, { p: 105, t: t0 + 30e3 }).map(z => z.c), [100, 105]);                 // aynı dakika → güncellenir
+  assert.equal(liveTail("X", pts, { p: 105, t: t0 - 2 * 3600e3 }), pts); assert.equal(liveTail("X", pts, null), pts);   // daha eski / yok → dokunma
+  assert.ok(html.includes("liveTail(sym, it.pts)") && html.includes("liveTail(sym, hs)"));
+});

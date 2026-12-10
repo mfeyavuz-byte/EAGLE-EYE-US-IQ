@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-10** — Kart başlığı grafiğin son noktasıydı; 1H/1A saatlik (15 dk gecikmeli) ve 1G (10 dk) veri canlı fiyatın gerisindeydi → grafiğin sonuna canlı fiyat (bant → tarama · seans dışı ext) eklenir
 - **2026-12-10** — Açılış öncesi bozuk fiyattan çözülen IV/delta derin ITM kontratı 0.6 deltalı gösteriyordu → zincirde saneChain (iç değer altı / IV ATM medyanının 2.5×–0.4× dışı → delta yok, likit değil) + sabah seçicide ±%15 strike bandı
 - **2026-12-10** — Açılışta IEX'te işlem görmeyen hisselerin son fiyatı dünden kalıyordu (medyan > 30 dk) → taramada IEX 15 dk'dan eskiyse delayed_sip son işlemi (daha yeniyse) kullanılır; uyarı metni eski hisse sayısını söyler; market.veri teşhis
 - **2026-12-10** — ihDiag

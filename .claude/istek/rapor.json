@@ -614,10 +614,25 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "9e2135c"
    ],
    "test": [
     "korku call strike"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 38,
+   "t": "2026-12-10",
+   "ozet": "ACİL: hisse kartı fiyatı canlı değil (liste doğru, karta girince değişiyor)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "kart canlı fiyat"
    ],
    "canli": [],
    "eksik": []

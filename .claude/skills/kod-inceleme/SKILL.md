@@ -101,6 +101,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-10 Bozuk kotasyon = sahte delta: açılış öncesi derin ITM kotasyonundan çözülen IV/delta (QQQ 647.92 iken 455C ~$268 → delta ~0.6) sabah "korku CALL"ına girdi. Kaynakta (`saneChain`, options/chain.mjs): prim iç değerin altında ya da IV ATM medyanının 2.5×/0.4× dışında → delta boş, likit değil; tüm delta seçicileri korunur.
 
+- 2026-12-10 Kart fiyatı ≠ liste: kart başlığı grafiğin SON NOKTASI; 1H/1A saatlik veri (SIP, 15 dk gecikmeli, 30 dk'da bir) ve 1G (10 dk) canlı fiyatın gerisinde → "karta girince fiyat değişiyor". Kural: gecikmeli grafik verisinin sonuna canlı fiyat eklenir (`liveTail` · `livePx`: bant → tarama · seans dışı ext). Yeni grafik kaynağı eklerken başlık fiyatını listeyle karşılaştır.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

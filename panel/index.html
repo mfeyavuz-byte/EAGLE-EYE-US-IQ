@@ -646,6 +646,20 @@ async function histOf(sym) {
   if (row?.p > 0 && pts.length && Date.now() - pts.at(-1).t < 5 * 864e5) liveDay(pts, row.p);
   return pts;
 }
+// 🔴 CANLI FİYAT (liste ve bantla aynı kaynak): seans dışında taze ext fiyatı · seansta bant (panel, ~1 dk) → tarama (~10 dk)
+function livePx(sym) {
+  const S = usState().k;
+  if (S === "ext") { const e = extOf(extFresh(), sym); return e?.p > 0 ? { p: e.p, t: e.t } : null; }
+  if (S !== "on") return null;
+  const tp = (last?.tape || []).find(z => z.s === sym); if (tp?.p > 0 && last?.ts) return { p: tp.p, t: last.ts };
+  const r = SCAN?.rows?.find(z => z.s === sym); return r?.p > 0 && SCAN?.ts ? { p: r.p, t: SCAN.ts } : null;
+}
+// grafiğin son noktası = canlı fiyat (kart başlığı listeyle aynı): daha yeniyse eklenir, aynı dakikadaysa güncellenir · gecikmeli 1G/1H/1A verisi canlı fiyatı ezmez
+function liveTail(sym, pts, L = livePx(sym)) {
+  if (!L || !pts?.length || !(L.t >= pts.at(-1).t - 60e3)) return pts;
+  if (L.t > pts.at(-1).t + 60e3) return [...pts, { t: L.t, c: L.p }];
+  const q = pts.slice(); q[q.length - 1] = { t: q.at(-1).t, c: L.p }; return q;
+}
 // Seans içinde günlük grafiğe BUGÜNÜN noktası: piyasa bugün açıldıysa ve son nokta eski günse yeni gün eklenir, değilse son nokta canlı fiyatla güncellenir
 function liveDay(pts, p) {
   const S = usState(), td = nyDate(), ld = new Date(pts.at(-1).t).toISOString().slice(0, 10);
@@ -800,13 +814,13 @@ async function openStock(sym) {
       const it = await intraOf(sym); if (location.hash !== "#/h/" + sym || days !== 1) return;
       if (!it || it.pts.length < 2) { $("#spChart").innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar, ~10 dk'da bir).</div>`; return; }
       const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
-      return drawChart($("#spChart"), $("#spHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl) });
+      return drawChart($("#spChart"), $("#spHead"), liveTail(sym, it.pts), 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl) });
     }
     if (HR_RANGE.has(days)) {                                                     // ⏱ 1H / 1A: saatlik mumlar (yoksa günlük)
       const d0 = days, hp = await hourOf(sym); if (location.hash !== "#/h/" + sym || days !== d0) return;
       const end = hp.at(-1)?.t, hs = end ? hp.filter(z => z.t >= end - days * 864e5) : [];
       if (hs.length > 8) { const sh = OV.spy && sym !== "SPY" ? await hourOf("SPY") : null; if (location.hash !== "#/h/" + sym || days !== d0) return;
-        return drawChart($("#spChart"), $("#spHead"), hs, days, { hourly: true, spy: sh?.length > 1 ? sh : null }); } }
+        return drawChart($("#spChart"), $("#spHead"), liveTail(sym, hs), days, { hourly: true, spy: sh?.length > 1 ? sh : null }); } }
     if (OV.spy && !spyPts && sym !== "SPY") { spyPts = await histOf("SPY"); if (location.hash !== "#/h/" + sym) return; }
     drawChart($("#spChart"), $("#spHead"), pts, days, { spy: OV.spy && sym !== "SPY" ? spyPts : null, ma: OV.ma }); };
   redraw();
@@ -1223,7 +1237,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v77";
+const SITE_V = "v78";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
