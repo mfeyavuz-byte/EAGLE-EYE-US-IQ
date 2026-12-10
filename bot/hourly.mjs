@@ -67,10 +67,13 @@ export async function hourlyStep(st, syms, { force = false, now = Date.now() } =
   const fullStart = new Date(nyTs(new Date(now - HOURLY.FULL_DAYS * 864e5).toISOString().slice(0, 10), 4, 0)).toISOString();
   const dayStart = last && now - last * 60e3 < 6 * 864e5 ? new Date(nyTs(dOf(last), 4, 0)).toISOString() : fullStart;
   const back = syms.filter(x => !has(x) && tried[x] !== today).slice(0, HOURLY.BACKFILL), bs = new Set(back), upd = syms.filter(x => cur(x) && !bs.has(x));
-  let got = 0, fail = 0; const okB = new Set(), gotB = new Set();
+  let got = 0, fail = 0; const okB = new Set(), gotB = new Set(), bad = [];
   const pull = async (list, start, ch, done, gotS) => { for (let i = 0; i < list.length; i += ch) {
     let bars = await intradayBars(list.slice(i, i + ch), start, "1Hour", { feed: "sip", maxPages: 10 }).catch(() => null);
     if (!bars) { await new Promise(r => setTimeout(r, 2000)); bars = await intradayBars(list.slice(i, i + ch), start, "1Hour", { feed: "sip", maxPages: 10 }).catch(() => null); }
+    if (!bars && ch > 1) {                                                     // tek bozuk sembol (geçersiz/kalkmış) tüm isteği düşürür → tek tek dene
+      bars = {}; for (const x of list.slice(i, i + ch)) { const one = await intradayBars([x], start, "1Hour", { feed: "sip", maxPages: 10 }).catch(() => null); if (one) Object.assign(bars, one); else bad.push(x); await new Promise(r => setTimeout(r, HOURLY.GAP_MS)); }
+      if (!Object.keys(bars).length) bars = null; }
     if (!bars) { fail++; continue; }                                         // başarısız parça "denendi" sayılmaz → sonraki turda yeniden
     for (const x of list.slice(i, i + ch)) if (!bars._part || bars[x]?.length) done?.add(x);   // yarım yanıtta verisi gelmeyen "denendi" sayılmaz
     for (const [sym, arr] of Object.entries(bars)) { const h = sessHours(arr); if (h.length) { s[sym] = mergeHours(s[sym], h); got++; gotS?.add(sym); } }
@@ -87,6 +90,7 @@ export async function hourlyStep(st, syms, { force = false, now = Date.now() } =
     const body = JSON.stringify({ files: Object.fromEntries(part.map(([k, v]) => [k, { content: JSON.stringify(v) }])) }); size += body.length;
     ok = (await fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(x => x.ok).catch(() => false)) && ok; }
   if (ok) { st.ihTs = now; st.ihD = today; st.ihPart = syms.some(x => !has(x) && tried[x] !== today); }
+  if (bad.length) console.log(`[1S] Alpaca reddetti: ${bad.slice(0, 20).join(" ")}`);
   console.log(`[1S] SPY ${s.SPY?.length || 0} nokta · ${bs.has("SPY") ? (okB.has("SPY") ? "çekildi" : "parça hatası") : has("SPY") ? "güncel" : "bugün denendi"}`);   // teşhis: SPY yayında yoktu (12-11)   // ihPart: eksik geçmiş sürüyor → seans dışında da devam
   console.log(`[1S] saatlik ${got} güncellendi · ${okB.size}/${back.length} tamamlandı${v ? "" : ` · seans dışı geçişi ${Object.keys(u).length}`} · toplam ${Object.keys(s).length}/${syms.length} · hata ${fail} · ${(size / 1e6).toFixed(1)} MB · ${ok ? "yazıldı" : "YAZILAMADI"}`);
   return ok;

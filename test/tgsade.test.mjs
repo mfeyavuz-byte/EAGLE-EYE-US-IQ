@@ -53,7 +53,7 @@ test("⏱ saatlik grafik: 05:00–20:00 saatlik kapanışlar (seans dışı dahi
   assert.deepEqual(ihPts(f[k("NVDA")], "NVDA").map(x => x.c), s.map(x => x[1])); assert.equal(ihPts(f[k("NVDA")], "NVDA")[0].t, s[0][0] * 60e3);
   assert.ok(html.includes("const HRB = {}, HR_RANGE = new Set([7, 31]);") && html.includes("{ hourly: true, spy:") && html.includes("(d === 7 || d === 31) && h1.length > 1"));
   const run = rd("bot/run.mjs"); assert.ok(run.includes("if (mins >= 605 || !st.ihTs) await ihStep(st);") && run.includes("await ihStep(st, true)") && run.includes('else if (["oncesi", "sonrasi"].includes(sessionOf().k)) await ihStep(st);'));
-  const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = syms.some(x => !has(x) && tried[x] !== today)") && hs.includes("tried[x] = today; if (gotB.has(x)) u[x] = 1;") && hs.includes("if (!bars._part || bars[x]?.length) done?.add(x);") && rd("data/alpaca.mjs").includes('Object.defineProperty(out, "_part", { value: true })') && run.includes("(st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
+  const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = syms.some(x => !has(x) && tried[x] !== today)") && hs.includes("tried[x] = today; if (gotB.has(x)) u[x] = 1;") && hs.includes("if (!bars._part || bars[x]?.length) done?.add(x);") && hs.includes("if (!bars && ch > 1) {") && rd("data/alpaca.mjs").includes('Object.defineProperty(out, "_part", { value: true })') && run.includes("(st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
   assert.ok(rd("bot/fast.mjs").includes('fetchChart(y, "60m", "1mo")'));
 });
 
