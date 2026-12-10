@@ -34,23 +34,26 @@ test("📏 grafik ölçüm: eskiden yeniye % · süre · tüm grafikler tek çiz
   assert.match(html, /\.chart \{[^}]*touch-action: pan-y/);                             // tek parmakla sayfa kaydırma, tarayıcı yakınlaştırması yok
 });
 
-test("⏱ saatlik grafik: seans saatlik kapanışları · 22 seans · parça kodlama · site 1H/1A saatlik, diğerleri günlük", async () => {
+test("⏱ saatlik grafik: 05:00–20:00 saatlik kapanışlar (seans dışı dahil) · 22 seans · parça kodlama · site 1H/1A saatlik, diğerleri günlük", async () => {
   const H = await import("../bot/hourly.mjs"), { bucketOf } = await import("../bot/history.mjs"), { nyTs } = await import("../data/market.mjs");
   const days = ["2026-11-02", "2026-11-03", "2026-11-04"], bars = [];
   for (const d of [...days, "2026-11-07"]) for (let h = 4; h < 20; h++) bars.push({ ts: nyTs(d, h, 0), close: 100 + h });   // 04:00–19:00 başlangıçlı (açılış öncesi + sonrası dahil) · 07.11 cumartesi
   const s = H.sessHours(bars);
-  assert.equal(s.length, 3 * 7);                                                              // gün başına 7: 09:00…15:00 başlangıçlı mumların kapanışı
-  assert.deepEqual(s.slice(0, 7).map(x => x[1]), [109, 110, 111, 112, 113, 114, 115]);
-  assert.equal(s[0][0] * 60e3, nyTs("2026-11-02", 10, 0)); assert.equal(s[6][0] * 60e3, nyTs("2026-11-02", 16, 0));   // 10:00 … 16:00 kapanış
+  assert.equal(s.length, 3 * 16);                                                             // gün başına 16: 04:00…19:00 başlangıçlı mumların kapanışı · cumartesi yok
+  assert.deepEqual(s.slice(0, 3).map(x => x[1]), [104, 105, 106]);
+  assert.equal(s[0][0] * 60e3, nyTs("2026-11-02", 5, 0)); assert.equal(s[11][0] * 60e3, nyTs("2026-11-02", 16, 0)); assert.equal(s[15][0] * 60e3, nyTs("2026-11-02", 20, 0));   // 05:00 · 16:00 kapanış · 20:00
+  assert.equal(H.sessHours([{ ts: nyTs("2026-11-02", 3, 0), close: 1 }, { ts: nyTs("2026-11-02", 20, 0), close: 1 }]).length, 0);   // gece seansı dışarıda
   const m = H.mergeHours(s, [[s.at(-1)[0], 999]], 2);
-  assert.equal(m.length, 14); assert.equal(m.at(-1)[1], 999);                                // son 2 seans · aynı dakika → yeni
+  assert.equal(m.length, 32); assert.equal(m.at(-1)[1], 999);                                // son 2 seans · aynı dakika → yeni
   const f = H.encodeHours({ NVDA: s, SPY: s.slice(0, 10), ZZ: [s[0]] }), k = n => "ih_" + String(bucketOf(n)).padStart(2, "0") + ".json";
+  const g = H.encodeHours({ NVDA: s, SPY: s }, { v: 0, u: { NVDA: 1 } });
+  assert.deepEqual(g[k("NVDA")].u.filter(x => x === "NVDA"), ["NVDA"]); assert.equal(g[k("NVDA")].v, 0); assert.equal(H.encodeHours({ NVDA: s }, { v: 2 })[k("NVDA")].u, undefined);   // geçiş durumu yayında
   assert.equal(Object.keys(f).length, 32); assert.equal(f[k("NVDA")].s.NVDA.length, f[k("NVDA")].ax.length); assert.equal(f[k("ZZ")].s.ZZ, undefined);
   const html = rd("panel/index.html"), ihPts = eval(html.match(/const ihPts = ([^\n]+);\n/)[1]);
   assert.deepEqual(ihPts(f[k("NVDA")], "NVDA").map(x => x.c), s.map(x => x[1])); assert.equal(ihPts(f[k("NVDA")], "NVDA")[0].t, s[0][0] * 60e3);
   assert.ok(html.includes("const HRB = {}, HR_RANGE = new Set([7, 31]);") && html.includes("{ hourly: true, spy:") && html.includes("(d === 7 || d === 31) && h1.length > 1"));
-  const run = rd("bot/run.mjs"); assert.ok(run.includes("if (mins >= 605 || !st.ihTs) await ihStep(st);") && run.includes("await ihStep(st, true)"));
-  const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = back.length > 0") && run.includes("(st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
+  const run = rd("bot/run.mjs"); assert.ok(run.includes("if (mins >= 605 || !st.ihTs) await ihStep(st);") && run.includes("await ihStep(st, true)") && run.includes('else if (["oncesi", "sonrasi"].includes(sessionOf().k)) await ihStep(st);'));
+  const hs = rd("bot/hourly.mjs"); assert.ok(hs.includes("tried[x] !== today") && hs.includes("st.ihPart = syms.some(x => !has(x) && tried[x] !== today)") && hs.includes("tried[x] = today; u[x] = 1;") && run.includes("(st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3)"));   // eksik geçmiş her turda tamamlanır
   assert.ok(rd("bot/fast.mjs").includes('fetchChart(y, "60m", "1mo")'));
 });
 

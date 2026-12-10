@@ -537,9 +537,9 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
+    "8da6f2e",
     "cd0a780",
-    "a834104",
-    "bu"
+    "a834104"
    ],
    "test": [
     "🌙 seans dışı fiyat"
@@ -563,6 +563,23 @@
    ],
    "canli": [
     "market.ver"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 35,
+   "t": "2026-12-10",
+   "ozet": "1H/1A grafikte seans dışı saatler (öncesi 04:00–09:30, sonrası 16:00–20:00), tüm evren, çizgi",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "⏱ saatlik grafik"
+   ],
+   "canli": [
+    "ih"
    ],
    "eksik": []
   }

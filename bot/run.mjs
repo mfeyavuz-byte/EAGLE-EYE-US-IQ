@@ -1232,7 +1232,7 @@ export async function main() {
         await extStep(st, [...new Set([...Object.keys(W), "SPY", "QQQ", "IWM", ...SYMS])], { watch: W,                 // 🌙 seans dışı fiyat → site (ext.json) · bot dar: yalnız izlenenler
           publish: E => publishPanel(E, "ext.json").then(ok => { if (ok) writeMarket({ ext: { ts: E.ts, k: E.k, src: E.src, n: E.n } }); return ok; }), send: t => sendTG(t, { keep: true }) }).catch(e => { st.extDiag = { ts: Date.now(), err: String(e?.message || e).slice(0, 80) }; console.error("[🌙]", e?.message || e); });
         if (st.extDiag) writeMarket({ extDiag: st.extDiag }); }
-      if (!st.ihTs || (st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3) || (st.ihFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 965 && P.mins < 1080)) { if (await ihStep(st, true)) st.ihFin = d; } }   // ⏱ kapanış sonrası son saatlik (ya da hiç yazılmadıysa)
+      if (!st.ihTs || (st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3) || (st.ihFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 965 && P.mins < 1080)) { if (await ihStep(st, true)) st.ihFin = d; } else if (["oncesi", "sonrasi"].includes(sessionOf().k)) await ihStep(st); }   // ⏱ kapanış sonrası son saatlik (ya da hiç yazılmadıysa)
     await saveFiles({ [STATE_FILE]: st });
     return 3;
   }

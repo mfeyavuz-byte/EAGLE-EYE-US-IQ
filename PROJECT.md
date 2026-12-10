@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-10** — Saatlik grafik açılış öncesi + kapanış sonrası saatleri de içerir (gün başına 16 nokta); mevcut 22 seans arka planda yeniden çekilir, öncesi/sonrasında da 30 dk'da bir güncellenir; başarısız parça artık 'denendi' sayılmaz; gist yazımı iki parçada
 - **2026-12-10** — fieldOk market. önekini tolere eder; #33 canlı alanı ext
 - **2026-12-10** — ihPart tavuk-yumurta (hiç tamamlanmıyordu) düzeltildi; seans dışı fiyat Yahoo yetmezse öncesi/sonrasında da Alpaca'ya düşer, her tur market.extDiag yayınlar; grafik ölçümünde cetvel ve mum sayısı kalktı
 - **2026-12-10** — Sitede bant + hisse kartı seans dışında son fiyat ve son kapanışa göre % (Yahoo; gece Alpaca overnight yedeği); bot yalnız ⭐ + açık pozisyon ≥ %5 hareketinde Telegram'a bir kez
