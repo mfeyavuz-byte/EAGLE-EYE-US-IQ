@@ -76,7 +76,7 @@ import { fetchHeadlines } from "./headlines.mjs";
 import { writeSignals } from "./optflow.mjs";
 import { beat } from "./health.mjs";
 // Site "1G": bugünün 5 dk mumları (seans içinde ~10 dk'da bir, kapanıştan sonra son kez) — pc: dünkü kapanış
-const ihStep = (st, force = false) => hourlyStep(st, [...new Set(["SPY", "QQQ", "IWM", ...SYMS])], { force }).catch(e => (console.error("[1S]", e?.message || e), false));   // ⏱ #31 1H/1A saatlik
+const ihStep = (st, force = false) => hourlyStep(st, [...new Set(["SPY", "QQQ", "IWM", ...SYMS])], { force }).then(ok => { if (st.ihDiag) writeMarket({ ihDiag: st.ihDiag }); return ok; }).catch(e => (console.error("[1S]", e?.message || e), false));   // ⏱ #31 1H/1A saatlik
 const intraStep = (st, today, force = false) => intraPublish(st, [...new Set([...SYMS, "SPY", "QQQ", "IWM"])], nyTs(today, 9, 30), today,
   s => dailyCache.get(s)?.filter(r => nyParts(new Date(r.ts)).date < today).at(-1)?.close ?? null, { force }).catch(e => (console.error("[1G]", e?.message || e), false));
 import { existsSync as reqExists, readFileSync as reqRead, readFileSync, writeFileSync } from "node:fs";

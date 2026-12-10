@@ -91,7 +91,9 @@ export async function hourlyStep(st, syms, { force = false, now = Date.now() } =
     ok = (await fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(x => x.ok).catch(() => false)) && ok; }
   if (ok) { st.ihTs = now; st.ihD = today; st.ihPart = syms.some(x => !has(x) && tried[x] !== today); }
   if (bad.length) console.log(`[1S] Alpaca reddetti: ${bad.slice(0, 20).join(" ")}`);
-  { const nd = back.filter(x => !gotB.has(x)).slice(0, 12); if (nd.length) console.log(`[1S] verisi gelmeyen: ${nd.map(x => `${x}(ham ${raw[x]?.[0] ?? "yok"}${raw[x]?.[1] ? " · ilk " + new Date(raw[x][1]).toISOString().slice(0, 16) : ""})`).join(" ")}`); }
+  { const nd = back.filter(x => !gotB.has(x)).slice(0, 12); const nds = nd.map(x => `${x}(ham ${raw[x]?.[0] ?? "yok"}${raw[x]?.[1] ? " · ilk " + new Date(raw[x][1]).toISOString().slice(0, 16) : ""})`).join(" ");
+    if (nd.length) console.log(`[1S] verisi gelmeyen: ${nds}`);
+    st.ihDiag = { ts: now, n: Object.keys(s).length, of: syms.length, v, back: back.length, fail, bad: bad.slice(0, 10), nd: nds.slice(0, 400), spy: s.SPY?.length || 0 }; }   // canlı teşhis (market.ihDiag)
   console.log(`[1S] SPY ${s.SPY?.length || 0} nokta · ${bs.has("SPY") ? (okB.has("SPY") ? "çekildi" : "parça hatası") : has("SPY") ? "güncel" : "bugün denendi"}`);   // teşhis: SPY yayında yoktu (12-11)   // ihPart: eksik geçmiş sürüyor → seans dışında da devam
   console.log(`[1S] saatlik ${got} güncellendi · ${okB.size}/${back.length} tamamlandı${v ? "" : ` · seans dışı geçişi ${Object.keys(u).length}`} · toplam ${Object.keys(s).length}/${syms.length} · hata ${fail} · ${(size / 1e6).toFixed(1)} MB · ${ok ? "yazıldı" : "YAZILAMADI"}`);
   return ok;
