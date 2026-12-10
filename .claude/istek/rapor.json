@@ -573,6 +573,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
+    "7eac14b",
     "2363b74",
     "78122bd",
     "30fcdf8",
@@ -585,7 +586,7 @@
     "⏱ saatlik grafik"
    ],
    "canli": [
-    "ih"
+    "ihDiag"
    ],
    "eksik": []
   }

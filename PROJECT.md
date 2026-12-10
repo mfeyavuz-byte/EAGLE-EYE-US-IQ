@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-10** — ihDiag
 - **2026-12-10** — Kapsam, sürüm, reddedilen ve verisi gelmeyen semboller canlı okunur
 - **2026-12-10** — Ham mum sayısı + ilk mum saati logda
 - **2026-12-10** — Bir geçersiz sembol tüm Alpaca isteğini düşürünce aynı gruptaki SPY/TSLA vb. de gelmiyordu → grup başarısızsa semboller tek tek; reddedilenler logda
