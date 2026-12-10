@@ -47,7 +47,7 @@ test("⏱ saatlik grafik: 05:00–20:00 saatlik kapanışlar (seans dışı dahi
   assert.equal(m.length, 32); assert.equal(m.at(-1)[1], 999);                                // son 2 seans · aynı dakika → yeni
   const f = H.encodeHours({ NVDA: s, SPY: s.slice(0, 10), ZZ: [s[0]] }), k = n => "ih_" + String(bucketOf(n)).padStart(2, "0") + ".json";
   const g = H.encodeHours({ NVDA: s, SPY: s }, { v: 0, u: { NVDA: 1 } });
-  assert.deepEqual(g[k("NVDA")].u.filter(x => x === "NVDA"), ["NVDA"]); assert.equal(g[k("NVDA")].v, 0); assert.equal(H.encodeHours({ NVDA: s }, { v: 2 })[k("NVDA")].u, undefined);   // geçiş durumu yayında
+  assert.deepEqual(g[k("NVDA")].u.filter(x => x === "NVDA"), ["NVDA"]); assert.equal(g[k("NVDA")].uv, H.HOURLY.V); assert.equal(g[k("NVDA")].v, 0); assert.equal(H.encodeHours({ NVDA: s }, { v: 2 })[k("NVDA")].u, undefined);   // geçiş durumu yayında
   assert.equal(Object.keys(f).length, 32); assert.equal(f[k("NVDA")].s.NVDA.length, f[k("NVDA")].ax.length); assert.equal(f[k("ZZ")].s.ZZ, undefined);
   const html = rd("panel/index.html"), ihPts = eval(html.match(/const ihPts = ([^\n]+);\n/)[1]);
   assert.deepEqual(ihPts(f[k("NVDA")], "NVDA").map(x => x.c), s.map(x => x[1])); assert.equal(ihPts(f[k("NVDA")], "NVDA")[0].t, s[0][0] * 60e3);

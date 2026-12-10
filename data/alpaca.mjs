@@ -119,17 +119,18 @@ export async function newsRange(symbols, startIso, endIso, maxPages = 400) {
 // Piyasa açık mı? (resmî tatilleri bilir). Alpaca yoksa null → çağıran saat hesabına düşer.
 // Bugün işlem günü mü? (resmî tatiller dahil) true/false | null (Alpaca yok/erişilemedi)
 // GÜN İÇİ MUM (IEX, gerçek zamanlı) — { SYM: [{ts, open, high, low, close, volume}] }. startIso: ISO zaman damgası.
-export async function intradayBars(symbols, startIso, timeframe = "5Min") {
+// feed: iex (canlı, yalnız IEX) · sip (konsolide, 04:00–20:00 tam; ücretsiz planda son 15 dk yok → bitiş şimdi − 16 dk)
+export async function intradayBars(symbols, startIso, timeframe = "5Min", { feed = "iex", maxPages = 5 } = {}) {
   const out = {};
   if (!alpacaEnabled()) return out;
   let token = null, pages = 0;
   do {
-    const j = await getJSON(`https://data.alpaca.markets/v2/stocks/bars?symbols=${encodeURIComponent(symbols.join(","))}&timeframe=${timeframe}&start=${encodeURIComponent(startIso)}&limit=10000&feed=iex${token ? "&page_token=" + encodeURIComponent(token) : ""}`);
+    const j = await getJSON(`https://data.alpaca.markets/v2/stocks/bars?symbols=${encodeURIComponent(symbols.join(","))}&timeframe=${timeframe}&start=${encodeURIComponent(startIso)}&limit=10000&feed=${feed}${feed === "sip" ? "&end=" + encodeURIComponent(new Date(Date.now() - 16 * 60e3).toISOString()) : ""}${token ? "&page_token=" + encodeURIComponent(token) : ""}`);
     if (!j) return pages ? out : null;                                   // ilk sayfa alınamadı → null (çağıran ayırt eder)
     for (const [s, arr] of Object.entries(j.bars || {}))
       (out[s] ||= []).push(...(arr || []).map(b => ({ ts: Date.parse(b.t), open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v || 0 })));
     token = j.next_page_token;
-  } while (token && ++pages < 5);
+  } while (token && ++pages < maxPages);
   return out;
 }
 
