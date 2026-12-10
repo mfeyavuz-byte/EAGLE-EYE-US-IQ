@@ -10,7 +10,7 @@ export const LIQ = {
 };
 
 function enrich(list, type, S, T, r, q) {
-  return list.map(o => {
+  const out = list.map(o => {
     const mid = o.bid > 0 && o.ask > 0 && o.ask >= o.bid ? (o.bid + o.ask) / 2 : null;
     const iv = mid ? impliedVol(type, mid, S, o.strike, T, r, q) : null;
     const g = iv ? bs(type, S, o.strike, T, r, q, iv) : null;
@@ -21,6 +21,15 @@ function enrich(list, type, S, T, r, q) {
       liquid: !!(mid && iv && o.bid >= LIQ.MIN_BID && o.oi >= LIQ.MIN_OI && spreadPct <= LIQ.MAX_SPREAD),
     };
   }).filter(o => o.mid != null).sort((a, b) => a.K - b.K);
+  return saneChain(out, type, S);
+}
+// Bozuk kotasyon (açılış öncesi derin ITM, bayat fiyat): prim iç değerin altında ya da IV, ATM'ye yakın (±%5) strike'ların medyanının
+// 2.5 katından fazla / 0.4 katından az → delta boşaltılır, likit değil (12-10: QQQ 647.92 iken 455C ~$268 → delta ~0.6 sanılıp önerildi)
+export function saneChain(list, type, S) {
+  const atm = list.filter(o => o.iv && Math.abs(o.K / S - 1) <= 0.05).map(o => o.iv).sort((a, b) => a - b), med = atm.length ? atm[Math.floor(atm.length / 2)] : null;
+  return list.map(o => { const intr = Math.max(0, type === "P" ? o.K - S : S - o.K);
+    const bad = o.mid < intr * 0.97 || (med && o.iv && (o.iv > med * 2.5 || o.iv < med * 0.4));
+    return bad ? { ...o, delta: null, gamma: null, vega: null, theta: null, liquid: false, bad: true } : o; });
 }
 
 // Hangi vadeler yüklenecek: ön (≥7g, analiz), işlem penceresi [minDte,maxDte] (en çok 3), arka (60–120g, vade yapısı).

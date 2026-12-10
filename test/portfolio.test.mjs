@@ -156,6 +156,20 @@ test("kontrat kalitesi: likit kontrat seçilir; hiçbiri uygun değilse fikir yo
   assert.equal(pickTenor(ch([mk(100, 0.5, false, 0.15)]), 20, 40, "C", 0.5).c.K, 100);
 });
 
+test("korku call strike: bozuk derin ITM kotasyonu seçilmez (12-10 QQQ 455C)", async () => {
+  const o = (K, delta, mid) => ({ K, delta, mid, bid: mid - 0.1, ask: mid + 0.1, liquid: true, spreadPct: 0.01 });
+  const ch = c => ({ S: 647.92, expiries: [{ dte: 21, exp: Date.parse("2026-12-31") / 1e3, calls: c, puts: [] }] });
+  const t = pickTenor(ch([o(455, 0.6, 268.15), o(640, 0.57, 24), o(700, 0.1, 1.3)]), 14, 25, "C", 0.6);
+  assert.equal(t.c.K, 640);                                                                  // bozuk 455C (iç değer 193, prim 268) elenir
+  assert.equal(pickTenor(ch([o(455, 0.6, 268.15)]), 14, 25, "C", 0.6), null);                 // yalnız bozuk varsa fikir yok
+  assert.equal(pickTenor(ch([o(600, 0.6, 40)]), 14, 25, "C", 0.6), null);                     // prim iç değerin (47.9) altında → bozuk
+  for (const K of [550, 746]) assert.equal(pickTenor(ch([o(K, 0.6, Math.max(0, 647.92 - K) + 5)]), 14, 25, "C", 0.6), null);   // ±%15 bandı dışı (uç)
+  const { saneChain } = await import("../options/chain.mjs"), L = saneChain([{ K: 640, mid: 24, iv: 0.28, delta: 0.57, liquid: true }, { K: 650, mid: 18, iv: 0.28, delta: 0.53, liquid: true },
+    { K: 455, mid: 268.15, iv: 1.1, delta: 0.6, liquid: true }, { K: 600, mid: 40, iv: 0.3, delta: 0.8, liquid: true }], "C", 647.92);
+  assert.deepEqual(L.map(o => o.delta === null), [false, false, true, true]); assert.equal(L[2].liquid, false);   // kaynakta: bozuk IV ve iç değer altı → delta yok
+    for (const K of [551, 745 - 1]) assert.ok(pickTenor(ch([o(K, 0.6, Math.max(0, 647.92 - K) + 5)]), 14, 25, "C", 0.6));         // bant içi (uç)
+});
+
 test("Model 10 uyarıları bir kez; /neden ve haftalık özet metni", () => {
   const aim = { d: "2026-11-30", picks: [{ sym: "A", px0: 100 }, { sym: "B", px0: 50 }] };
   const L = aimAlertLines(aim, s => ({ A: 91, B: 51 })[s], { "2026-12-02": [{ sym: "B", time: "amc" }] }, "2026-11-30");

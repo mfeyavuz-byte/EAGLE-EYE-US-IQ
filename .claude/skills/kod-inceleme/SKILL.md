@@ -99,6 +99,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-10 Ücretsiz IEX ≠ piyasa: IEX işlemlerin ~%2–3'ü → açılışta küçük hisselerin "canlı" fiyatı dünden kalır (medyan yaş > 30 dk uyarısı). Tarama için eski IEX fiyatı 15 dk gecikmeli SIP ile tamamlanır (`liveQuotes(…, { fill: true })`); hızlı döngü (30 sn) yalnız IEX.
 
+- 2026-12-10 Bozuk kotasyon = sahte delta: açılış öncesi derin ITM kotasyonundan çözülen IV/delta (QQQ 647.92 iken 455C ~$268 → delta ~0.6) sabah "korku CALL"ına girdi. Kaynakta (`saneChain`, options/chain.mjs): prim iç değerin altında ya da IV ATM medyanının 2.5×/0.4× dışında → delta boş, likit değil; tüm delta seçicileri korunur.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

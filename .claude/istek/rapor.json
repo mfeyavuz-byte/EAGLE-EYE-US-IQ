@@ -597,7 +597,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "a727a4b"
    ],
    "test": [
     "canlı fiyat yedeği"
@@ -605,6 +605,21 @@
    "canli": [
     "veri.sip"
    ],
+   "eksik": []
+  },
+  {
+   "id": 37,
+   "t": "2026-12-10",
+   "ozet": "Sabah 'Aşırı korku CALL AL' strike hatası (QQQ 455C, fiyat 647.92)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "korku call strike"
+   ],
+   "canli": [],
    "eksik": []
   }
  ]

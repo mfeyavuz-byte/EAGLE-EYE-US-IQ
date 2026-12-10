@@ -57,7 +57,11 @@ export function popLong(type, S, K, prem, T, sigma, mu = 0) {
 export function pickTenor(chain, lo, hi, type, delta) {
   const ex = (chain?.expiries || []).filter(e => e.dte >= lo && e.dte <= hi).sort((a, b) => a.dte - b.dte)[0];
   if (!ex) return null;
-  const all = ((type === "P" ? ex.puts : ex.calls) || []).filter(o => o.delta != null && o.mid > 0 && o.ask >= o.bid);
+  // akıl süzgeci: açılış öncesi derin ITM kotasyonu bozuk olabilir (12-10: QQQ 647.92 iken 455C ~$268 → bozuk fiyattan delta ~0.6) →
+  // strike fiyatın ±%15'inde · prim iç değerin altında değil · zaman değeri ≤ fiyatın %12'si
+  const S = chain?.S, iv0 = o => Math.max(0, type === "P" ? o.K - S : S - o.K);
+  const sane = o => !(S > 0) || (o.K >= S * 0.85 && o.K <= S * 1.15 && o.mid >= iv0(o) * 0.97 && o.mid - iv0(o) <= S * 0.12);
+  const all = ((type === "P" ? ex.puts : ex.calls) || []).filter(o => o.delta != null && o.mid > 0 && o.ask >= o.bid && sane(o));
   // kontrat kalitesi: önce likit olanlar (alış-satış farkı dar, açık pozisyon yeterli); likit yoksa fark ≤ %20 olanlar; ikisi de yoksa fikir verilmez
   const liq = all.filter(o => o.liquid), c = (liq.length ? liq : all.filter(o => o.liquid === undefined || (o.spreadPct ?? 1) <= 0.2))
     .sort((a, b) => Math.abs(Math.abs(a.delta) - delta) - Math.abs(Math.abs(b.delta) - delta))[0];

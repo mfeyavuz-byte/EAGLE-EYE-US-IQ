@@ -92,6 +92,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ 2026-12-10 #33 Seans dışı fiyat (kullanıcı: gece seansı fiyatı yalnız sitede, bot dar): ext.json 10 dk'da bir (Yahoo öncesi/sonrası; gece Yahoo yoksa Alpaca overnight→boats→delayed_sip), bant + hisse kartı son kapanışa göre; bot yalnız ⭐ + /aldim pozisyonları ≥ %5 → Telegram bir kez. Sonraki aday: 1G grafiğinde seans dışı bölge.
 - ✅ 2026-12-10 #35 1H/1A saatlik grafiğe seans dışı saatler (kullanıcı: çizgi yeterli, tüm evren): 05:00–20:00 NY saatlik kapanış, gün başına 16 nokta; mevcut 22 seans arka planda yeniden çekilir (geçiş durumu gist'te), öncesi/sonrasında da 30 dk'da bir; gece seansı (20:00–04:00) iex'te yok → grafikte yok, fiyatı bant/kartta.
 - ✅ 2026-12-10 #36 'Veri bayat' uyarısı (kullanıcı Telegram'dan): açılışta IEX'te işlem görmeyen küçük hisselerin son fiyatı dünkü kalıyordu → tarama IEX 15 dk'dan eskiyse 15 dk gecikmeli SIP (delayed_sip) daha yeni ise onu kullanır; market.veri canlı teşhis.
+- ✅ 2026-12-10 #37 Sabah 'Aşırı korku CALL' QQQ 455C hatası: bozuk açılış öncesi kotasyonundan sahte delta → zincirde saneChain (iç değer altı / IV aykırı → delta yok) + pickTenor ±%15 strike bandı.
 ## Tekrarlayan şikâyet kalıpları (önleyici öneri kaynağı)
 - "Bildirim gelmedi" → push teşhisi, kalp atışı. · "Site yavaş/güncellenmedi" → önbellek, sürüm, raw. · "Grafik bozuk" → veri hazır olmadan çizim.
 - "Opsiyon fikirleri stop oluyor" → stop genişliği, theta, eşik. · "Paper kötü" → marjin, theta erimesi.
