@@ -229,6 +229,19 @@ test("veri sağlığı: canlı fiyat sayısı ve tazelik", async () => {
   assert.equal(h.problem, null); assert.match(h.src, /Yahoo/);
 });
 
+test("canlı fiyat yedeği: eski IEX → 15 dk gecikmeli SIP (daha yeniyse)", async () => {
+  const { fillStale, snapQuote } = await import("../data/alpaca.mjs"), now = Date.parse("2026-12-10T14:35:00Z"), m = x => now - x * 60e3;
+  const iex = { A: { price: 10, ts: m(2), prev: 9 }, B: { price: 20, ts: m(1100), prev: 19 }, C: { price: 30, ts: m(40), prev: 29 }, E: { price: 5, ts: null, prev: 4 } };
+  const sip = { A: { price: 11, ts: m(15) }, B: { price: 21, ts: m(16), prev: 18 }, C: { price: 31, ts: m(60) }, D: { price: 41, ts: m(16), prev: 40 }, E: { price: 6, ts: m(16) } };
+  const o = fillStale(iex, sip, now);
+  assert.equal(o.A.price, 10);                                   // taze IEX korunur
+  assert.deepEqual([o.B.price, o.B.prev, o.B.d], [21, 19, 1]);    // dünden kalan IEX → SIP (IEX'in dünkü kapanışı korunur)
+  assert.equal(o.C.price, 30);                                   // SIP daha eskiyse IEX kalır
+  assert.deepEqual([o.D.price, o.D.d], [41, 1]); assert.equal(o.E.price, 6);   // IEX'te hiç yok / zamansız → SIP
+  assert.equal(snapQuote({ latestTrade: { p: 0 } }), null); assert.equal(snapQuote({ latestTrade: { p: 12.345, t: "2026-12-10T14:30:00Z" } }).price, 12.35);
+  assert.ok((await import("node:fs")).readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8").includes("liveQuotes(scanSyms, { fill: true })"));
+});
+
 test("model portföy: slot sınırı, çıkışlar, dönem getirisi, rapor zamanı", async () => {
   const M = await import("../bot/model.mjs");
   const m = M.initModel("2026-11-02", 600);

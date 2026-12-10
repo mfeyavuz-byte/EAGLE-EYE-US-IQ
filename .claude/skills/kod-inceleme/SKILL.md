@@ -97,6 +97,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-11 Yarım sayfa = tamam: `intradayBars` sonraki sayfa alınamayınca yarım sonucu sessizce döndürdü, hourly grubu "tamam" saydı → alfabetik sondaki semboller (SPY, TSLA, TSM, XOM…) hiç gelmedi. Kural: çok sayfalı çekişte yarım yanıt işaretlenir (`_part`), verisi gelmeyen "denendi" sayılmaz; sayfa sorgusu sayfalar boyunca aynı kalır (bitiş zamanı bir kez). Ayrıca güncelleme başlangıcını tek sembole (SPY) bağlama: o sembol yoksa her tur tam geçmiş çekilip sayfa sınırında kesilir.
 
+- 2026-12-10 Ücretsiz IEX ≠ piyasa: IEX işlemlerin ~%2–3'ü → açılışta küçük hisselerin "canlı" fiyatı dünden kalır (medyan yaş > 30 dk uyarısı). Tarama için eski IEX fiyatı 15 dk gecikmeli SIP ile tamamlanır (`liveQuotes(…, { fill: true })`); hızlı döngü (30 sn) yalnız IEX.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

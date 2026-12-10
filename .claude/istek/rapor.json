@@ -573,20 +573,37 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
+    "9c9d24f",
     "7eac14b",
     "2363b74",
     "78122bd",
     "30fcdf8",
     "d014452",
     "e464a70",
-    "ef83f56",
-    "bu"
+    "ef83f56"
    ],
    "test": [
     "⏱ saatlik grafik"
    ],
    "canli": [
     "ihDiag"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 36,
+   "t": "2026-12-10",
+   "ozet": "Canlı fiyat bayat uyarısı: IEX'te işlem görmeyen hisselere 15 dk gecikmeli SIP yedeği",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "canlı fiyat yedeği"
+   ],
+   "canli": [
+    "veri.sip"
    ],
    "eksik": []
   }

@@ -19,21 +19,33 @@ async function getJSON(url, timeout = 10000) {
 
 // { SYM: { price, ts } } — sembolleri 100'lük gruplarla çeker.
 const nyDay = ms => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(ms));   // YYYY-MM-DD (NY)
-export async function liveQuotes(symbols) {
-  const out = {};
+// snapshot → { price, ts, prev } (ts: son işlemin zamanı; yoksa null — "şimdi" varsayılmaz · prev = DÜNKÜ kapanış:
+// seans öncesinde en son günlük mum (dailyBar) dünündür → o; seans içinde dailyBar bugünündür → prevDailyBar)
+export function snapQuote(s) {
+  const p = s?.latestTrade?.p, t = s?.latestTrade?.t;
+  const db = s?.dailyBar, prev = db?.c > 0 && db.t && nyDay(Date.parse(db.t)) < nyDay(Date.now()) ? db.c : (s?.prevDailyBar?.c ?? null);
+  return typeof p === "number" && p > 0 ? { price: +p.toFixed(2), ts: Date.parse(t) || null, prev } : null;
+}
+// IEX son işlemi eskiyse (ücretsiz IEX piyasanın ~%2–3'ü: küçük hisse açılışta orada hiç işlem görmeyebilir) → 15 dk gecikmeli konsolide (delayed_sip) daha yeniyse onu al (d: 1)
+export function fillStale(iex, sip, now = Date.now(), maxAge = LIVE_STALE_MS) {
+  const out = { ...iex };
+  for (const [sym, q] of Object.entries(sip || {})) { const cur = out[sym];
+    if (q?.ts && (!cur?.ts || (now - cur.ts > maxAge && q.ts > cur.ts))) out[sym] = { ...q, prev: cur?.prev ?? q.prev, d: 1 }; }
+  return out;
+}
+export const LIVE_STALE_MS = 15 * 60e3;
+// { SYM: { price, ts, prev } } — sembolleri 100'lük gruplarla çeker · fill: eski IEX fiyatlarını gecikmeli SIP ile tamamla (tarama; hızlı döngüde kapalı)
+export async function liveQuotes(symbols, { fill = false } = {}) {
+  let out = {};
   if (!alpacaEnabled()) return out;
-  for (let i = 0; i < symbols.length; i += 100) {
-    const chunk = symbols.slice(i, i + 100).join(",");
-    const j = await getJSON(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(chunk)}&feed=iex`);
-    if (!j) continue;
-    for (const [sym, s] of Object.entries(j)) {
-      const p = s?.latestTrade?.p, t = s?.latestTrade?.t;
-      // ts: son işlemin zamanı (yoksa null — "şimdi" varsayılmaz; tazelik denetimi yanılmasın) · prev: önceki gün kapanışı
-      // prev = DÜNKÜ kapanış: seans öncesinde en son günlük mum (dailyBar) dünündür → o; seans içinde dailyBar bugünündür → prevDailyBar
-      const db = s?.dailyBar, prev = db?.c > 0 && db.t && nyDay(Date.parse(db.t)) < nyDay(Date.now()) ? db.c : (s?.prevDailyBar?.c ?? null);
-      if (typeof p === "number" && p > 0) out[sym] = { price: +p.toFixed(2), ts: Date.parse(t) || null, prev };
-    }
-  }
+  const snap = async (list, feed) => { const o = {};
+    for (let i = 0; i < list.length; i += 100) {
+      const j = await getJSON(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(list.slice(i, i + 100).join(","))}&feed=${feed}`);
+      if (j) for (const [sym, s] of Object.entries(j)) { const q = snapQuote(s); if (q) o[sym] = q; }
+    } return o; };
+  out = await snap(symbols, "iex");
+  if (fill) { const now = Date.now(), old = symbols.filter(x => !out[x]?.ts || now - out[x].ts > LIVE_STALE_MS);
+    if (old.length) out = fillStale(out, await snap(old, "delayed_sip"), now); }
   return out;
 }
 

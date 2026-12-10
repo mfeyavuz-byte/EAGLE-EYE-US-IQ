@@ -918,7 +918,7 @@ export function dataHealth(liveMap, of, open = true, now = Date.now()) {
   let problem = null;
   if (open && alpacaEnabled()) {
     if (live < of * 0.5) problem = `canlı fiyat yalnız ${live}/${of} hissede geldi`;
-    else if (med > 30) problem = `canlı fiyatlar bayat (medyan ${med} dk)`;
+    else if (med > 30) problem = `canlı fiyatlar bayat (medyan ${med} dk · ${ages.filter(a => a > 30).length}/${live} hisse 30 dk'dan eski)`;
   }
   return { at: fmtTR(), src, live, of, medAgeMin: med, problem };
 }
@@ -1239,7 +1239,7 @@ export async function main() {
 
   const today = nyDate(), { mins } = nyParts();
   const { syms: scanSyms, full } = pickScanSet(st);
-  const [liveMap, spy] = await Promise.all([liveQuotes(scanSyms), ctx.spy()]);
+  const [liveMap, spy] = await Promise.all([liveQuotes(scanSyms, { fill: true }), ctx.spy()]);   // eski IEX → 15 dk gecikmeli SIP yedeği
   const { signals, analyzed, all, cuts } = await scanAll(scanSyms, { liveMap, spyRet60: spy.ret60 });
   if (full) st.lastFullScanTs = Date.now();
   if (cuts) st.momCuts = cuts;
@@ -1255,7 +1255,9 @@ export async function main() {
     if (st.data.cross.problem && !st.data.problem) st.data.problem = st.data.cross.problem;
     console.log(`Çapraz kontrol SPY: Alpaca ${st.data.cross.alpaca ?? "—"} (${st.data.cross.ageMin ?? "—"} dk) · Yahoo ${st.data.cross.yahoo ?? "—"} · fark %${st.data.cross.diffPct ?? "—"}`);
   }
-  console.log(`Veri: ${st.data.src} · canlı ${st.data.live}/${st.data.of} · medyan yaş ${st.data.medAgeMin ?? "—"} dk`);
+  st.data.sip = Object.values(liveMap).filter(q => q.d).length;
+  console.log(`Veri: ${st.data.src} · canlı ${st.data.live}/${st.data.of} · medyan yaş ${st.data.medAgeMin ?? "—"} dk · gecikmeli SIP yedeği ${st.data.sip}`);
+  writeMarket({ veri: { ts: Date.now(), live: st.data.live, of: st.data.of, med: st.data.medAgeMin, sip: st.data.sip, problem: st.data.problem || null } });   // canlı teşhis (cd)
   if (st.data.problem && st.dataWarnDay !== today && isRegularHours()) {
     st.dataWarnDay = today;
     await sendTG(`⚠️ VERİ UYARISI — ${st.data.problem}\nSinyaller gecikmeli/eksik fiyatla üretilmiş olabilir. Kaynak: ${st.data.src}.`);

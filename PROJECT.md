@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-10** — Açılışta IEX'te işlem görmeyen hisselerin son fiyatı dünden kalıyordu (medyan > 30 dk) → taramada IEX 15 dk'dan eskiyse delayed_sip son işlemi (daha yeniyse) kullanılır; uyarı metni eski hisse sayısını söyler; market.veri teşhis
 - **2026-12-10** — ihDiag
 - **2026-12-10** — Kapsam, sürüm, reddedilen ve verisi gelmeyen semboller canlı okunur
 - **2026-12-10** — Ham mum sayısı + ilk mum saati logda
