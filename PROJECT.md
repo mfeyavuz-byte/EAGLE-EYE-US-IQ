@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-10** — Sonraki sayfa alınamayınca yarım yanıt sessizce tamam sayılıyordu → _part işareti, verisi gelmeyen yeniden denenir; SIP bitişi sayfalar boyunca sabit; Alpaca getJSON zaman aşımı gövde okunana kadar
 - **2026-12-10** — iex seans dışını yalnız 08:00–09:30 / 16:00–17:00 veriyordu → saatlik mumlar SIP'ten (15 dk gecikmeli, ücretsiz); günlük güncelleme başlangıcı SPY yerine en son veriden (SPY yoktu → her tur 34 gün çekiliyor, sayfa sınırında kesiliyordu); geçiş sürüm 3
 - **2026-12-10** — clearTimeout fetch dönünce çağrılıyordu, yanıt gövdesi süresiz bekleyebiliyordu (tur dakikalarca asılabilir) → finally ile temizlenir
 - **2026-12-10** — Saatlik grafik açılış öncesi + kapanış sonrası saatleri de içerir (gün başına 16 nokta); mevcut 22 seans arka planda yeniden çekilir, öncesi/sonrasında da 30 dk'da bir güncellenir; başarısız parça artık 'denendi' sayılmaz; gist yazımı iki parçada

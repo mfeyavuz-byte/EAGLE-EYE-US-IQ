@@ -67,17 +67,17 @@ export async function hourlyStep(st, syms, { force = false, now = Date.now() } =
   const fullStart = new Date(nyTs(new Date(now - HOURLY.FULL_DAYS * 864e5).toISOString().slice(0, 10), 4, 0)).toISOString();
   const dayStart = last && now - last * 60e3 < 6 * 864e5 ? new Date(nyTs(dOf(last), 4, 0)).toISOString() : fullStart;
   const back = syms.filter(x => !has(x) && tried[x] !== today).slice(0, HOURLY.BACKFILL), bs = new Set(back), upd = syms.filter(x => cur(x) && !bs.has(x));
-  let got = 0, fail = 0; const okB = new Set();
-  const pull = async (list, start, ch, done) => { for (let i = 0; i < list.length; i += ch) {
+  let got = 0, fail = 0; const okB = new Set(), gotB = new Set();
+  const pull = async (list, start, ch, done, gotS) => { for (let i = 0; i < list.length; i += ch) {
     let bars = await intradayBars(list.slice(i, i + ch), start, "1Hour", { feed: "sip", maxPages: 10 }).catch(() => null);
     if (!bars) { await new Promise(r => setTimeout(r, 2000)); bars = await intradayBars(list.slice(i, i + ch), start, "1Hour", { feed: "sip", maxPages: 10 }).catch(() => null); }
     if (!bars) { fail++; continue; }                                         // başarısız parça "denendi" sayılmaz → sonraki turda yeniden
-    for (const x of list.slice(i, i + ch)) done?.add(x);
-    for (const [sym, arr] of Object.entries(bars)) { const h = sessHours(arr); if (h.length) { s[sym] = mergeHours(s[sym], h); got++; } }
+    for (const x of list.slice(i, i + ch)) if (!bars._part || bars[x]?.length) done?.add(x);   // yarım yanıtta verisi gelmeyen "denendi" sayılmaz
+    for (const [sym, arr] of Object.entries(bars)) { const h = sessHours(arr); if (h.length) { s[sym] = mergeHours(s[sym], h); got++; gotS?.add(sym); } }
     await new Promise(r => setTimeout(r, HOURLY.GAP_MS)); } };
   await pull(upd, dayStart, HOURLY.DAY_CHUNK);
-  await pull(back, fullStart, HOURLY.FULL_CHUNK, okB); for (const x of okB) { tried[x] = today; u[x] = 1; }
-  if (!v && syms.every(x => u[x])) { v = HOURLY.V; for (const k of Object.keys(u)) delete u[k]; }   // geçiş bitti
+  await pull(back, fullStart, HOURLY.FULL_CHUNK, okB, gotB); for (const x of okB) { tried[x] = today; if (gotB.has(x)) u[x] = 1; }
+  if (!v && syms.every(x => u[x] || tried[x] === today)) { v = HOURLY.V; for (const k of Object.keys(u)) delete u[k]; }   // geçiş bitti
   if (!got) { console.log(`[1S] saatlik veri gelmedi (hata ${fail})`); return false; }
   try { writeFileSync(CACHE, JSON.stringify({ s, tried, u, v, uv: HOURLY.V })); } catch {}
   const files = encodeHours(s, { v, u });

@@ -11,11 +11,10 @@ export const alpacaEnabled = () => !!(KEY && SECRET);
 async function getJSON(url, timeout = 10000) {
   const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const r = await fetch(url, { headers: HDR, signal: ctrl.signal });
-    clearTimeout(tid);
+    const r = await fetch(url, { headers: HDR, signal: ctrl.signal });   // süre sınırı gövde okunana kadar (finally)
     if (!r.ok) { console.error("[Alpaca]", r.status, url.split("?")[0]); return null; }
     return await r.json();
-  } catch (e) { clearTimeout(tid); console.error("[Alpaca]", e.message); return null; }
+  } catch (e) { console.error("[Alpaca]", e.message); return null; } finally { clearTimeout(tid); }
 }
 
 // { SYM: { price, ts } } — sembolleri 100'lük gruplarla çeker.
@@ -123,10 +122,10 @@ export async function newsRange(symbols, startIso, endIso, maxPages = 400) {
 export async function intradayBars(symbols, startIso, timeframe = "5Min", { feed = "iex", maxPages = 5 } = {}) {
   const out = {};
   if (!alpacaEnabled()) return out;
-  let token = null, pages = 0;
+  let token = null, pages = 0; const end = feed === "sip" ? "&end=" + encodeURIComponent(new Date(Date.now() - 16 * 60e3).toISOString()) : "";   // sayfalar boyunca aynı sorgu
   do {
-    const j = await getJSON(`https://data.alpaca.markets/v2/stocks/bars?symbols=${encodeURIComponent(symbols.join(","))}&timeframe=${timeframe}&start=${encodeURIComponent(startIso)}&limit=10000&feed=${feed}${feed === "sip" ? "&end=" + encodeURIComponent(new Date(Date.now() - 16 * 60e3).toISOString()) : ""}${token ? "&page_token=" + encodeURIComponent(token) : ""}`);
-    if (!j) return pages ? out : null;                                   // ilk sayfa alınamadı → null (çağıran ayırt eder)
+    const j = await getJSON(`https://data.alpaca.markets/v2/stocks/bars?symbols=${encodeURIComponent(symbols.join(","))}&timeframe=${timeframe}&start=${encodeURIComponent(startIso)}&limit=10000&feed=${feed}${end}${token ? "&page_token=" + encodeURIComponent(token) : ""}`);
+    if (!j) { if (!pages) return null; Object.defineProperty(out, "_part", { value: true }); return out; }   // ilk sayfa yok → null · sonraki sayfa yok → yarım (_part: alfabetik sondaki semboller eksik olabilir)
     for (const [s, arr] of Object.entries(j.bars || {}))
       (out[s] ||= []).push(...(arr || []).map(b => ({ ts: Date.parse(b.t), open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v || 0 })));
     token = j.next_page_token;
