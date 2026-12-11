@@ -17,3 +17,11 @@ test("açılış öncesi kırılım ölçümü: gün bölme, ilk kırılım, bo�
   assert.ok(Math.abs(g.gap - (100 / 97 - 1)) < 1e-9); assert.equal(g.rv, 4); assert.ok(Math.abs(g.v - (0.02 - PMB.GCOST)) < 1e-9);
   assert.equal(gapRow(0, ses, 1), null);
 });
+
+import { extFbTxt } from "../bot/extpx.mjs";
+test("yedek kaynak uyarısı: cd satırı yedeğin kullanılıp kullanılmadığını söyler", () => {
+  const a = () => "3 dk";
+  assert.match(extFbTxt({ k: "oncesi", a: "" }, a), /yedek hiç gerekmedi/);
+  assert.match(extFbTxt({ k: "oncesi", a: "iex:3000/0 delayed_sip:3000/2100", fb: { ts: 1, k: "oncesi", a: "iex:3000/0 delayed_sip:3000/2100", src: "delayed_sip" } }, a), /⚠ şu an yedek delayed_sip/);
+  assert.match(extFbTxt({ k: "oncesi", a: "", fb: { ts: 1, k: "oncesi", a: "iex:9/0 delayed_sip:9/0", src: null } }, a), /son yedek yetmedi/);
+});

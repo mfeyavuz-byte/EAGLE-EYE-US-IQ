@@ -4,6 +4,7 @@
 import { execSync } from "node:child_process";
 import { unseal } from "../bot/seal.mjs";
 import { histDue } from "../bot/history.mjs";
+import { extFbTxt } from "../bot/extpx.mjs";
 const RAW = "https://gist.githubusercontent.com/mfeyavuz-byte/96ad8dc821abd7e50c12ececfba5f8f9/raw", now = Date.now(), dk = t => (t ? Math.round((now - t) / 60e3) + " dk" : "—");
 const j = async f => { try { return await (await fetch(`${RAW}/${f}?t=${now}`)).json(); } catch { return null; } };
 const sh = c => { try { return execSync(c, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "?"; } };
@@ -25,7 +26,7 @@ for (const [k, l] of [["run", "tarama 10dk"], ["idx", "15dk plan"], ["fast", "h�
 console.log(`Bot sürümü ${live || "?"} · origin ${org} · yerel ${head}${+ahead ? ` · ⚠ ${ahead} commit push bekliyor (GitHub Desktop → Push origin)` : ""}${live && org.startsWith(live) ? " ✓ canlı = son kod" : live ? " ⚠ canlı eski kodda (yeni kod ≤2 dk'da yüklenir)" : ""}`);
 const P = p.push; console.log(P ? `Bildirim: ${P.n} cihaz${P.last ? ` · son gönderim ${dk(P.last.ts)} önce ${P.last.res ? P.last.res.map(x => (x.st >= 200 && x.st < 300 ? "✅" : `⚠${x.st}${x.why ? " " + x.why : ""}`)).join(" ") : P.last.ok ? "✅" : "⚠"}` : ""}` : "Bildirim: durum yok (eski bot)");
 { const M0 = p.market || {}, v = M0.veri, ih = M0.ihDiag, e = M0.ext, a = t => (t ? dk(t) : "—");   // 🔎 canlı teşhis (tek satır)
-  console.log(`Teşhis: canlı fiyat ${v ? `${v.live}/${v.of} · medyan ${v.med ?? "—"} dk · SIP yedeği ${v.sip ?? 0}${v.problem ? " ⚠ " + v.problem : ""} (${a(v.ts)})` : "—"} · saatlik ${ih ? `${ih.n}/${ih.of} v${ih.v}${ih.nd ? " · eksik " + ih.nd.slice(0, 60) : ""} (${a(ih.ts)})` : "—"} · seans dışı ${e ? `${e.n} ${e.k} ${e.src} (${a(e.ts)})` : "—"} · içeriden ${Array.isArray(M0.ins) ? M0.ins.length : "—"} (${a(M0.insTs)})`); }
+  console.log(`Teşhis: canlı fiyat ${v ? `${v.live}/${v.of} · medyan ${v.med ?? "—"} dk · SIP yedeği ${v.sip ?? 0}${v.problem ? " ⚠ " + v.problem : ""} (${a(v.ts)})` : "—"} · saatlik ${ih ? `${ih.n}/${ih.of} v${ih.v}${ih.nd ? " · eksik " + ih.nd.slice(0, 60) : ""} (${a(ih.ts)})` : "—"} · seans dışı ${e ? `${e.n} ${e.k} ${e.src} (${a(e.ts)})` : "—"}${extFbTxt(M0.extDiag, a)} · içeriden ${Array.isArray(M0.ins) ? M0.ins.length : "—"} (${a(M0.insTs)})`); }
 console.log(`Feed: ${p.feed?.length ?? 0} mesaj · son: ${dk(p.feed?.at(-1)?.ts)} önce [${p.feed?.at(-1)?.cat ?? "-"}]`);
 // Terminal verileri + grafik dosyaları (yaş / boyut) — push sonrası ilk yayını doğrulamak için
 const M = p.market || {}, [hr, fu0] = await Promise.all([j("histref.json"), j("fund.json")]), fu = unseal(fu0);

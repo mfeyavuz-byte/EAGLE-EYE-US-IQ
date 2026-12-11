@@ -849,10 +849,25 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "fcce37b"
    ],
    "test": [
     "açılış öncesi kırılım ölçümü"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 53,
+   "t": "2026-12-11",
+   "ozet": "cd: seans dışı yedek kaynak uyarısı (#50 canlı denetimi)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "yedek kaynak uyarısı"
    ],
    "canli": [],
    "eksik": []

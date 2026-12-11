@@ -40,6 +40,8 @@ export function extAlerts(E, watch, sent, key) {
 // gönderim kaydını bugüne indir (dünün anahtarları atılır)
 const keepToday = (sent, d) => Object.fromEntries(Object.entries(sent || {}).filter(([k]) => k.startsWith(d)));
 
+// #50 yedeği: öncesi/sonrasında Yahoo yetmeyince Alpaca denendi mi, sonuç (src null = yedek de yetmedi)
+export const extFbTxt = (d, a) => { const f = d?.fb; return !f ? " · yedek hiç gerekmedi" : ` · ${d.a && d.k !== "gece" ? "⚠ şu an " : "son "}yedek ${f.src || "yetmedi"} [${f.a}] ${f.k} (${a(f.ts)})`; };
 export async function extStep(st, syms, { now = Date.now(), publish, send, watch = {} } = {}) {
   const S = sessionOf(new Date(now));
   if (!EXT_SES.has(S.k) || (st.extTs && now - st.extTs < EXT.EVERY_MS)) return false;
@@ -54,6 +56,8 @@ export async function extStep(st, syms, { now = Date.now(), publish, send, watch
     }
   const E = buildExt(Y, A, S.k, now, srcA);
   const diag = { ts: now, k: S.k, y: Object.keys(Y.px).length, ref: Object.keys(Y.ref || {}).length, a: tried.join(" "), n: E.n };   // canlı teşhis (cd okur)
+  if (tried.length && S.k !== "gece") st.extFb = { ts: now, k: S.k, a: diag.a, src: srcA };   // öncesi/sonrasında Yahoo yetmedi → yedek denendi (gece Alpaca zaten olağan)
+  if (st.extFb) diag.fb = st.extFb;
   console.log(`[🌙 seans dışı] ${S.lab} · ${E.n} hisse · ${E.src} · Yahoo ${diag.y}/${diag.ref}${tried.length ? " · Alpaca " + diag.a : ""}`);
   diag.pub = E.n && publish ? !!(await publish(E)) : false;
   st.extDiag = diag;

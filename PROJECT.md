@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-11** — extpx st.extFb + diag.fb · live.mjs Teşhis satırı
 - **2026-12-11** — research/pmbreak.mjs · kırılım −0.01R ↔ −0.05R p 0.045 fark < plasebo · boşluk dolumu +%0.60 p 0.0025 ama 3 dönemden biri ✗ · dS −0.12R
 - **2026-12-11** — tick.ext (IEX taze, 08–09:30/16–17) · intra5 ie_XX (SIP+IEX 5 dk öncesi/sonrası) · site day1 bugünün öncesi + resmi kapanış referansı · research/warmup.mjs (kenar yok, canlı değil) · ani hareket mesajında açılış öncesi aralık + pmh/pml · v83
 - **2026-12-11** — extStep yedek kaynak süzgeç sonrası taze sayıyla kabul (08:00 öncesi IEX = dünkü fiyat)
