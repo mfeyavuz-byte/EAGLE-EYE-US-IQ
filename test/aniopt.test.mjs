@@ -1,0 +1,15 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { aoRet, expsOf, candK, pickK, fill, AO } from "../research/aniopt.mjs";
+test("ani hareket varyant ölçümü: maliyet, vade, strike seçimi, dolum", () => {
+  assert.equal(aoRet(1, 1, false), 0);
+  assert.ok(Math.abs(aoRet(0.4, 0.4) - ((0.4 - 0.03 - AO.FEE) / (0.4 + 0.03 + AO.FEE) - 1)) < 1e-12);   // ucuz kontrat: yarı fark 3 sent
+  assert.ok(aoRet(10, 10) > aoRet(0.4, 0.4));                                                          // pahalıda oran küçük
+  assert.deepEqual(expsOf("2026-12-09", true), { yakin: "2026-12-09", hafta: "2026-12-18", ay: "2027-01-08" });
+  assert.equal(expsOf("2026-12-09", false).yakin, "2026-12-11"); assert.equal(expsOf("2026-12-11", false).yakin, "2026-12-11");
+  assert.equal(candK(101.3)[0], 101); assert.ok(candK(101.3).every(K => Math.abs(K / 101.3 - 1) <= 0.05));
+  const has = K => [100, 102.5, 105, 97.5].includes(K);
+  assert.deepEqual(pickK(101.3, "C", has), { atm: 102.5, itm: 97.5 }); assert.deepEqual(pickK(101.3, "P", has), { atm: 102.5, itm: 105 });
+  const T = 1e12, B = [{ t: T + 60e3, o: 2, c: 2.2 }, { t: T + 20 * 60e3, o: 2.4, c: 2.5 }, { t: T + 31 * 60e3, o: 3, c: 3 }];
+  assert.deepEqual(fill(B, T, T + 30 * 60e3), { en: 2, ex: 2.5 }); assert.equal(fill(B, T - 15 * 60e3, T), null);
+});

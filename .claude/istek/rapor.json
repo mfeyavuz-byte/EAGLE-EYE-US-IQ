@@ -1079,14 +1079,29 @@
    "id": 67,
    "t": "2026-12-11",
    "ozet": "Opsiyon düzeyinde ölçüm: ani hareket (canlı kontrat) + boşluk dolumu (Alpaca 5 dk opsiyon)",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "cadf4b4",
-    "bu"
+    "6100ce1",
+    "cadf4b4"
    ],
    "test": [
     "opsiyon düzeyinde ölçüm"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 68,
+   "t": "2026-12-11",
+   "ozet": "Ani hareket opsiyon betiği iyileştirme: varyant ölçümü (vade/delta/yön/tutuş) + momentum ailesi teşhisi (Hisse AL, tutuş, Model 10, kurulumlar)",
+   "durum": "acik",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket varyant"
    ],
    "canli": [],
    "eksik": []

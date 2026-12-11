@@ -82,3 +82,9 @@ test("zincir boşluğu ayrımı: çalışmalar boşluğu kapsıyorsa yazılamad�
   assert.equal(chainCovered([R(t0 - 3 * 3600e3, t0 + 5 * 60e3), R(now - 2 * 60e3, now, "in_progress")], t0, now), false);
   assert.equal(chainCovered([], t0, now), null);
 });
+
+import { buildSnapshot } from "../bot/panel.mjs";
+test("panel anlık görüntüsü GitHub bütçesini taşır (health.gh)", () => {
+  const s = buildSnapshot({ feed: [], health: { fast: { ts: 1, ok: true }, gh: { w: 12, r: 30, x: 1 } } });
+  assert.deepEqual(s.health.gh, { w: 12, r: 30 }); assert.equal(s.health.fast.ok, true);
+});
