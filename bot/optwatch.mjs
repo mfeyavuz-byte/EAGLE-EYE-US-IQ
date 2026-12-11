@@ -3,7 +3,7 @@
 // • Çıkış asistanı (bir kez): prim +%50 (yarısını sat) · +%100 · −%50 · vadeye ≤ 7 gün · vadeden önce bilanço
 // • Gece kapanan (süre) fikirlerin gerçek sonucu ertesi seansın fiyatıyla yazılır · tepe getiri (peak) eşik ölçümü için saklanır
 // Ayrıca: 🗓️ bilanço haftası listesi (motor AL/SAT) ve hisse sayfası için zincir özeti.
-import { atmStraddle, realizedMoves } from "./earnings.mjs";
+import { atmStraddle, realizedMoves, earnDay, earnTimeKnown } from "./earnings.mjs";
 import { pairBoot } from "./gate.mjs";
 import { nyParts } from "../data/market.mjs";
 
@@ -45,7 +45,7 @@ export async function watchIdeas(book, today, deps) {
   for (const o of open) {
     const ch = await chOf(o), v = exitValue(o, ch), S = px[o.sym] ?? ch?.quote?.price ?? null;
     if (v != null) { const r = +(v / o.prem - 1).toFixed(4); o.mk = { ts: deps.now ?? Date.now(), v: +v.toFixed(2), r }; o.peak = Math.max(o.peak ?? r, r); }
-    const ed = ch?.quote?.earningsTs ? new Date(ch.quote.earningsTs * 1e3).toISOString().slice(0, 10) : null;
+    const ed = earnDay(ch?.quote?.earningsTs);
     const j = judge(o, { v, S, today, earnD: ed, tp: TP });
     if (j.close) { o.res = j.close; o.end = today; o.Sx = S; o.ret = o.rret = v != null ? +(v / o.prem - 1).toFixed(4) : null; if (v != null) o.rk = "an"; if (o.pq && (await deps.paperClose(o.occ).catch(() => null))?.id) o.pc = 1; }
     if (o.shadow) continue;                                                        // gölge kayıt: yalnız ölçüm, uyarı yok
@@ -71,7 +71,7 @@ export async function earnWeek(sigs, today, deps) {
   for (const s of list) {
     const c0 = await deps.chain(s.sym).catch(() => null), et = c0?.quote?.earningsTs;
     if (!et) continue;
-    const ed = new Date(et * 1e3).toISOString().slice(0, 10);
+    const ed = earnDay(et);                                                      // NY seans günü (UTC değil)
     if (ed < today || ed > lim) continue;
     const S = c0.quote.price, ex = (c0.expirations || []).find(e => new Date(e * 1e3).toISOString().slice(0, 10) >= ed);
     if (!S || !ex) continue;
@@ -96,7 +96,7 @@ export const EM = { KEEP: 300 };
 // bilanço tepkisi: açılış öncesi (NY < 09:30) → D / D−1 · kapanış sonrası (≥ 16:00) → D+1 / D · saat bilinmiyorsa ikisinin büyüğü · veri yoksa null
 export function emMove(daily, d, et) {
   const ds = (daily || []).map(r => nyParts(new Date(r.ts)).date), i = ds.indexOf(d); if (i < 1) return null;
-  const h = et ? nyParts(new Date(et * 1e3)).mins : 0, a = Math.abs(daily[i].close / daily[i - 1].close - 1), b = i + 1 < daily.length ? Math.abs(daily[i + 1].close / daily[i].close - 1) : null;
+  const h = earnTimeKnown(et) ? nyParts(new Date(et * 1e3)).mins : 0, a = Math.abs(daily[i].close / daily[i - 1].close - 1), b = i + 1 < daily.length ? Math.abs(daily[i + 1].close / daily[i].close - 1) : null;
   return h > 0 && h < 570 ? a : h >= 960 ? b : b == null ? null : Math.max(a, b);
 }
 // her bilançonun OLAYDAN ÖNCEKİ son fiyatlanan hareketi saklanır (sonuçlanmış kayda dokunulmaz)

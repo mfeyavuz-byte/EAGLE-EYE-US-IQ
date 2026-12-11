@@ -254,7 +254,7 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const spx = c.pick ? spreadOf(c.pick.bid, c.pick.ask) : null;
     if (spx && !spx.ok) { console.log(`[⚡] ${sym} spread %${(spx.sp * 100).toFixed(1)} > %8 → fikir yok (kesinti)`); st.cd[sym] = now; continue; }
     const zl = zt.filter(k => zlive.has(k));
-    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}${FAST_INFO || zl.some(k => !ZS_POS.has(k)) ? " · ℹ️ bilgi" : ""}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
+    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} fikri — ${c.contract}${FAST_INFO || zl.some(k => !ZS_POS.has(k)) ? " · ℹ️ kanıtsız" : ""}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []), ...(pm ? ["   " + fmtPm(pm, sig.S)] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");

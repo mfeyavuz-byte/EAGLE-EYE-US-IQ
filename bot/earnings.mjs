@@ -34,10 +34,13 @@ export function atmStraddle(calls, puts, S) {
 }
 
 // Yahoo bilanço zaman damgası (sn) → { date, when: "bmo"|"amc" }
+// 📅 bilanço günü = NEW YORK seans tarihi (UTC değil: 20:00 ET sonrası açıklama UTC'de ertesi güne düşer) · Yahoo yalnız tarih verdiyse (00:00:00 UTC) o tarih
+export const earnDay = ts => (!ts ? null : ts % 86400 === 0 ? new Date(ts * 1e3).toISOString().slice(0, 10) : nyParts(new Date(ts * 1e3)).date);
+export const earnTimeKnown = ts => !!ts && ts % 86400 !== 0;
 export function yahooTiming(ts) {
   if (!ts) return null;
-  const { date, mins } = nyParts(new Date(ts * 1e3));
-  return { date, when: mins < 720 ? "bmo" : "amc" };
+  const { mins } = nyParts(new Date(ts * 1e3));
+  return { date: earnDay(ts), when: !earnTimeKnown(ts) ? null : mins < 720 ? "bmo" : "amc" };
 }
 
 const pc = x => (x == null ? "—" : `%${(x * 100).toFixed(1)}`);

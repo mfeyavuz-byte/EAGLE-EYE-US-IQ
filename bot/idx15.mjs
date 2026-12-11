@@ -45,7 +45,7 @@ export function pickIdxContract(legs, type, S, T, r, q, delta) {
   const c = legs.filter(o => o.bid > 0 && o.ask >= o.bid && Math.abs(o.strike / S - 1) < 0.03).map(o => {
     const mid = (o.bid + o.ask) / 2, iv = impliedVol(type, mid, S, o.strike, T, r, q);
     const g = iv ? bs(type, S, o.strike, T, r, q, iv) : null;
-    return { K: o.strike, bid: o.bid, ask: o.ask, mid, iv, delta: g?.delta ?? null, spread: (o.ask - o.bid) / mid, sym: o.sym };
+    return { K: o.strike, bid: o.bid, ask: o.ask, mid, iv, delta: g?.delta ?? null, spread: (o.ask - o.bid) / mid, sym: o.sym, lt: o.lt ?? null };
   }).filter(o => o.iv && o.delta != null && o.spread <= IDX.MAX_SPREAD)
     .sort((a, b) => Math.abs(Math.abs(a.delta) - delta) - Math.abs(Math.abs(b.delta) - delta))[0];
   return c || null;
@@ -57,6 +57,8 @@ const pct = x => (x == null ? "—" : (x >= 0 ? "+" : "−") + "%" + Math.abs(x 
 
 // ORTAK KONTRAT FİKRİ (15 dk fikri + ani hareket alarmı): yön + dayanak seviyeleri → likit kontrat, prim, opsiyonun stop/hedef
 // karşılığı, olasılıklar. allow0: bugün vadeli (0DTE) kullanılabilir mi. Dönüş: { pick, expD, lines }
+// ⏱ opsiyon kotasyon satırı: kontratın son işlem saati (NY) · Yahoo zinciri ~15 dk gecikmeli
+export const quoteAge = (lt, now = Date.now()) => `   ⏱ Zincir ~15 dk gecikmeli${lt > 0 ? ` (son işlem ${new Date(lt * 1e3).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" })} NY${now - lt * 1e3 > 3600e3 ? ", 1 saatten eski" : ""})` : ""} · limit emir, göndermeden canlı fiyata bak`;
 export async function contractIdea({ sym, dir, S, stop, target, r = 0.04, today, allow0 = false, timeStop = null, timeStopFn = null, mult = 1, multTag = null }) {
   const first = await optionChain(sym).catch(() => null);
   const exps = (first?.expirations || []).map(e => ({ e, d: new Date(e * 1e3).toISOString().slice(0, 10) }));
@@ -94,6 +96,7 @@ export async function contractIdea({ sym, dir, S, stop, target, r = 0.04, today,
   if (pick) L.push(`   Opsiyon hedefte ~$${f2(pick.atTgt)} · stopta ~$${f2(pick.atStop)}${Math.abs(pick.gap) > 0.003 ? " · ⚠️ kotasyon bayat olabilir" : ""}`);
   if (size) L.push("   " + size + (multTag ? ` · ${multTag}` : ""));
   else if (pick && multTag) L.push(`   Adet ${mult === 1 ? "normal" : "×" + mult} — ${multTag}`);
+  if (pick) L.push(quoteAge(pick.lt));                                        // ⏱ Codex: zincir ~15 dk gecikmeli → kotasyon saati + limit uyarısı
   return { pick, expD, expClose, timeStop: ts, contract, size, lines: L };
 }
 

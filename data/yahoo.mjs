@@ -157,7 +157,7 @@ export function weeklyFromDaily(daily) {
 // ---------- Opsiyon ----------
 const mapOpt = o => ({
   strike: o.strike, bid: o.bid ?? 0, ask: o.ask ?? 0, last: o.lastPrice ?? 0,
-  oi: o.openInterest ?? 0, vol: o.volume ?? 0, yIV: o.impliedVolatility ?? null, sym: o.contractSymbol,
+  oi: o.openInterest ?? 0, vol: o.volume ?? 0, yIV: o.impliedVolatility ?? null, sym: o.contractSymbol, lt: o.lastTradeDate ?? null,   // lt: son işlem (sn)
 });
 
 // Dönüş: { quote:{price, divYield, earningsTs, marketCap}, expirations:[unix sn], exp, calls, puts } | null

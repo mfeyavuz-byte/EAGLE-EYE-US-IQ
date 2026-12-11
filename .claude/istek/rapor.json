@@ -1020,10 +1020,40 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "5ded4a7"
    ],
    "test": [
     "zincir boşluğu ayrımı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 64,
+   "t": "2026-12-11",
+   "ozet": "Bilanço tarihi NY seans standardı (Codex bulgusu)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "bilanço tarihi NY standardı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 65,
+   "t": "2026-12-11",
+   "ozet": "Ani hareket başlığı 'CALL fikri · ℹ️ kanıtsız' + opsiyon mesajlarında kotasyon saati",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket başlığı ve kotasyon saati"
    ],
    "canli": [],
    "eksik": []

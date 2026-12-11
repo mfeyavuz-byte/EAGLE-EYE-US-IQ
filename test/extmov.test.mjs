@@ -50,3 +50,26 @@ test("1G hacim çubukları ve gece seansı: hacim sıkıştırma, gece dilimleri
   assert.ok(!Object.values(f).some(x => x.s.MSFT || x.s.X)); assert.equal(INGT.N, 96);
   assert.match(H, /class="vb"/); assert.match(H, /const ngSer = /); assert.match(H, /ig\?\.dn > it\.d/); assert.match(H, /ig\?\.dn === today \? N\.filter/);
 });
+
+import { earnDay, earnTimeKnown, yahooTiming } from "../bot/earnings.mjs";
+test("bilanço tarihi NY standardı: UTC gece yarısı, yaz/kış saati, yalnız tarih, erken kapanış", () => {
+  const S = iso => Date.parse(iso) / 1e3;
+  assert.equal(earnDay(S("2026-12-10T01:30:00Z")), "2026-12-09");        // 20:30 EST (kış) → NY'de önceki akşam
+  assert.equal(earnDay(S("2026-07-15T00:30:00Z")), "2026-07-14");        // 20:30 EDT (yaz)
+  assert.equal(earnDay(S("2026-07-14T11:00:00Z")), "2026-07-14");        // 07:00 EDT açılış öncesi
+  assert.equal(earnDay(S("2026-12-09T00:00:00Z")), "2026-12-09"); assert.equal(earnTimeKnown(S("2026-12-09T00:00:00Z")), false);   // yalnız tarih
+  assert.deepEqual(yahooTiming(S("2026-12-10T01:30:00Z")), { date: "2026-12-09", when: "amc" });
+  assert.equal(yahooTiming(S("2026-12-09T00:00:00Z")).when, null);
+  const D = (d, c) => ({ ts: Date.parse(d + "T21:00:00Z"), close: c }), daily = [D("2026-11-25", 100), D("2026-11-27", 104), D("2026-11-30", 101)];
+  assert.ok(Math.abs(emMove(daily, "2026-11-27", S("2026-11-27T18:30:00Z")) - 0.04) < 1e-9);   // erken kapanış (13:00) sonrası 13:30 → saat belirsiz → iki günün büyüğü
+  assert.ok(Math.abs(emMove(daily, "2026-12-09", S("2026-12-09T00:00:00Z")) ?? 0) === 0);       // veri yok → null
+});
+
+import { quoteAge } from "../bot/idx15.mjs";
+test("ani hareket başlığı ve kotasyon saati: CALL fikri · kanıtsız, son işlem NY saati, eski kotasyon uyarısı", () => {
+  const F = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8");
+  assert.match(F, /"CALL" : "PUT"\} fikri — \$\{c\.contract\}/); assert.match(F, /ℹ️ kanıtsız/);
+  const lt = Date.parse("2026-12-11T15:42:00Z") / 1e3;
+  assert.equal(quoteAge(lt, lt * 1e3 + 60e3), "   ⏱ Zincir ~15 dk gecikmeli (son işlem 10:42 NY) · limit emir, göndermeden canlı fiyata bak");
+  assert.match(quoteAge(lt, lt * 1e3 + 2 * 3600e3), /1 saatten eski/); assert.doesNotMatch(quoteAge(null), /son işlem/);
+});

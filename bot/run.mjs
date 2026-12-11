@@ -45,7 +45,7 @@ import { newsSentiment, newsTag } from "./news.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
 import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips, PAPER_SRC } from "./optpaper.mjs";
 import { tuneAll, fmtTune, TUNE_FILE } from "./tune.mjs";
-import { buildEarnings, straddleValue, fmtEarnBook, ER } from "./earnings.mjs";
+import { buildEarnings, straddleValue, fmtEarnBook, ER, earnDay } from "./earnings.mjs";
 import { reboundSignal, fmtRebound, REB } from "./rebound.mjs";
 import { PREFS_FILE, isOn, applyPrefCmd, applyAcctCmd, prefsButtons } from "./prefs.mjs";
 import { parseBuy, checkPos, fmtPositions } from "./mypos.mjs";
@@ -204,7 +204,7 @@ const WMA_EXTRA = ["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV"];
 // BİLANÇO FİLTRESİ: kontrat vadesinden önce bilanço → uyarı (IV çöküşü primi eritebilir); ≤ 5 gün içinde → fikir verilmez
 export function earnInfo(earningsTs, expD, today) {
   if (!earningsTs) return null;
-  const d = new Date(earningsTs * 1e3).toISOString().slice(0, 10);
+  const d = earnDay(earningsTs);
   if (d < today) return null;
   return { d, soon: (Date.parse(d) - Date.parse(today)) / 864e5 <= 5, before: !!expD && d <= expD };
 }
@@ -608,7 +608,7 @@ async function myPosValues(list) {
     cache[k] ??= await optionChain(p.sym, p.expTs).catch(() => null);
     const o = (p.type === "C" ? cache[k]?.calls : cache[k]?.puts)?.find(x => x.strike === p.K);
     if (o && o.bid > 0 && o.ask >= o.bid) vals[p.id] = (o.bid + o.ask) / 2;
-    const et = cache[k]?.quote?.earningsTs; if (et) Object.defineProperty(vals, "e:" + p.id, { value: new Date(et * 1e3).toISOString().slice(0, 10), enumerable: false });
+    const et = cache[k]?.quote?.earningsTs; if (et) Object.defineProperty(vals, "e:" + p.id, { value: earnDay(et), enumerable: false });
   }
   return vals;
 }
