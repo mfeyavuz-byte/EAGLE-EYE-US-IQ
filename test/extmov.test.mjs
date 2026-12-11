@@ -68,7 +68,7 @@ test("bilanço tarihi NY standardı: UTC gece yarısı, yaz/kış saati, yalnız
 import { quoteAge } from "../bot/idx15.mjs";
 test("ani hareket başlığı ve kotasyon saati: CALL fikri · kanıtsız, son işlem NY saati, eski kotasyon uyarısı", () => {
   const F = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8");
-  assert.match(F, /"CALL" : "PUT"\} fikri — \$\{c\.contract\}/); assert.match(F, /ℹ️ kanıtsız/);
+  assert.match(F, /"CALL" : "PUT"\} fikri — \$\{c\.contract\}/); assert.match(F, /ℹ️ kanıtsız/); assert.match(F, /✅ hacimli/);
   const lt = Date.parse("2026-12-11T15:42:00Z") / 1e3;
   assert.equal(quoteAge(lt, lt * 1e3 + 60e3), "   ⏱ Zincir ~15 dk gecikmeli (son işlem 10:42 NY) · limit emir, göndermeden canlı fiyata bak");
   assert.match(quoteAge(lt, lt * 1e3 + 2 * 3600e3), /1 saatten eski/); assert.doesNotMatch(quoteAge(null), /son işlem/);

@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — volX ≥ 2.26 mesaj (✅ hacimli), altı gölge (#74 kapıdan geçti, kullanıcı onayı)
 - **2026-12-12** — research/period.mjs (tüm araştırma 2017+) · MACD/EMA200/EMA dizilimi/RSI uyumsuzluk etiketleri · başabaş+HA iz gölgesi (ret5) · research/dtspec.mjs · v89
 - **2026-12-12** — aniprof 4) kapı: eşik eğitimden, gün bloklu plasebo, 3 dönem, BH
 - **2026-12-12** — research/aniprof.mjs + iş akışı

@@ -269,7 +269,7 @@ test("🔕 ani hareket sorusu: 30 sonuçta kenar yoksa bir kez sorulur · kapal�
   const { readFileSync } = await import("node:fs"), rd = f => readFileSync(new URL(f, import.meta.url), "utf8");
   const fast = rd("../bot/fast.mjs"), run = rd("../bot/run.mjs");
   assert.match(fast, /scanFast\(st, Date\.now\(\), toClose, \{ ev, book, mute: !isOn\(prefs, "ani"\) \}\)/);   // kapalıyken de tarar (gölge)
-  assert.ok(fast.includes("PAPER_SRC.gunici && !opts.mute") && fast.includes("if (!opts.mute) pushOpenLocal"));
+  assert.ok(fast.includes("mute = opts.mute || !hv") && fast.includes("PAPER_SRC.gunici && !mute") && fast.includes("if (!mute) pushOpenLocal"));   // kapalıyken ya da düşük hacimde gölge
   assert.ok(run.includes('cmd === "/ani" ? (args.length ? ["ani", ...args] : []) : args') && run.includes('"/ani kapat · /ani ac'));
 });
 

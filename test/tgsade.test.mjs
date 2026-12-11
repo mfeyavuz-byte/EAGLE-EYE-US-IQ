@@ -14,7 +14,7 @@ test("📵 telegram sade: yalnız çıkış/stop, ani, sabah, onay, komut cevab�
   setTgSade({ on: { tgsade: true } }); assert.equal(tgRoute("fikir"), false); assert.ok(PREF_KEYS.tgsade);
   assert.deepEqual([...TG_KEEP].sort(), ["cikis", "ouyari", "sabah"]);
   const fast = rd("bot/fast.mjs"), port = rd("bot/portfolio.mjs"), run = rd("bot/run.mjs"), tg = rd("bot/telegram.mjs");
-  assert.match(fast, /sendTG\(text, \{ panel: "fikir", keep: tg \}\)\) \{   \/\/ ⚡ ani/); assert.match(fast, /const tg = !opts\.mute && tgLeft\(/);                                      // ani hareket
+  assert.match(fast, /sendTG\(text, \{ panel: "fikir", keep: tg \}\)\) \{   \/\/ ⚡ ani/); assert.match(fast, /const tg = !mute && tgLeft\(/);                                      // ani hareket
   assert.match(port, /fmtRuleLive\(k, s\), \{ panel: "kural", keep: true, buttons/);                                       // onay
   assert.ok(run.includes('{ panel: "duyuru", keep: true }') && (run.match(/setTgSade\(st\.prefs\)/g) || []).length === 2 && rd("bot/idx15.mjs").includes("setTgSade(prefs)") && fast.includes("setTgSade(prefs)"));
   assert.match(tg, /if \(app\) \{ panelRecord\(panel, text\); await pushPhone\(panel, text\); await pushFav\(panel, text\); return true; \}/);   // app'e aynen

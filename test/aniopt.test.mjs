@@ -45,3 +45,11 @@ test("ani hareket hacim süzgeci kapı: eşik eğitimden, gerçek ayrımı yakal
   assert.ok(!(N.A.pl < N.dA && N.A.t3 === true && N.A.p < 0.01));
   assert.deepEqual(filtGate(S.slice(0, 20), C, "volX", 1 / 3, cut), {});
 });
+
+test("ani hareket hacim süzgeci canlı: düşük hacim gölge, yüksek hacim mesaj + ✅ hacimli", () => {
+  const F = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8");
+  assert.equal(FAST.VOL_Q, 2.26);
+  assert.match(F, /hv = sig\.volX >= FAST\.VOL_Q, mute = opts\.mute \|\| !hv/);
+  assert.match(F, /if \(mute \? \(console\.log/); assert.match(F, /if \(!mute\) pushOpenLocal/); assert.match(F, /PAPER_SRC\.gunici && !mute/);
+  assert.match(F, /\.\.\.\(mute \? \{ muted: true \} : \{\}\)/);
+});
