@@ -795,8 +795,10 @@ function drawChart(box, head, pts, days, ov = {}) {
     ${xsR}<path d="${line}L${W},${H}L0,${H}Z" fill="url(#${gid})"/>${(lvIn || []).map(([y, lab, c]) => `<line x1="0" x2="${W}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" style="stroke:${c}" stroke-opacity=".7" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`).join("")}${ov.intra && ov.base > 0 ? `<line x1="0" x2="${W}" y1="${Y(ov.base).toFixed(1)}" y2="${Y(ov.base).toFixed(1)}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : ""}${[[sp, "var(--spyc)", "4 3"], [m50, "#b7791f", ""], [m200, "#7b4fa0", ""]].filter(z => z[0]).map(([a, c, d]) =>
       `<path d="${a.map((v, i) => (v > 0 ? `${i && a[i - 1] > 0 ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}` : "")).join("")}" fill="none" style="stroke:${c}" stroke-width="1.5" ${d ? `stroke-dasharray="${d}"` : ""} vector-effect="non-scaling-stroke" opacity=".85"/>`).join("")}
     <path d="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>
-    <line id="cx" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><circle id="cd" r="4" fill="${col}" style="display:none"/>
-    <rect id="mb" y="0" height="${H}" fill-opacity=".12" style="display:none"/><line id="cx2" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><circle id="cd2" r="4" fill="${col}" style="display:none"/></svg>`;
+    <line id="cx" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><line id="cd" stroke="${col}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke" style="display:none"/>
+    <rect id="mb" y="0" height="${H}" fill-opacity=".12" style="display:none"/><line id="cx2" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><line id="cd2" stroke="${col}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke" style="display:none"/></svg>`;
+  // ● işaretçi: SVG yatayda gerildiği için <circle> elips olur → sıfır uzunluklu yuvarlak uçlu çizgi (non-scaling stroke) her oranda daire
+  const dot = (el, x, y) => { el.setAttribute("x1", x); el.setAttribute("x2", x); el.setAttribute("y1", y); el.setAttribute("y2", y); };
   const svg = box.querySelector("svg"), cx = svg.querySelector("#cx"), cd = svg.querySelector("#cd"), cx2 = svg.querySelector("#cx2"), cd2 = svg.querySelector("#cd2"), mb = svg.querySelector("#mb");
   const fmtD = t => (ov.intra ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ov.hourly ? new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
     : new Date(t).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: days > 366 ? "numeric" : undefined }));
@@ -805,12 +807,12 @@ function drawChart(box, head, pts, days, ov = {}) {
     head.innerHTML = `<div class="sp-px">${ov.nocur ? "" : "$"}${fv(x.c)}</div><div class="${ch >= 0 ? "C" : "P"}" style="font-weight:700">${ch >= 0 ? "+" : "−"}${ov.nocur ? "" : "$"}${fv(Math.abs(x.c - base))} (${pct(ch)}) <span class="t" style="display:inline;color:var(--mut);font-weight:400">${i === p.length - 1 ? (ov.intra ? (ov.dayLab || "bugün") + " · dünkü kapanışa göre" : (ov.rLab || [...RANGES, ...EQ_R, ...IX_R].find(r => r[1] === days)?.[0] || "") + " değişim") : fmtD(x.t)}</span></div>`; };
   const ix = x0 => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(p.length - 1, Math.round(((x0 - r.left) / r.width) * (p.length - 1)))); };
   const at = e => { const i = ix(e.clientX);
-    cx.setAttribute("x1", X(i)); cx.setAttribute("x2", X(i)); cd.setAttribute("cx", X(i)); cd.setAttribute("cy", Y(p[i].c)); cx.style.display = cd.style.display = ""; show(i); };
+    cx.setAttribute("x1", X(i)); cx.setAttribute("x2", X(i)); dot(cd, X(i), Y(p[i].c)); cx.style.display = cd.style.display = ""; show(i); };
   // 📏 fare: 1. tık başlangıç · 2. tık bitiş · 3. tık yeni ölçüm — telefon: iki parmak (tek parmak = gezinme, ölçümü siler)
   let mA = null, mFix = false, mOn = false; const ptr = new Map();
   const mOff = () => { mA = null; mFix = mOn = false; [cx2, cd2, mb].forEach(z => (z.style.display = "none")); };
   const meas = (i0, j0) => { const M = chMeas(p, i0, j0), cur = ov.nocur ? "" : "$", fv = v => (ov.money ? Math.round(v).toLocaleString("en-US") : v.toFixed(2)), k = M.ch >= 0 ? "C" : "P"; mOn = true;
-    for (const [l, d, i] of [[cx, cd, M.i], [cx2, cd2, M.j]]) { l.setAttribute("x1", X(i)); l.setAttribute("x2", X(i)); d.setAttribute("cx", X(i)); d.setAttribute("cy", Y(p[i].c)); }
+    for (const [l, d, i] of [[cx, cd, M.i], [cx2, cd2, M.j]]) { l.setAttribute("x1", X(i)); l.setAttribute("x2", X(i)); dot(d, X(i), Y(p[i].c)); }
     mb.setAttribute("x", X(M.i)); mb.setAttribute("width", Math.max(0.5, X(M.j) - X(M.i))); mb.style.fill = M.ch >= 0 ? "#387744" : "#d54d4d";
     [cx, cd, cx2, cd2, mb].forEach(z => (z.style.display = ""));
     head.innerHTML = `<div class="sp-px ${k}">${pct(M.ch)}</div><div class="${k}" style="font-weight:700">${M.ch >= 0 ? "+" : "−"}${cur}${fv(Math.abs(M.b - M.a))} · ${cur}${fv(M.a)} → ${cur}${fv(M.b)} <span class="t" style="display:inline;color:var(--mut);font-weight:400">${fmtD(p[M.i].t)} → ${fmtD(p[M.j].t)} · ${spanTxt(M.ms, ov.intra)}</span></div>`; };
@@ -1306,7 +1308,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v86";
+const SITE_V = "v87";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

@@ -92,3 +92,9 @@ test("gece/hacim sınırları: 20:00/04:00, yaz/kış geçiş gecesi, boş gece,
   const E = encodeNight({ ...w, s: {} }, w.tn + 3600e3); assert.equal(Object.keys(E).length, 32); assert.ok(Object.values(E).every(x => !Object.keys(x.s).length));   // boş gece: 32 boş dosya
   assert.deepEqual(volSlots([], 0, 3), [0, 0, 0]); assert.deepEqual(volSlots([{ ts: 900e3, volume: 1e5 }], 0, 3), [0, 0, 0]);   // aralık dışı hacim atılır
 });
+
+test("grafik işaretçi nokta: elips değil, ölçeklenmeyen yuvarlak uç", () => {
+  const H = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(H, /<circle id="cd2?"/); assert.match(H, /<line id="cd" [^>]*stroke-linecap="round" vector-effect="non-scaling-stroke"/); assert.match(H, /<line id="cd2" [^>]*stroke-linecap="round"/);
+  assert.doesNotMatch(H, /setAttribute\("cx"/);
+});

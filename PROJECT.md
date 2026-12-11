@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-11** — circle → non-scaling round-cap line
 - **2026-12-11** — FAST.MIN_DTE 5 · contractIdea minDte · SEC_WARN · aniopt days girdisi
 - **2026-12-11** — almap pd/t3/bad · vkbf satırı · ani hareket varyant sonucu deftere
 - **2026-12-11** — research/aniopt.mjs (vade×kontrat×yön×tutuş, plasebo+BH) · buildSnapshot health.gh

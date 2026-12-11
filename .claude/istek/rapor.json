@@ -1114,10 +1114,25 @@
    "durum": "acik",
    "kabul": 3,
    "commits": [
-    "bu"
+    "66e4c89"
    ],
    "test": [
     "ani hareket haftalık ATM"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 70,
+   "t": "2026-12-11",
+   "ozet": "Hisse grafiği işaretçi noktası elips → yuvarlak nokta",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "grafik işaretçi nokta"
    ],
    "canli": [],
    "eksik": []
