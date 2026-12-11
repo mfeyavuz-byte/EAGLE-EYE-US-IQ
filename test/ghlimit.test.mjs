@@ -74,3 +74,11 @@ test("Finnhub insider yedeği: ≥ 2 farklı içeriden açık piyasa alımı →
   assert.equal(insiderFilter([r], "2026-12-11").length, 1);
   assert.deepEqual(await fhInsiders(["ABC"], "2026-12-11", ""), []);
 });
+
+import { chainCovered } from "../bot/ghlimit.mjs";
+test("zincir boşluğu ayrımı: çalışmalar boşluğu kapsıyorsa yazılamadı, delik varsa durdu", () => {
+  const t0 = Date.parse("2026-12-11T15:30:00Z"), now = Date.parse("2026-12-11T16:16:00Z"), R = (a, b, st = "completed") => ({ run_started_at: new Date(a).toISOString(), updated_at: new Date(b).toISOString(), status: st });
+  assert.equal(chainCovered([R(t0 - 3 * 3600e3, t0 + 23 * 60e3), R(t0 + 23 * 60e3, t0 + 29 * 60e3), R(t0 + 29 * 60e3, now, "in_progress")], t0, now), true);
+  assert.equal(chainCovered([R(t0 - 3 * 3600e3, t0 + 5 * 60e3), R(now - 2 * 60e3, now, "in_progress")], t0, now), false);
+  assert.equal(chainCovered([], t0, now), null);
+});

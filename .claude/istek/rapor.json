@@ -990,7 +990,7 @@
    "durum": "kullanicida",
    "kabul": 2,
    "commits": [
-    "bu"
+    "9f60c10"
    ],
    "test": [
     "Finnhub insider yedeği"
@@ -1002,13 +1002,28 @@
    "id": 62,
    "t": "2026-12-11",
    "ozet": "Hisse AL kenar haritası (SPY'a göre) + DIST_N 6/7/8 × SPY 50G varyantları ölçümü",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
+   "commits": [
+    "9f60c10"
+   ],
+   "test": [
+    "Hisse AL kenar haritası"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 63,
+   "t": "2026-12-11",
+   "ozet": "Zincir boşluğu uyarısı: bot durması ↔ GitHub'a yazılamama ayrımı",
+   "durum": "tamam",
+   "kabul": 2,
    "commits": [
     "bu"
    ],
    "test": [
-    "Hisse AL kenar haritası"
+    "zincir boşluğu ayrımı"
    ],
    "canli": [],
    "eksik": []

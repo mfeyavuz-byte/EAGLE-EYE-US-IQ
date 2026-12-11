@@ -112,6 +112,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-11 Tüm gist yazmaları 403 (15:33Z'den itibaren panel + durum + 1G donuk, sağlık 30+ dk eski): yazma kodu yalnız durum kodunu basıyordu → neden (yetki ↔ birincil/ikincil sınır) görülemedi, 403 alan süreçler 30 sn'de bir denemeye devam etti. Kural: her GitHub yazımı `ghFail` (bot/ghlimit.mjs: mesaj + kalan + bekleme kaydı, sınırsa ortak geri çekilme) · yeni yazma kaynağı eklerken (tick, ie, in) saatlik yazma bütçesini hesapla (ikincil sınır ~500/saat, okumalar dahil birincil 5000/saat).
 
+- 2026-12-11 '⚠️ BOT 46 DK ÇALIŞMADI' yanlış alarmı: boşluk ölçümü yalnız gist'teki st.lastRunTs'e bakıyordu → GitHub yazamayınca (403) bot çalışırken 'durdu' dendi. Kural: sağlık/boşluk kararı tek kaynağa dayanmaz; yazma hatası ↔ süreç durması ayrılır (chainAlive: Actions geçmişi).
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

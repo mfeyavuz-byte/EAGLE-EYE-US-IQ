@@ -44,3 +44,17 @@ export function ghUsage(now = Date.now()) {
   return { w, r };
 }
 export const ghSoft = (now = Date.now()) => ghUsage(now).w >= GHL.SOFT;
+
+// ⛓ zincir boşluğu ayrımı: durum kaydındaki son çalışma eskiyse, bu sürede Actions zinciri SÜRDÜ MÜ? (herkese açık depo, kimliksiz tek istek)
+// runs: [{ run_started_at, updated_at, status }] → her 10 dk'lık noktada bir çalışma sürüyorsa true (= bot çalıştı, GitHub'a yazılamadı)
+export function chainCovered(runs, fromTs, now = Date.now()) {
+  if (!Array.isArray(runs) || !runs.length) return null;
+  const iv = runs.map(r => [Date.parse(r.run_started_at || r.created_at), r.status === "completed" ? Date.parse(r.updated_at) : now]).filter(([a, b]) => a > 0 && b > 0);
+  for (let t = fromTs + 10 * 60e3; t < now - 5 * 60e3; t += 10 * 60e3) if (!iv.some(([a, b]) => a <= t && t <= b + 3 * 60e3)) return false;
+  return true;
+}
+export async function chainAlive(fromTs, now = Date.now(), repo = process.env.GITHUB_REPOSITORY) {
+  if (!repo) return null;
+  const j = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/scan.yml/runs?per_page=30`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "eagle-eye-chain" } }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  return chainCovered(j?.workflow_runs, fromTs, now);
+}

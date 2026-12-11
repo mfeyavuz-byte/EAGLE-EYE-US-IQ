@@ -15,6 +15,7 @@ import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mj
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
+import { chainAlive } from "./ghlimit.mjs";
 import { gapShStep } from "./gapsh.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor, favLine } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
@@ -1200,7 +1201,9 @@ export async function main() {
   // --- ZİNCİR BOŞLUĞU: run.mjs normalde 7/24 ~10 dk'da bir çalışır. 45 dk'dan uzun sessizlik = bot durmuştu → haber ver ---
   if (gistEnabled() && st.lastRunTs && Date.now() - st.lastRunTs > 45 * 60e3) {
     const gm = Math.round((Date.now() - st.lastRunTs) / 60e3);
-    await sendTG(`⚠️ BOT ${gm >= 120 ? `${(gm / 60).toFixed(1)} SAAT` : `${gm} DK`} ÇALIŞMADI — son çalışma ${fmtTR(new Date(st.lastRunTs))} TR. ` +
+    const alive = await chainAlive(st.lastRunTs).catch(() => null), sure = gm >= 120 ? `${(gm / 60).toFixed(1)} saat` : `${gm} dk`;   // 12-11: 403'te bot çalışıyordu ama "durdu" dendi
+    await sendTG(alive ? `⚠️ GitHub'a ${sure} yazılamadı (${fmtTR(new Date(st.lastRunTs))} TR'den beri) — bot çalıştı, Telegram mesajları gitti; site, karne ve durum kaydı bu sürede güncellenmedi. Düzeldi.`
+      : `⚠️ BOT ${gm >= 120 ? `${(gm / 60).toFixed(1)} SAAT` : `${gm} DK`} ÇALIŞMADI — son çalışma ${fmtTR(new Date(st.lastRunTs))} TR. ` +
       `Bu sürede sinyal/alarm kaçmış olabilir; şimdi yeniden çalışıyor.`);
   }
   st.lastRunTs = Date.now();
