@@ -123,3 +123,24 @@ export function insiderStat(book) {
   const d = (book || []).filter(r => r.res != null), n = d.length;
   return n ? { n, ex60: d.reduce((a, r) => a + r.res, 0) / n, use: n >= 15 && d.reduce((a, r) => a + r.res, 0) / n > 0 } : null;
 }
+
+// 5b) İçeriden toplu alım YEDEĞİ — Finnhub (openinsider boş/hatalıyken; FINNHUB_KEY secret varsa). Ücretsiz plan 60 istek/dk → en likit N hisse.
+// Finnhub piyasa geneli liste vermez: hisse başına son 5 gün işlemleri → açık piyasa alımı (P), ≥ 2 farklı içeriden → openinsider satırı biçimi
+export const FH = { N: 150, GAP_MS: 1100, DAYS: 5 };
+export function fhCluster(sym, data) {
+  const buys = (data || []).filter(t => t.transactionCode === "P" && t.change > 0 && t.transactionPrice > 0);
+  const names = new Set(buys.map(t => t.name)); if (names.size < 2) return null;
+  const val = buys.reduce((s, t) => s + t.change * t.transactionPrice, 0), sh = buys.reduce((s, t) => s + t.change, 0);
+  const fd = buys.map(t => t.filingDate).sort().at(-1), td = buys.map(t => t.transactionDate).sort().at(-1);
+  return { fd, td, sym, co: sym, n: names.size, price: +(val / sh).toFixed(2), val: Math.round(val), src: "finnhub" };
+}
+export async function fhInsiders(syms, today, key = process.env.FINNHUB_KEY) {
+  if (!key) return [];
+  const from = new Date(Date.parse(today) - FH.DAYS * 864e5).toISOString().slice(0, 10), out = [];
+  for (const s of syms.slice(0, FH.N)) {
+    const j = await fetch(`https://finnhub.io/api/v1/stock/insider-transactions?symbol=${encodeURIComponent(s)}&from=${from}&to=${today}&token=${key}`, { signal: AbortSignal.timeout(15e3) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    const r = fhCluster(s, j?.data); if (r) out.push(r);
+    await new Promise(r => setTimeout(r, FH.GAP_MS));
+  }
+  return out;
+}

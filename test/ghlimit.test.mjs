@@ -51,3 +51,26 @@ test("boşluk dolumu gölge kaydı: boşluk/kontrol satırı, ters yön değeri,
   const s = gapShStats([["2026-12-10", 1, 0.01], ["2026-12-10", 0, 0]]);
   assert.equal(s.n, 1); assert.equal(s.ok, false); assert.match(fmtGapSh(s), new RegExp(`kanıt birikiyor \\(${GSH.MIN_N}`));
 });
+
+import { edgeMap, distAlt } from "../bot/almap.mjs";
+import { pairBoot, bhKeys } from "../bot/gate.mjs";
+test("Hisse AL kenar haritası + dağıtım varyantları: SPY'a göre grup farkı, BH, yalnız rapor", () => {
+  const done = [...Array(60)].map((_, i) => ({ sym: i % 2 ? "A" : "B", d: new Date(Date.parse("2026-01-05") + i * 3 * 864e5).toISOString().slice(0, 10), ret: i % 2 ? 0.05 + (i % 7) * 0.001 : -0.02, spyR: 0.01, conf: 50 + i, up200: i % 2 === 1 }));
+  const m = edgeMap(done, s => (s === "A" ? "Tech" : "Energy"), pairBoot, bhKeys), up = m.rows.find(([k]) => k === "rejim: SPY 200G üstü")[1], tech = m.rows.find(([k]) => k === "sektor: Tech")[1];
+  assert.equal(m.n, 60); assert.equal(up.n, 30); assert.ok(up.lo > 0 && up.ok); assert.ok(tech.ok);
+  assert.ok(m.rows.find(([k]) => k === "rejim: SPY 200G altı")[1].hi < 0); assert.ok(m.rows[0][1].d >= m.rows.at(-1)[1].d);
+  const spy = [...Array(300)].map((_, j) => ({ close: 100 + j * 0.1, ts: Date.parse("2025-03-01") + j * 864e5 }));
+  const da = distAlt(done.map(x => ({ ...x, dr: { dist: 7, ftd: false } })), spy, () => 299, () => ({ dist: 7, ftd: false }), x => x);
+  assert.deepEqual(da.map(v => v.k), ["6", "6+50G altı", "7", "7+50G altı", "8", "8+50G altı"]);
+  assert.equal(da[0].y.n, 60); assert.equal(da[1].y.n, 0); assert.equal(da[4].y.n, 0); assert.equal(da[0].rate, 1);   // yükselen SPY: 50G altı hiç yok
+});
+
+import { fhCluster, fhInsiders, insiderFilter } from "../bot/pazar.mjs";
+test("Finnhub insider yedeği: ≥ 2 farklı içeriden açık piyasa alımı → toplu alım satırı, anahtar yoksa boş", async () => {
+  const t = (name, change, p, code = "P") => ({ name, change, transactionPrice: p, transactionCode: code, filingDate: "2026-12-10", transactionDate: "2026-12-09" });
+  const r = fhCluster("ABC", [t("A", 10000, 20), t("B", 5000, 23), t("C", -100, 20, "S")]);
+  assert.deepEqual([r.sym, r.n, r.val, r.fd, r.src], ["ABC", 2, 315000, "2026-12-10", "finnhub"]); assert.equal(r.price, 21);
+  assert.equal(fhCluster("X", [t("A", 10, 20), t("A", 10, 20)]), null);
+  assert.equal(insiderFilter([r], "2026-12-11").length, 1);
+  assert.deepEqual(await fhInsiders(["ABC"], "2026-12-11", ""), []);
+});

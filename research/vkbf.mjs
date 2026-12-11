@@ -6,7 +6,8 @@
 import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse, analyze, setMomCuts, CFG } from "../spot/scan.mjs";
 import { settleTrade } from "../bot/tradebook.mjs";
-import { gate, gateOk } from "../bot/gate.mjs";
+import { gate, gateOk, pairBoot, bhKeys } from "../bot/gate.mjs";
+import { edgeMap, distAlt } from "../bot/almap.mjs";
 import { confCalib, compSplit, compScore, moSplit, healthSplit, breadthAt, EW, VK, shadowExits, distRegime, VK_RULES, VKBF_FILE, VKBF_V, vkEntryTags, vkBarTags, vkSplit, scaleOut, trailOut, rsScore, rsRank, secTop, swingProfile, ordersDown, upTo } from "../bot/video.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 
@@ -74,9 +75,11 @@ for (const x of done) { const j = upTo(spy, x.d), k = x.end ? upTo(spy, x.end) :
 const IX = Object.fromEntries(Object.entries(R).map(([s, r]) => [s, new Map(r.map((b, k) => [iso(b.ts), k]))])), ewR = [];
 for (let j = 260; j + EW.FWD < spy.length; j++) { const d = iso(spy[j].ts), b = breadthAt(Object.entries(R).map(([s, r]) => [r, IX[s].get(d)]).filter(([, i]) => i >= 50), spy, j);
   if (b?.n >= 20) ewR.push({ d, tag: b.ew, v: spy[j + EW.FWD].close / spy[j].close - 1 }); }
+// 🗺️ Hisse AL kenar haritası + 🌡️ dağıtım günü varyantları (Gemini denetimi, yalnız rapor — canlı seçim 5/6/7 aynı)
+const AM = edgeMap(done, secOf, pairBoot, bhKeys), DA = distAlt(done, spy, upTo, distRegime, iso);
 const ewS = { y: { n: ewR.filter(x => x.tag).length, avg: am(ewR.filter(x => x.tag).map(x => x.v)) }, n: { n: ewR.filter(x => !x.tag).length, avg: am(ewR.filter(x => !x.tag).map(x => x.v)) }, ...gate(ewR, -1, 400, 7, EW.FWD) };
 ewS.live = ewS.y.n >= VK.LIVE_N && ewS.n.n >= VK.LIVE_N && ewS.y.avg < ewS.n.avg - VK.LIVE_GAP && gateOk(ewS, ewS.n.avg - ewS.y.avg);
-const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, sx: K.sx, calib: confCalib(done), comp: compSplit(done), cs: compScore(done), mo: moSplit(done), sh: healthSplit(done), dist, ew: ewS, v: VKBF_V, cov: { got: Object.keys(R).length, of: syms.length, ...COV } };   // koşudan koşuya oynaklık teşhisi   // v2: plasebo (tarih bloğu) + 3 dönem + dağıtım eşiği son testi — v1 dosyası kapıda ölçülemez
+const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, sx: K.sx, calib: confCalib(done), comp: compSplit(done), cs: compScore(done), mo: moSplit(done), sh: healthSplit(done), dist, ew: ewS, am: AM, da: DA, v: VKBF_V, cov: { got: Object.keys(R).length, of: syms.length, ...COV } };   // koşudan koşuya oynaklık teşhisi   // v2: plasebo (tarih bloğu) + 3 dönem + dağıtım eşiği son testi — v1 dosyası kapıda ölçülemez
 const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
 console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse (veri gelmeyen ${COV.nofetch}, kısa geçmiş ${COV.short})`);
 for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)} · plasebo ${p(s.pl)} · 3 dönem ${s.t3 ?? "—"}`); }
@@ -86,6 +89,10 @@ console.log(`Takip günü silmesi olmadan: ${Object.entries(dist.byN).map(([N, v
 if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
 for (const [k, lab] of [["r3", "3R hedef"], ["gs", "Gap dibi stop"], ["mh", "MACD zayıflama çıkışı"]]) if (K.sx?.[k]) console.log(`${lab} (gölge): ${K.sx[k].n} · ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}`);
 console.log(`Erken uyarı (genişlik uyumsuzluğu): ${ewS.y.n} gün ${p(ewS.y.avg)} ↔ ${ewS.n.n} gün ${p(ewS.n.avg)} · plasebo ${p(ewS.pl)} · 3 dönem ${ewS.t3 ?? "—"}${ewS.live ? " ✅" : " ℹ"}`);
+console.log(`Hisse AL ↔ SPY kenar haritası (${AM.n} fikir, aynı tutuş süresi): tümü ${p(AM.all?.d)} [%95: ${p(AM.all?.lo)} … ${p(AM.all?.hi)}]`);
+for (const [k, g] of AM.rows) console.log(`  ${g.ok ? "✅" : g.lo > 0 ? "◐" : g.hi < 0 ? "🔴" : "·"} ${k}: ${g.n} fikir · SPY'a göre ${p(g.d)} [%95: ${p(g.lo)} … ${p(g.hi)}] · p ${g.p}`);
+console.log(`  (${AM.rows.length} grup, BH %10 → ✅ ${AM.rows.filter(([, g]) => g.ok).length} · ◐ = tek başına anlamlı, çoklu deneme düzeltmesinde değil)`);
+console.log(`Dağıtım günü varyantları (bilgi; canlı seçim değişmez): ${DA.map(v => `${v.k}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)} (günlerin %${Math.round(v.rate * 100)}'i)`).join(" · ")}`);
 if (gistEnabled()) {                                                            // sessiz kalma: veri yoksa / yazılamazsa iş KIRMIZI biter (canlıya ulaşmadı → görünür)
   if (COV.nofetch > 0.1 * syms.length) { console.error(`❌ ${COV.nofetch}/${syms.length} hissede veri gelmedi (> %10) — örnek koşudan koşuya değişir, yazılmadı`); process.exit(1); }
   if (!done.length) { console.error(`❌ Geriye dönük fikir yok (veri: ${Object.keys(R).length}/${syms.length} hisse) — yazılmadı`); process.exit(1); }

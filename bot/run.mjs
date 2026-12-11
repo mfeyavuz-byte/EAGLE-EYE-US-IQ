@@ -114,7 +114,7 @@ import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushRe
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
-import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, readMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
+import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, readMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, fhInsiders, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
 // RİSK RADARI (tamamlanmış günler): göstergeler + ölçümde güvenilir çıkanlardan alarm varsa ⚠️
 export async function radarLine(today) {
   const f = await loadFiles([RADAR_FILE]).catch(() => READ_FAILED), stats = f === READ_FAILED ? null : f[RADAR_FILE];
@@ -363,6 +363,8 @@ async function marketStep(st, today, mins, all, wd) {
       if (k) await new Promise(r => setTimeout(r, 20e3));
       html = await fetch("http://openinsider.com/latest-cluster-buys", { headers: { "User-Agent": "Mozilla/5.0 (compatible; market-research)" }, signal: AbortSignal.timeout(30e3) }).then(r => (r.ok ? r.text() : "")).catch(() => "");
       rows = parseClusterBuys(html); }
+    if (!rows.length && process.env.FINNHUB_KEY && st.insFh !== today) { st.insFh = today;          // yedek: Finnhub (günde bir, en likit 150 hisse)
+      rows = await fhInsiders(holdUniverse(UNI, 150), today).catch(() => []); console.log(`[İçeriden] Finnhub yedeği: ${rows.length} toplu alım`); }
     const fresh = insiderFilter(rows, today), sent = new Set(book.map(b => b.sym + "|" + b.fd)), list = rows.length ? fresh.filter(x => !sent.has(x.sym + "|" + x.fd)) : [];
     if (rows.length) { st.insDay = today; writeMarket({ ins: fresh, insTs: now }); }                       // site: güncel toplu alımların tamamı · boş/hatalı yanıt eski listeyi ezmez
     else console.log(`[İçeriden] kaynak boş/hatalı (${html.length} bayt) — 1 saat sonra yeniden`);

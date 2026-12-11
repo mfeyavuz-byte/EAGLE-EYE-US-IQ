@@ -973,7 +973,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "094dbf9"
    ],
    "test": [
     "boşluk dolumu gölge kaydı"
@@ -981,6 +981,36 @@
    "canli": [
     "market.gapSh"
    ],
+   "eksik": []
+  },
+  {
+   "id": 61,
+   "t": "2026-12-11",
+   "ozet": "İçeriden alım Finnhub yedeği (openinsider boşken)",
+   "durum": "kullanicida",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "Finnhub insider yedeği"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 62,
+   "t": "2026-12-11",
+   "ozet": "Hisse AL kenar haritası (SPY'a göre) + DIST_N 6/7/8 × SPY 50G varyantları ölçümü",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "Hisse AL kenar haritası"
+   ],
+   "canli": [],
    "eksik": []
   }
  ]

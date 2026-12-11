@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-11** — pazar fhCluster/fhInsiders · scan.yml FINNHUB_KEY · bot/almap.mjs edgeMap/distAlt → research/vkbf.mjs (yalnız rapor)
 - **2026-12-11** — bot/gapsh.mjs · run.mjs günlük adım · market.gapSh · cd satırı
 - **2026-12-11** — tgLeft + FAST.TG_DAY · sonrası site + telefon bildirimi
 - **2026-12-11** — ghCount/ghUsage/ghSoft · net.mjs sayar · health.gh + live.mjs · %80'de tick seyrelir
