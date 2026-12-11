@@ -107,7 +107,7 @@ test("tick yenileme: bot 30 sn hafif fiyat dosyası, site 15 sn okur, panel yaln
   assert.deepEqual(pxMap({ A: { price: 10.5 }, B: { price: 0 }, C: null }), { A: 10.5 });
   const f = rd("bot/fast.mjs"), h = rd("panel/index.html");
   assert.ok(f.includes("await tickStep(open)") && f.includes("if (await publishPanel(snap)) panelTs = snap.ts;"));
-  assert.ok(h.includes("setInterval(tickGet, 15e3)") && h.includes("if (!tickFresh()) load();") && h.includes("if (T.pts && last && T.pts > last.ts) load();"));
+  assert.ok(h.includes("if (!T?.ts || Date.now() - T.ts > 300e3) tickNext = Date.now() + 120e3;") && h.includes("setInterval(tickGet, 15e3)") && h.includes("if (!tickFresh()) load();") && h.includes("if (T.pts && last && T.pts > last.ts) load();"));
   // liste fiyatı: değişim önceki kapanıştan yeniden hesaplanır
   const row = { s: "X", p: 110, c: 0.1 }, q = 121; row.c = +(q / (row.p / (1 + row.c)) - 1).toFixed(4); assert.equal(row.c, 0.21);
   assert.ok(h.includes("x.c = +(q / (x.p / (1 + x.c)) - 1).toFixed(4); x.p = q;") && h.includes("SCAN = sc; tickPx(PXD);") && h.includes("px.json?t=${T.pxTs}"));
