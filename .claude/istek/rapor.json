@@ -797,14 +797,31 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "1aec0b3",
-    "bu"
+    "45e4339",
+    "1aec0b3"
    ],
    "test": [
     "tick yenileme"
    ],
    "canli": [
     "tick"
+   ],
+   "eksik": []
+  },
+  {
+   "id": 50,
+   "t": "2026-12-11",
+   "ozet": "Açılış öncesi fiyat takıldı: IEX eski fiyatla 'yeterli' sayılıp gecikmeli SIP'e geçilmiyordu",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "seans dışı yedek tazelik"
+   ],
+   "canli": [
+    "extDiag"
    ],
    "eksik": []
   }

@@ -112,3 +112,13 @@ test("tick yenileme: bot 30 sn hafif fiyat dosyası, site 15 sn okur, panel yaln
   const row = { s: "X", p: 110, c: 0.1 }, q = 121; row.c = +(q / (row.p / (1 + row.c)) - 1).toFixed(4); assert.equal(row.c, 0.21);
   assert.ok(h.includes("x.c = +(q / (x.p / (1 + x.c)) - 1).toFixed(4); x.p = q;") && h.includes("SCAN = sc; tickPx(PXD);") && h.includes("px.json?t=${T.pxTs}"));
 });
+
+test("seans dışı yedek tazelik: eski IEX fiyatı yeterli sayılmaz, SIP'e geçilir", async () => {
+  const { buildExt, EXT } = await import("../bot/extpx.mjs"), { readFileSync } = await import("node:fs"), now = Date.parse("2026-12-11T12:17:00Z");   // 07:17 NY
+  const old = Object.fromEntries(Array.from({ length: 80 }, (_, i) => ["S" + i, { p: 10, t: now - 11 * 3600e3, ref: 10 }]));        // dünkü 20:00 işlemi
+  const sip = Object.fromEntries(Array.from({ length: 80 }, (_, i) => ["S" + i, { p: 10.2, t: now - 16 * 60e3, ref: 10 }]));       // 15 dk gecikmeli açılış öncesi
+  assert.equal(buildExt({ px: {}, ref: {} }, old, "oncesi", now, "iex").n, 0);
+  assert.ok(buildExt({ px: {}, ref: {} }, sip, "oncesi", now, "delayed_sip").n >= EXT.MIN_N);
+  const src = readFileSync(new URL("../bot/extpx.mjs", import.meta.url), "utf8");
+  assert.ok(src.includes("e = a ? buildExt(Y, a, S.k, now, f) : null") && src.includes("if (e?.n >= EXT.MIN_N) { A = a; srcA = f; break; }"));
+});

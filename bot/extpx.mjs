@@ -49,8 +49,8 @@ export async function extStep(st, syms, { now = Date.now(), publish, send, watch
   let A = null, srcA = null; const tried = [];
   if (Object.values(Y.px).filter(x => x.k === S.k && x.t > now - EXT.STALE_MS).length < EXT.MIN_N)
     for (const f of S.k === "gece" ? ["overnight", "boats", "delayed_sip"] : ["iex", "delayed_sip"]) {
-      const a = await extSnap(syms, f).catch(() => null); tried.push(`${f}:${a ? Object.keys(a).length : "×"}`);
-      if (a && Object.keys(a).length >= EXT.MIN_N) { A = a; srcA = f; break; }
+      const a = await extSnap(syms, f).catch(() => null), e = a ? buildExt(Y, a, S.k, now, f) : null; tried.push(`${f}:${a ? Object.keys(a).length : "×"}/${e?.n ?? 0}`);
+      if (e?.n >= EXT.MIN_N) { A = a; srcA = f; break; }                       // yalnız bu seansın TAZE fiyatı sayılır (08:00 öncesi IEX = dünkü fiyat → SIP'e geç)
     }
   const E = buildExt(Y, A, S.k, now, srcA);
   const diag = { ts: now, k: S.k, y: Object.keys(Y.px).length, ref: Object.keys(Y.ref || {}).length, a: tried.join(" "), n: E.n };   // canlı teşhis (cd okur)
