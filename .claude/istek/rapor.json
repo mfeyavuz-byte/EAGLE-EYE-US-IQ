@@ -1098,11 +1098,26 @@
    "durum": "acik",
    "kabul": 2,
    "commits": [
-    "9ec1c61",
-    "bu"
+    "eb8e839",
+    "9ec1c61"
    ],
    "test": [
     "ani hareket varyant"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 69,
+   "t": "2026-12-11",
+   "ozet": "Ani hareket haftalık ATM kontrat + Hisse AL kamu hizmetleri uyarısı + ani hareket uzun ölçüm (Şubat 2024'ten)",
+   "durum": "acik",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket haftalık ATM"
    ],
    "canli": [],
    "eksik": []

@@ -716,6 +716,9 @@ export const DAY_CAP = { AL: +(process.env.MAX_AL_DAY || 10), SAT: +(process.env
 export const SEC_CAP = +(process.env.SEC_CAP || 3);
 // Pozisyon boyutu (AL): portföyün RISK_SPOT'u stop'a kadar riske → boyut = risk ÷ stop mesafesi, en çok %MAX_POS.
 export const RISK_SPOT = +(process.env.RISK_SPOT || 0.01), MAX_POS = +(process.env.MAX_POS || 0.10);
+// ⚠ Hisse AL kenar haritası (12-11, 6330 fikir): üç dönemde de SPY'ın gerisinde kalan sektör → fikir kalır, uyarı eklenir (kullanıcı kararı: dışlama yok)
+export const SEC_WARN = { Utilities: "⚠ Kamu hizmetleri: Hisse AL'de 3 dönemde de SPY'ın gerisinde (ort −%5.6)" };
+export const secWarn = (s, sec) => (s?.signal === "AL" && SEC_WARN[sec]) || null;
 export const sizeFor = s => (s.signal === "AL" && s.stopLoss && s.price > s.stopLoss)
   ? +Math.min(MAX_POS, RISK_SPOT / ((s.price - s.stopLoss) / s.price)).toFixed(3) : null;
 // signals kalite sırasıyla gelir (scanAll). Aynı gün aynı sinyal tekrar gönderilmez; kota dolunca kalanlar bekler.
@@ -1354,6 +1357,7 @@ export async function main() {
       if (live.size) for (const s of fresh.filter(z => z.signal === "AL")) {       // 🎬 yalnız karnede kanıtlanmış video kuralları not düşer (fikir silinmez)
         const t = { sym: s.sym, d: today, entry: s.price }, tags = [...vkEntryTags(t, { book: st.tradeBook, earn, rs: readRS(), ordersDown: M.orders?.down }), ...vkBarTags(t, dailyCache.get(s.sym) || [], dailyCache.get("SPY") || [])];
         const n = vkNote(tags, live); if (n) s.vkN = n; } }
+    for (const s of fresh) { const w = secWarn(s, UNI.meta?.[s.sym]?.sec); if (w) s.vkN = s.vkN ? `${s.vkN} · ${w}` : w; }   // ⚠ kenar haritası: 3 dönem SPY'ın gerisinde (kullanıcı: yalnız uyarı)
     const al = fresh.filter(s => s.signal === "AL"), sat = fresh.filter(s => s.signal === "SAT");
     let m = `🇺🇸 HİSSE SİNYALLERİ · SPY 60g ${sgn(spy.ret60)}%\n`;
     // Kesme YOK: liste zaten günlük kotayla sınırlı; uzun mesaj sendTG'de satır sınırından parçalanır.

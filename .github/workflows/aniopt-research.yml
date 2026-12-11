@@ -3,11 +3,15 @@ name: Ani hareket opsiyon varyantları
 # Ani hareket sinyalleri geçmişte yeniden oynatılır; vade × kontrat × yön × tutuş varyantları Alpaca 1 dk opsiyon mumlarıyla. Yalnız rapor.
 on:
   workflow_dispatch:
+    inputs:
+      days:
+        description: "İşlem günü (Alpaca opsiyon geçmişi Şubat 2024'ten)"
+        default: "60"
 
 jobs:
   research:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -19,6 +23,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          ANI_DAYS: ${{ inputs.days || '60' }}
         run: |
           set -o pipefail
           node research/aniopt.mjs | tee out.txt

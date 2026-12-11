@@ -48,10 +48,10 @@ const am = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0), pc = x
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (!alpacaEnabled()) { console.log("Alpaca anahtarı yok"); process.exit(1); }
-  const start = new Date(Date.now() - AO.DAYS * 1.45 * 864e5).toISOString(), rnd = rng(13), R = {}, add = (k, row) => (R[k] ||= []).push(row);
+  const start = new Date(Math.max(Date.parse("2024-02-05"), Date.now() - AO.DAYS * 1.45 * 864e5)).toISOString()   // Alpaca opsiyon geçmişi Şubat 2024'ten, rnd = rng(13), R = {}, add = (k, row) => (R[k] ||= []).push(row);
   let nS = 0, nC = 0, nErr = 0;
   for (const sym of FAST.SYMS) {
-    const all = (await intradayBars([sym], start, "1Min", { feed: "sip", maxPages: 30 }).catch(() => null))?.[sym] || [], days = {};
+    const all = (await intradayBars([sym], start, "1Min", { feed: "sip", maxPages: 80 }).catch(() => null))?.[sym] || [], days = {};
     for (const x of all) { const p = nyParts(new Date(x.ts)); if (p.mins >= 570 && p.mins < 960) (days[p.date] ||= []).push(x); }
     for (const [d, b] of Object.entries(days).sort()) {
       if (b.length < 300) continue;

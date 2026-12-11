@@ -13,3 +13,13 @@ test("ani hareket varyant ölçümü: maliyet, vade, strike seçimi, dolum", () 
   const T = 1e12, B = [{ t: T + 60e3, o: 2, c: 2.2 }, { t: T + 20 * 60e3, o: 2.4, c: 2.5 }, { t: T + 31 * 60e3, o: 3, c: 3 }];
   assert.deepEqual(fill(B, T, T + 30 * 60e3), { en: 2, ex: 2.5 }); assert.equal(fill(B, T - 15 * 60e3, T), null);
 });
+
+import { readFileSync } from "node:fs";
+import { secWarn } from "../bot/run.mjs";
+import { FAST } from "../bot/fast.mjs";
+test("ani hareket haftalık ATM + kamu hizmetleri uyarısı (kullanıcı kararları 12-11)", () => {
+  const F = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8"), I = readFileSync(new URL("../bot/idx15.mjs", import.meta.url), "utf8");
+  assert.equal(FAST.MIN_DTE, 5); assert.match(F, /allow0 = false;/); assert.match(F, /minDte: FAST\.MIN_DTE/);
+  assert.match(I, /const ex = minD \? exps\.find\(x => x\.d >= minD\)/);
+  assert.match(secWarn({ signal: "AL" }, "Utilities"), /Kamu hizmetleri/); assert.equal(secWarn({ signal: "SAT" }, "Utilities"), null); assert.equal(secWarn({ signal: "AL" }, "Energy"), null);
+});

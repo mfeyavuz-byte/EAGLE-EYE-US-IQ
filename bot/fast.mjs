@@ -59,6 +59,7 @@ const ETFS = new Set(["SPY", "QQQ", "IWM", "DIA"]);
 export const tgLeft = (ideas, now = Date.now()) => { const d = nyParts(new Date(now)).date; return FAST.TG_DAY - (ideas || []).filter(x => x.src === "fast" && x.tg && nyParts(new Date(x.ts)).date === d).length; };
 export const FAST = {
   SYMS: (process.env.FAST_SYMS || "SPY,QQQ,IWM,NVDA,TSLA,AAPL,MSFT,AMZN,META,GOOGL,AMD,AVGO,NFLX,PLTR,COIN,MU").split(",").map(s => s.trim()).filter(Boolean),
+  MIN_DTE: 5,   // ani hareket kontratı en az 5 gün vadeli (haftalık ATM)
   POLL: 30e3, RUN_MS: 55 * 60e3, COOL_MS: 20 * 60e3, MAX_DAY: 20, PER_POLL: 3, TG_DAY: 5,   // TG_DAY: ani hareketin Telegram günlük tavanı (sonrası yalnız site + telefon bildirimi)
   Z_BURST: 3.5, Z_REV: 3, VOL_X: 1.8, MIN_BARS: 20, REV_WIN: 30,
   // Saf V-dönüş kuralı canlı veride (19–25 Kasım, 10 sembol) kaybettirdi (ort. −0.17R; z≥4'te −0.35R) → varsayılan KAPALI.
@@ -243,11 +244,11 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const zt = zsTags({ sym, dir: sig.dir, kind: sig.kind, av: hs.near != null, orb, ts: now, nyMin: mins, hz: ETFS.has(sym) ? "idx" : "intra" }, zctx);
     if (hs.near != null && zlive.has("av")) sig.stop = hs.stop;                // kural karnede canlıysa stop seviyenin 1 ATR ötesine
     // A/B: 0DTE'ye izin varken fikirler sırayla 0DTE / sonraki vade → sanal hesapta hangisi daha iyi, ölçülür
-    const allow0 = ETFS.has(sym) && (toCloseMin ?? 960 - mins) > 90 && (st.ab = !st.ab);
+    const allow0 = false;   // ⚡🧾 12-11 ölçüm (research/aniopt): yakın vade (0DTE/bu Cuma) −%5.8 · haftalık ATM −%2.5 → kullanıcı: haftalık ATM
     const closeMs = now + (toCloseMin ?? 960 - mins) * 60e3;                 // gerçek kapanış (erken kapanış dahil)
     const g = await guardIdea(st, opts.book, { src: "fast", kind: sig.kind, dir: sig.dir, sym }, now);
     if (!g.ok) { st.cd[sym] = now; continue; }
-    const c = await contractIdea({ sym, dir: sig.dir, S: sig.S, stop: sig.stop, target: sig.target, r, today, allow0, timeStop: capStop(30, closeMs, now), mult: g.mult, multTag: g.tag });
+    const c = await contractIdea({ sym, dir: sig.dir, S: sig.S, stop: sig.stop, target: sig.target, r, today, allow0, minDte: FAST.MIN_DTE, timeStop: capStop(30, closeMs, now), mult: g.mult, multTag: g.tag });
     const title = sig.kind === "burst" ? (sig.dir === "C" ? "⚡ Ani yükseliş" : "⚡ Ani düşüş") : (sig.dir === "C" ? "↩️ Dipten dönüş" : "↩️ Tepeden dönüş");
     console.log(`[⚡] ${sym} ${sig.kind} ${sig.dir} · ${sig.why} · ${sig.data}`);
     const near = fmtNear(nearEvent(opts.ev, now), now), pm = pmRange(cache.pre?.[sym]);
