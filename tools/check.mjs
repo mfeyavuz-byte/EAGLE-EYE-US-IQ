@@ -23,7 +23,7 @@ ok(sw && sw === sv, `site sürümü (${sv}) = sw önbellek sürümü (${sw}) —
 // satır ORTASINA konan // yorumu arkasındaki kodu yutar (BIST'te endeks SAT uyarısı her 15 dk gelmişti)
 for (const f of mjs.filter(f => !f.startsWith("test/"))) readFileSync(R + f, "utf8").split("\n").forEach((l, i) => {
   const c = l.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""'), k = c.indexOf("//");
-  if (k > 0 && /\/\/ [^\n]*?(\bconst [A-Za-z_$]+ =|\bif \(|\breturn\b [^\s]|\bawait [A-Za-z_$]+\()/.test(c.slice(k)) && !/https?:$/.test(c.slice(0, k))) ok(false, `${f}:${i + 1} yorum kodu yutuyor olabilir: ${l.trim().slice(0, 120)}`);
+  if (k > 0 && c.slice(0, k).trim() && /\/\/ [^\n]*?(\bconst [A-Za-z_$]+ =|\bif \(|\breturn\b [^\s]|\bawait [A-Za-z_$]+\(|, [A-Za-z_$][\w$]* = [^=]|=> \(|\);\s*$)/.test(c.slice(k)) && !/https?:$/.test(c.slice(0, k))) ok(false, `${f}:${i + 1} yorum kodu yutuyor olabilir: ${l.trim().slice(0, 120)}`);
 });
 // sır sızıntısı: depo herkese açık
 const SECRET = /(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-ant-[A-Za-z0-9-]{20,}|\b\d{9,10}:AA[A-Za-z0-9_-]{30,}|PK[A-Z0-9]{18}\b|"d"\s*:\s*"[A-Za-z0-9_-]{43}")/;

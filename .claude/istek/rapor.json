@@ -1114,7 +1114,8 @@
    "durum": "acik",
    "kabul": 3,
    "commits": [
-    "66e4c89"
+    "66e4c89",
+    "bu"
    ],
    "test": [
     "ani hareket haftalık ATM"
@@ -1129,7 +1130,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "94d5cb0"
    ],
    "test": [
     "grafik işaretçi nokta"

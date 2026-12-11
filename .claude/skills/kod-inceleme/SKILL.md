@@ -116,6 +116,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-11 Opsiyon ölçümünde 21 canlı fikrin hepsi 'dolmadı': `it.tstop` DAKİKA (capStop) iken zaman damgası sanıldı → çıkış < giriş, Alpaca 400. Kural: alan birimini (dk/ms/sn) kaynağında doğrula; ölçümde 0 sonuç = hata say, 'dolmadı' deme.
 
+- 2026-12-11 aniopt uzun ölçüm 30 sn'de çöktü (add is not defined): python ile satır sonuna `// yorum` eklenirken satırın devamı (`, rnd = …, add = …`) yoruma girdi; check.mjs `, ad = ` kalıbını görmüyordu → kalıp genişletildi (yalnız kodlu satırlarda). Kural: otomatik düzenlemede yorumu ayrı satıra yaz; araştırma betiğini push öncesi kuru (sahte anahtar) çalıştır.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).
