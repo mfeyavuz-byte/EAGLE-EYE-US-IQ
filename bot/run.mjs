@@ -15,6 +15,7 @@ import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mj
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
+import { gapShStep } from "./gapsh.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor, favLine } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
 import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername, setMenuApp, setTgSade } from "./telegram.mjs";
@@ -1241,6 +1242,7 @@ export async function main() {
     }
     { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e));
       await researchSummary(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Araştırma özeti]", e?.message || e));
+      await gapShStep(st, nyDate(), P.mins, { wd: P.wd, send: t => sendTG(t, { panel: "karne" }) }).then(s => { if (s) writeMarket({ gapSh: s }); }).catch(e => console.error("[Boşluk gölge]", e?.message || e));   // 🧪 ileri ölçüm, mesaj yok
       await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e));
       await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ixSigStep(st, nyDate()).catch(e => console.error("[Endeks sinyali]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)

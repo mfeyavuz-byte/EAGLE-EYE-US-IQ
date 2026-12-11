@@ -958,12 +958,29 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "22698e6"
    ],
    "test": [
     "ani hareket Telegram günlük tavanı"
    ],
    "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 60,
+   "t": "2026-12-11",
+   "ozet": "Boşluk dolumu gölge (ileri) ölçümü",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "boşluk dolumu gölge kaydı"
+   ],
+   "canli": [
+    "market.gapSh"
+   ],
    "eksik": []
   }
  ]

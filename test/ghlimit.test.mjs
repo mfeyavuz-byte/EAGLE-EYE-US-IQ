@@ -39,3 +39,15 @@ test("ani hareket Telegram günlük tavanı: bugünkü tg kayıtları sayılır,
   const ideas = [...Array(4)].map(() => ({ src: "fast", tg: 1, ts: now - 60e3 })).concat({ src: "fast", tg: 1, ts: y }, { src: "fast", ts: now }, { src: "idx", tg: 1, ts: now });
   assert.equal(FAST.TG_DAY, 5); assert.equal(tgLeft(ideas, now), 1); assert.equal(tgLeft([...ideas, { src: "fast", tg: 1, ts: now }], now), 0); assert.equal(tgLeft(null, now), 5);
 });
+
+import { gapShRow, gapShStats, fmtGapSh, GSH } from "../bot/gapsh.mjs";
+test("boşluk dolumu gölge kaydı: boşluk/kontrol satırı, ters yön değeri, kapı ≥ 30 gün", () => {
+  const day = (d, o, c, v0) => ({ d, pre: [], ses: Array.from({ length: 78 }, (_, i) => ({ open: i ? 100 : o, close: i === 77 ? c : 100, volume: i ? 10 : v0 })) });
+  const days = [...Array(6)].map((_, i) => day(`2026-12-0${i + 1}`, 100, 100, 100)).concat(day("2026-12-10", 104, 102, 500));
+  days[5].ses[77].close = 100;
+  const r = gapShRow(days, "2026-12-10");
+  assert.equal(r[0], "2026-12-10"); assert.equal(r[1], 1); assert.ok(Math.abs(r[2] - (-0.02 - 0.001)) < 1e-6);   // +%4 boşluk, 100 → 102 devam etti: dolum (ters) −%2 − maliyet
+  assert.equal(gapShRow(days, "2026-12-11"), null);
+  const s = gapShStats([["2026-12-10", 1, 0.01], ["2026-12-10", 0, 0]]);
+  assert.equal(s.n, 1); assert.equal(s.ok, false); assert.match(fmtGapSh(s), new RegExp(`kanıt birikiyor \\(${GSH.MIN_N}`));
+});
