@@ -1121,7 +1121,9 @@
     "ani hareket haftalık ATM"
    ],
    "canli": [],
-   "eksik": []
+   "eksik": [
+    "test yok: ani hareket haftalık ATM"
+   ]
   },
   {
    "id": 70,
@@ -1145,10 +1147,25 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "65bf472"
    ],
    "test": [
     "kırılım durum makinesi"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 72,
+   "t": "2026-12-12",
+   "ozet": "Ani hareket kontratı yakın vadeye dönüş (kullanıcı kararı, 22 ay ölçüm)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket yakın vade"
    ],
    "canli": [],
    "eksik": []

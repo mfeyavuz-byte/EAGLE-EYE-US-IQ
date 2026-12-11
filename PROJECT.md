@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — FAST.MIN_DTE 0 · allow0 eski ETF kuralı (kullanıcı kararı)
 - **2026-12-12** — bot/breakout.mjs · research/brk.mjs · pmRetest · tarama/site/hisse/karne
 - **2026-12-11** — satır ortası // ', ad = ' kalıbı
 - **2026-12-11** — circle → non-scaling round-cap line

@@ -17,9 +17,9 @@ test("ani hareket varyant ölçümü: maliyet, vade, strike seçimi, dolum", () 
 import { readFileSync } from "node:fs";
 import { secWarn } from "../bot/run.mjs";
 import { FAST } from "../bot/fast.mjs";
-test("ani hareket haftalık ATM + kamu hizmetleri uyarısı (kullanıcı kararları 12-11)", () => {
+test("ani hareket yakın vade + kamu hizmetleri uyarısı (kullanıcı kararları 12-11/12)", () => {
   const F = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8"), I = readFileSync(new URL("../bot/idx15.mjs", import.meta.url), "utf8");
-  assert.equal(FAST.MIN_DTE, 5); assert.match(F, /allow0 = false;/); assert.match(F, /minDte: FAST\.MIN_DTE/);
+  assert.equal(FAST.MIN_DTE, 0); assert.match(F, /const allow0 = ETFS\.has\(sym\) && \(toCloseMin \?\? 960 - mins\) > 90/); assert.match(F, /minDte: FAST\.MIN_DTE/);
   assert.match(I, /const ex = minD \? exps\.find\(x => x\.d >= minD\)/);
   assert.match(secWarn({ signal: "AL" }, "Utilities"), /Kamu hizmetleri/); assert.equal(secWarn({ signal: "SAT" }, "Utilities"), null); assert.equal(secWarn({ signal: "AL" }, "Energy"), null);
 });
