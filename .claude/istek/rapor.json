@@ -1065,7 +1065,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "a2d73c8"
    ],
    "test": [
     "gece/hacim sınırları"
@@ -1073,6 +1073,21 @@
    "canli": [
     ""
    ],
+   "eksik": []
+  },
+  {
+   "id": 67,
+   "t": "2026-12-11",
+   "ozet": "Opsiyon düzeyinde ölçüm: ani hareket (canlı kontrat) + boşluk dolumu (Alpaca 5 dk opsiyon)",
+   "durum": "acik",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "opsiyon düzeyinde ölçüm"
+   ],
+   "canli": [],
    "eksik": []
   }
  ]

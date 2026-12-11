@@ -78,12 +78,12 @@ export async function dailyBars(symbols, years = 2, startIso = null) {
 // GEÇMİŞ OPSİYON MUMLARI (Şubat 2024'ten beri). symbols: OCC kontrat sembolleri (≤100). Ücretsiz plan "indicative"
 // akışı: işlemler OPRA'dan türetilmiş. Geriye dönük testte kullanılır. 429'da bekleyip tekrar dener.
 // Dönüş: { OCC: [{ d:"YYYY-MM-DD", o, h, l, c, v }] } | null (yetki/ağ hatası)
-export async function optionBars(symbols, start, end) {
+export async function optionBars(symbols, start, end, tf = "1Day") {   // tf: 1Day | 5Min (gün içi ölçüm)
   if (!alpacaEnabled() || !symbols.length) return null;
   const out = {};
   let token = null, pages = 0;
   do {
-    const u = `https://data.alpaca.markets/v1beta1/options/bars?symbols=${encodeURIComponent(symbols.slice(0, 100).join(","))}&timeframe=1Day&start=${start}&end=${end}&limit=10000${token ? "&page_token=" + encodeURIComponent(token) : ""}`;
+    const u = `https://data.alpaca.markets/v1beta1/options/bars?symbols=${encodeURIComponent(symbols.slice(0, 100).join(","))}&timeframe=${tf}&start=${start}&end=${end}&limit=10000${token ? "&page_token=" + encodeURIComponent(token) : ""}`;
     let j = null;
     for (let attempt = 0; attempt < 5; attempt++) {
       const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 20000);
@@ -98,7 +98,7 @@ export async function optionBars(symbols, start, end) {
     if (!j) return null;
     for (const [sym, bars] of Object.entries(j.bars || {})) {
       const arr = out[sym] || (out[sym] = []);
-      for (const b of bars) arr.push({ d: b.t.slice(0, 10), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v });
+      for (const b of bars) arr.push({ d: b.t.slice(0, 10), t: Date.parse(b.t), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v });
     }
     token = j.next_page_token; pages++;
   } while (token && pages < 20);
