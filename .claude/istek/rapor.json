@@ -879,11 +879,26 @@
    "durum": "tamam",
    "kabul": 4,
    "commits": [
-    "bu"
+    "8c0f3ff"
    ],
    "test": [
     "açılış öncesi hareketliler",
     "sabah özeti ⭐ listende"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 55,
+   "t": "2026-12-11",
+   "ozet": "Beklenen hareket (fiyatlanan) ↔ gerçekleşen bilanço karnesi + Takvimde ±%",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "beklenen hareket karnesi"
    ],
    "canli": [],
    "eksik": []

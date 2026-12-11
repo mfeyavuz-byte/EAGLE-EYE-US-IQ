@@ -5,6 +5,7 @@
 // Ayrıca: 🗓️ bilanço haftası listesi (motor AL/SAT) ve hisse sayfası için zincir özeti.
 import { atmStraddle, realizedMoves } from "./earnings.mjs";
 import { pairBoot } from "./gate.mjs";
+import { nyParts } from "../data/market.mjs";
 
 export const OW = { EVERY_MS: 14 * 60e3, TP1: 0.5, TP2: 1.0, SL: -0.5, DTE_WARN: 7, EARN_DAYS: 7, MAX_EARN_SYMS: 40 };
 const dd = d => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
@@ -78,17 +79,44 @@ export async function earnWeek(sigs, today, deps) {
     if (!st) continue;
     const dates = (await deps.reportDates(s.sym).catch(() => [])).filter(d => d < today), mv = realizedMoves(await deps.daily(s.sym).catch(() => []), dates);
     const real = mv.length >= 2 ? mv.reduce((a, b) => a + b, 0) / mv.length : null, implied = st.cost / S;
-    out.push({ sym: s.sym, sig: s.signal, d: ed, S: +S.toFixed(2), exp: new Date(ex * 1e3).toISOString().slice(0, 10), K: st.K, cost: st.cost, implied: +implied.toFixed(4), real: real != null ? +real.toFixed(4) : null, n: mv.length, ratio: real ? +(implied / real).toFixed(2) : null });
+    out.push({ sym: s.sym, sig: s.signal, d: ed, et, S: +S.toFixed(2), exp: new Date(ex * 1e3).toISOString().slice(0, 10), K: st.K, cost: st.cost, implied: +implied.toFixed(4), real: real != null ? +real.toFixed(4) : null, n: mv.length, ratio: real ? +(implied / real).toFixed(2) : null });
   }
   return out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.ratio ?? 9) - (b.ratio ?? 9)));
 }
-export function fmtEarnWeek(rows) {
+export function fmtEarnWeek(rows, em) {
   if (!rows?.length) return null;
   return ["🗓️ BİLANÇO HAFTASI · motorun AL/SAT hisseleri (fiyatlanan hareket vs geçmiş ortalama)", ...rows.map(x =>
     `${x.sig === "SAT" ? "🔴" : "🟢"} ${x.sym} ${dd(x.d)} · fiyatlanan ±%${(x.implied * 100).toFixed(1)}${x.real != null ? ` · geçmiş ort ±%${(x.real * 100).toFixed(1)} (${x.n})` : ""}` +
     `${x.ratio != null ? (x.ratio <= 0.8 ? " · opsiyon UCUZ" : x.ratio >= 1.2 ? " · opsiyon PAHALI" : " · normal") : ""} · ${x.sig === "SAT" ? "PUT" : "CALL"} yönü (straddle ${x.K} ~$${x.cost})`),
-    "Bilanço sonrası oynaklık çöküşü olur: pahalıysa vadeyi bilançodan sonraya uzat ya da bilançoyu bekle."].join("\n");
+    "Bilanço sonrası oynaklık çöküşü olur: pahalıysa vadeyi bilançodan sonraya uzat ya da bilançoyu bekle.", ...(em !== undefined ? [fmtEm(em)] : [])].join("\n");
 }
+
+// 📏 Fiyatlanan ↔ gerçekleşen bilanço hareketi karnesi (ℹ bilgi; yalnız ALIM kararına bağlam: > 1 = opsiyon ucuz kalmış)
+export const EM = { KEEP: 300 };
+// bilanço tepkisi: açılış öncesi (NY < 09:30) → D / D−1 · kapanış sonrası (≥ 16:00) → D+1 / D · saat bilinmiyorsa ikisinin büyüğü · veri yoksa null
+export function emMove(daily, d, et) {
+  const ds = (daily || []).map(r => nyParts(new Date(r.ts)).date), i = ds.indexOf(d); if (i < 1) return null;
+  const h = et ? nyParts(new Date(et * 1e3)).mins : 0, a = Math.abs(daily[i].close / daily[i - 1].close - 1), b = i + 1 < daily.length ? Math.abs(daily[i + 1].close / daily[i].close - 1) : null;
+  return h > 0 && h < 570 ? a : h >= 960 ? b : b == null ? null : Math.max(a, b);
+}
+// her bilançonun OLAYDAN ÖNCEKİ son fiyatlanan hareketi saklanır (sonuçlanmış kayda dokunulmaz)
+export function emRecord(book, rows, today) {
+  for (const r of rows || []) { if (!(r.implied > 0) || r.d < today) continue;
+    const i = book.findIndex(x => x.sym === r.sym && x.d === r.d), e = { sym: r.sym, d: r.d, et: r.et || null, im: r.implied };
+    if (i < 0) book.push(e); else if (book[i].rm == null) book[i] = e; }
+  if (book.length > EM.KEEP) book.splice(0, book.length - EM.KEEP);
+  return book;
+}
+export async function emSettle(book, today, daily) {
+  for (const x of book) if (x.rm == null && x.d < today) { const m = emMove(await daily(x.sym).catch(() => []), x.d, x.et); if (m != null) x.rm = +m.toFixed(4); }
+  return book;
+}
+export function emStats(book) {
+  const a = (book || []).filter(x => x.rm != null && x.im > 0); if (!a.length) return null;
+  const r = a.map(x => x.rm / x.im);
+  return { n: a.length, ratio: +(r.reduce((s, x) => s + x, 0) / r.length).toFixed(2), over: +(a.filter(x => x.rm > x.im).length / a.length).toFixed(2) };
+}
+export const fmtEm = s => (s ? `📏 Fiyatlanan ↔ gerçekleşen: ${s.n} bilanço · gerçekleşen/fiyatlanan ort. ${s.ratio.toFixed(2)} · fiyatlananı aşan %${Math.round(s.over * 100)} (ℹ bilgi · 1'in üstü = opsiyon ucuz kalmış)` : "📏 Fiyatlanan ↔ gerçekleşen karnesi: ilk bilançolar sonuçlanınca dolar.");
 
 // Hisse sayfası zincir özeti: en yakın 2 vade, ATM ± 2 strike, call ve put
 export function chainSnap(chains, S) {

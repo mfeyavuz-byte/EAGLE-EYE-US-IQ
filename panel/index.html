@@ -289,7 +289,7 @@ function render(p) {
       <div class="t" style="margin:6px 0 0"><span>Uyarı yalnız her dönemde sakin piyasa korumayı daha verimli yapıyorsa açılır · haftalık yeniden test</span></div></div>` : "";
   const EW = MK.earnw, ewHtml = `<h2>🗓️ Bilanço haftası</h2>` + (EW?.rows?.length ? `<div class="card">${EW.rows.map(x => `<div class="row"><span class="sym ${x.sig === "SAT" ? "P" : "C"}">${symA(x.sym)}</span><span>${esc(x.d.slice(8, 10) + "." + x.d.slice(5, 7))} · ±%${(x.implied * 100).toFixed(1)}</span><span class="${x.ratio != null && x.ratio <= 0.8 ? "C" : x.ratio >= 1.2 ? "P" : ""}">${x.ratio == null ? "—" : x.ratio <= 0.8 ? "ucuz" : x.ratio >= 1.2 ? "pahalı" : "normal"}</span>
       <span class="sub">fiyatlanan ±%${(x.implied * 100).toFixed(1)}${x.real != null ? ` · geçmiş medyan ±%${((x.med ?? x.real) * 100).toFixed(1)} (${x.n} bilanço)` : ""} · ${x.sig === "SAT" ? "PUT" : "CALL"} yönü · straddle ${x.K} ~$${x.cost}</span></div>`).join("")}
-      <div class="t" style="margin:6px 0 0"><span>Bilanço sonrası oynaklık çöker: pahalıysa vadeyi uzat ya da bilançoyu bekle · ${esc(EW.d)}</span></div></div>` : `<div class="empty">7 gün içinde bilançosu olan AL/SAT hissesi yok ya da liste seansta (~10:30 NY) güncellenir.</div>`);
+      <div class="t" style="margin:6px 0 0"><span>Bilanço sonrası oynaklık çöker: pahalıysa vadeyi uzat ya da bilançoyu bekle · ${esc(EW.d)}</span></div>${emTxt(EW.em)}</div>` : `<div class="empty">7 gün içinde bilançosu olan AL/SAT hissesi yok ya da liste seansta (~10:30 NY) güncellenir.</div>`);
   $("#opsiyon").innerHTML = (O.off ? `<div class="banner">⚠️ Temkin: piyasa risk kapalı (SPY 200 günlük ortalamanın altında + VIX yüksek${MK.reg?.vix ? ` · VIX ${MK.reg.vix}` : ""}) — CALL ve PUT fikirleri birlikte gösteriliyor; kısa vadede stoplara sadık kal.</div>` : "") +
     `<h2>📈 SPY / QQQ canlı grafik</h2><div class="card"><div class="seg" id="ixSeg" style="margin-top:0">${["SPY", "QQQ"].map(x => `<button data-x="${x}" class="${x === IX_SYM ? "on" : ""}">${x}</button>`).join("")}</div>
       <div id="ixHead"></div><div id="ixCh" class="empty">Grafik yükleniyor…</div>
@@ -358,7 +358,8 @@ function render(p) {
     `<div class="card"><div class="t"><span>🔊 Olağandışı hacim (ortalamanın katı)</span></div>${mvRow(mv.vol, x => `${(+x.vp).toFixed(1)}× · ${pct(x.chg)}`)}</div>`;
   const cal = MK.cal || {}, dd = d => d.toLocaleDateString("tr-TR", { weekday: "short", day: "2-digit", month: "2-digit" }), R2 = "grid-template-columns:auto 1fr";
   const evs = (cal.ev || []).map(e => `<div class="row" style="${R2}"><span class="sym">🏛️ ${dd(new Date(e.ts))}</span><span>${esc(e.title)}</span></div>`);
-  const ers = Object.entries(cal.earn || {}).map(([d, l]) => `<div class="row" style="${R2}"><span class="sym">💼 ${dd(new Date(d + "T15:00:00Z"))}</span><span>${l.map(x => esc(x.sym) + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")}</span></div>`);
+  const imOf = (s, d) => MK.earnw?.rows?.find(r => r.sym === s && r.d === d)?.implied;                       // 📏 fiyatlanan hareket (Bilanço haftası satırından)
+  const ers = Object.entries(cal.earn || {}).map(([d, l]) => `<div class="row" style="${R2}"><span class="sym">💼 ${dd(new Date(d + "T15:00:00Z"))}</span><span>${l.map(x => esc(x.sym) + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "") + (imOf(x.sym, d) ? ` <span class="sub" style="display:inline">±%${(imOf(x.sym, d) * 100).toFixed(1)}</span>` : "")).join(" ")}</span></div>`);
   { const EM = MK.emtia || [], pc = v => (v != null ? pct(v) : "—"), dirL = d => (d === "up" ? `<span class="C">▲ yükseliş</span>` : d === "dn" ? `<span class="P">▼ düşüş</span>` : `<span style="color:var(--mut)">● yatay</span>`);
     mk += "<!--§emtia-->" + `<h2>Emtialardan etkilenen hisseler</h2>` + (EM.length ? EM.map(c => `<div class="card"><div class="t"><span><b style="color:var(--tx)">${esc(c.lab)}</b> <span class="tg">${c.ms?.pass ? "✅ ölçüldü" : "ℹ️ bilgi"}</span> · ${esc(c.px)} ${pc(c.d1)} · 5g ${pc(c.w1)} · 1a ${pc(c.m1)}</span>${dirL(c.dir)}</div>` +
       c.stocks.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${LOGO(x.s, "sm")}<a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a>${x.u ? " ⭐" : ""} <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : ""}${x.k != null && x.s !== c.px ? ` · ρ ${(+x.k).toFixed(2)}` : ""}</span></span><span class="kv">${x.sig ? esc(x.sig) : ""}</span><span class="${x.c >= 0 ? "C" : "P"}">${pc(x.c)}</span></div>`).join("") + `</div>`).join("") +
@@ -366,7 +367,7 @@ function render(p) {
   { const NW = MK.news || [];
     mk += "<!--§haber-->" + `<h2>📰 Haberler</h2><p class="note" style="margin-top:-4px">FT · WSJ · Bloomberg · BBC</p>` + (NW.length ? `<div class="card">${NW.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr)"><span><a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--tx);font-weight:600;text-decoration:none">${esc(x.t)}</a><span class="sub" style="display:block">${esc(x.src)} · ${ago(x.ts)}${x.s > 0.2 ? ' · <span class="C">olumlu</span>' : x.s < -0.2 ? ' · <span class="P">olumsuz</span>' : ""}${(x.sy || []).map(y => ` · <a class="sym-l" href="#/h/${esc(y)}">${esc(y)}</a>`).join("")}</span></span></div>`).join("")}</div><p class="note">Yalnız başlık + bağlantı, bilgi amaçlı — motor kararına girmez. 30 dk'da bir.</p>` : `<div class="empty">Başlıklar botun bir sonraki taramasında (≤ 30 dk) gelir.</div>`); }
   mk += "<!--§takvim-->";
-  mk += `<h2>Ekonomik takvim ve bilançolar</h2>` + (evs.length || ers.length ? `<div class="card">${[...evs, ...ers].join("")}<div class="t" style="margin:8px 0 0"><span>↑ açılış öncesi · ↓ kapanış sonrası bilanço</span></div></div>` : `<div class="empty">Bu hafta önemli makro veri ya da büyük bilanço yok.</div>`);
+  mk += `<h2>Ekonomik takvim ve bilançolar</h2>` + (evs.length || ers.length ? `<div class="card">${[...evs, ...ers].join("")}<div class="t" style="margin:8px 0 0"><span>↑ açılış öncesi · ↓ kapanış sonrası bilanço · ±% opsiyonların fiyatladığı hareket</span></div></div>` : `<div class="empty">Bu hafta önemli makro veri ya da büyük bilanço yok.</div>`);
   mk += "<!--§mesaj-->";
   mk += block(feed, "sabah", "Sabah özeti");
   { const MS = mk.split(/<!--§(\w+)-->/), NM = { tema: "Temalar", har: "Hareketliler", emtia: "Emtia", haber: "Haberler", takvim: "Takvim", mesaj: "Sabah özeti" }, parts = [["genel", "Sektörler", MS[0]]];
@@ -1169,6 +1170,8 @@ const extOf = (E, sym) => { const x = E?.s?.[sym], q = TICK?.ext && Date.now() -
 const extLine = e => (e ? `${EXT_ICO[e.k] || ""} ${EXT_NM[e.k] || ""}: $${e.p} ${pct(e.c)} · ${new Date(e.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} · son kapanışa göre · ${e.src}` : "");
 // 🌅 seans dışı: hareketliler kartı (likit evren, $5 üstü) + tema ETF değişimi · ext.json/tick gelince yeniden boyanır
 const XMOV = { N: 8, MIN_P: 5 };
+// 📏 fiyatlanan ↔ gerçekleşen bilanço hareketi karnesi (bot fmtEm ile aynı metin)
+const emTxt = s => `<div class="t" style="margin:4px 0 0"><span>${s ? `📏 Fiyatlanan ↔ gerçekleşen: ${s.n} bilanço · gerçekleşen/fiyatlanan ort. ${s.ratio.toFixed(2)} · fiyatlananı aşan %${Math.round(s.over * 100)} (ℹ bilgi · 1'in üstü = opsiyon ucuz kalmış)` : "📏 Fiyatlanan ↔ gerçekleşen karnesi: ilk bilançolar sonuçlanınca dolar."}</span></div>`;
 function extMovers(E, rows) { const a = [];
   for (const r of rows || []) { const x = extOf(E, r.s); if (x?.c != null && x.p >= XMOV.MIN_P && !isIdx(r)) a.push({ sym: r.s, px: x.p, chg: x.c }); }
   a.sort((x, y) => y.chg - x.chg); return { up: a.slice(0, XMOV.N).filter(x => x.chg > 0), dn: a.slice(-XMOV.N).reverse().filter(x => x.chg < 0) }; }
@@ -1289,7 +1292,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v84";
+const SITE_V = "v85";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

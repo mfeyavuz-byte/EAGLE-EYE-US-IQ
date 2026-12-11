@@ -19,3 +19,21 @@ test("sabah özeti ⭐ listende satırı: en büyük mutlak değişim önce, ver
   assert.equal(favLine(pq, ["NVDA", "TSLA", "X"]), "⭐ Listende: TSLA 95.00 (−%5.0) · NVDA 101.00 (+%1.0)");
   assert.equal(favLine(pq, ["X"]), null); assert.equal(favLine({}, []), null);
 });
+
+import { emMove, emRecord, emStats, fmtEm, fmtEarnWeek } from "../bot/optwatch.mjs";
+test("beklenen hareket karnesi: saat yönü, kayıt, istatistik, takvimde ±%", () => {
+  const D = (d, c) => ({ ts: Date.parse(d + "T20:00:00Z"), close: c });
+  const daily = [D("2026-12-08", 100), D("2026-12-09", 110), D("2026-12-10", 99)];
+  const bmo = Date.parse("2026-12-09T12:00:00Z") / 1e3, amc = Date.parse("2026-12-09T21:05:00Z") / 1e3;
+  assert.ok(Math.abs(emMove(daily, "2026-12-09", bmo) - 0.1) < 1e-9);           // açılış öncesi → D / D−1
+  assert.ok(Math.abs(emMove(daily, "2026-12-09", amc) - 0.1) < 1e-9);           // kapanış sonrası → D+1 / D = 99/110
+  assert.equal(emMove(daily.slice(0, 2), "2026-12-09", amc), null);             // D+1 yok → bekle
+  assert.equal(emMove(daily, "2026-12-08", bmo), null);
+  const b = emRecord([], [{ sym: "A", d: "2026-12-12", implied: 0.05 }, { sym: "B", d: "2026-12-01", implied: 0.05 }], "2026-12-11");
+  assert.equal(b.length, 1); b[0].rm = 0.08; emRecord(b, [{ sym: "A", d: "2026-12-12", implied: 0.09 }], "2026-12-11"); assert.equal(b[0].im, 0.05);   // sonuçlanan değişmez
+  b.push({ sym: "C", d: "2026-12-03", im: 0.1, rm: 0.05 });
+  assert.deepEqual(emStats(b), { n: 2, ratio: 1.05, over: 0.5 });
+  assert.match(fmtEm(emStats(b)), /2 bilanço · gerçekleşen\/fiyatlanan ort\. 1\.05 · fiyatlananı aşan %50/);
+  assert.match(fmtEarnWeek([{ sym: "A", sig: "AL", d: "2026-12-12", implied: 0.05, K: 10, cost: 1 }], null), /ilk bilançolar sonuçlanınca/);
+  assert.match(H, /emTxt\(EW\.em\)/); assert.match(H, /±% opsiyonların fiyatladığı hareket/);
+});

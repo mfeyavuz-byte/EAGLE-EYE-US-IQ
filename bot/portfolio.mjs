@@ -5,7 +5,7 @@ import { fetchDaily, valuationQuotes, optionChain, qualityStats, riskFreeRate } 
 import { alpacaEnabled, liveQuotes } from "../data/alpaca.mjs";
 import { reportDates } from "../data/nasdaq.mjs";
 import { optPaperEnabled, paperBuy, paperClose, paperFill, roundTrips, optRecon, fillStats } from "./optpaper.mjs";
-import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW } from "./optwatch.mjs";
+import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW, emRecord, emSettle, emStats } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
 import { aimRebalance, aimPaperPerf } from "./aimpaper.mjs";
@@ -267,12 +267,14 @@ async function optionsLive(st, today, mins) {
   if (st.hedge?.pass && vixNow > 0 && vixNow < HG.CALM && mins >= 600 && st.hedgeAl !== weekKey(today) && isOn(st.prefs, "koruma")) {
     st.hedgeAl = weekKey(today); await sendTG(fmtHedge(st.hedge, vixNow, null), { panel: "koruma" });
   }
-  if (st.ewDay !== today && mins >= 630 && isOn(st.prefs, "bilhafta")) {
+  if ((st.ewDay !== today || !st.emBook) && mins >= 630 && isOn(st.prefs, "bilhafta")) {   // emBook: 12-11 eklendi (günlük kapı kuralı)
     st.ewDay = today;
     const { readSignals } = await import("./optflow.mjs");
     const rows = await earnWeek(readSignals(), today, { chain: optionChain, reportDates, daily: async s => dailyCache.get(s) || fetchDaily(s) }).catch(e => (console.error("[Bilanço haftası]", e?.message || e), null));
     console.log(`[Bilanço haftası] ${rows ? rows.length + " hisse" : "hesaplanamadı"}`);
-    if (rows) { st.earnW = { ts: Date.now(), d: today, rows }; const t = fmtEarnWeek(rows); if (t) await sendTG(t, { panel: "bilhafta" }); }
+    st.emBook = await emSettle(emRecord(st.emBook || [], rows || [], today), today, async s => dailyCache.get(s) || fetchDaily(s)).catch(() => st.emBook || []);
+    const em = emStats(st.emBook);
+    if (rows) { st.earnW = { ts: Date.now(), d: today, rows, em }; const t = fmtEarnWeek(rows, em); if (t) await sendTG(t, { panel: "bilhafta" }); }
   }
 }
 // 🔔 Model 10: hisse girişten −%8 düştüyse ya da bilançosu 3 gün içindeyse (hisse başına bir kez)
