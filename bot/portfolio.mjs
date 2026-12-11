@@ -184,7 +184,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
         if (!U.length || U.at(-1)[0] !== today) U.push([today, Math.max(0, +acc.long_market_value || 0)]); if (U.length > 130) U.splice(0, U.length - 130);
         const rf = await riskFreeRate().catch(() => 0.04), use = U.reduce((s, x) => s + x[1], 0) / U.length;
         if (h?.equity?.length) { st.paperM = perfMetrics(h.equity, rf, use); st.paperMD = today; } }
-      if (st.paperRD !== today || !st.optRec?.by || Object.values(st.optRec.by).some(g => !g.cum) || !("fill" in st.optRec) || Object.values(st.paperR || {}).some(g => !g.cum)) {   /* yeni alan: ilk turda hesaplansın */                                              // 📒 gerçekleşen defter: günde bir (kendi bayrağı — metrik bayrağına bağlı değil)
+      if (st.paperRD !== today || !st.optRec?.by || Object.values(st.optRec.by).some(g => !g.cum) || st.optRec.fill == null || Object.values(st.paperR || {}).some(g => !g.cum)) {   /* yeni alan: ilk turda hesaplansın */                                              // 📒 gerçekleşen defter: günde bir (kendi bayrağı — metrik bayrağına bağlı değil)
         const od = await closedOrders(st.paper?.start?.d || today);   // sayfalı: tek 500'lük çekiş (eskiden yeniye) yeni emirleri kesiyordu → dolum/karne eşleşmesi eksik
         if (Array.isArray(od)) { st.paperR = modelLedger(od); st.optRec = { ...optRecon(roundTrips(od).trips, st.optKarne || [], ideaBooks?.fast?.ideas || []), fill: fillStats(od) }; st.paperRD = today; } }   // açık K/Z her turda aşağıda
       const aimS = new Set((st.aimPaper?.lots || []).map(l => l.sym)), U0 = modelLedger([], pos, aimS);

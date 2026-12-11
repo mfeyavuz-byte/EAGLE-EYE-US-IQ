@@ -61,7 +61,8 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "8632985"
+    "8632985",
+    "bu"
    ],
    "test": [
     "🚦 paper kapıları + limit giriş"
@@ -661,7 +662,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "canlı teşhis satırı"
@@ -676,7 +677,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "hızlı kuru"
@@ -691,7 +692,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "teslim özeti"
@@ -706,7 +707,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "ani hareket fade"
@@ -721,7 +722,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "vade gölgesi"
@@ -736,7 +737,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "dönüş opsiyon"
@@ -751,7 +752,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "içeriden yedek"
@@ -766,7 +767,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fe92ac0"
    ],
    "test": [
     "1G seans dışı"

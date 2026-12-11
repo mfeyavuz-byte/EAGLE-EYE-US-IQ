@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-11** — optRec.fill null kaldıysa ertesi gün beklenmez
 - **2026-12-11** — cd teşhis satırı · haftalık push teslim özeti · paper kapanmış emirler sayfalı (dolum kaydı) · research/burstfade.mjs (kenar yok) · kısa vade gölgesi (yalnız ölçüm) · içeriden 3 deneme · 1G seans dışı gölge + anlık/gece fiyatı (v79)
 - **2026-12-11** — openinsider aralıklı hata sayfası (HTTP 200, 0 satır) → gün işareti yalnız veri gelince, saatte bir yeniden; boş yanıt listeyi ezmez; site güncel toplu alımların tamamı; istek aracı panel üst düzeyini de okur
 - **2026-12-10** — Kart başlığı grafiğin son noktasıydı; 1H/1A saatlik (15 dk gecikmeli) ve 1G (10 dk) veri canlı fiyatın gerisindeydi → grafiğin sonuna canlı fiyat (bant → tarama · seans dışı ext) eklenir

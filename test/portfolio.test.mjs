@@ -264,4 +264,5 @@ test("paper kapanmış emirler sayfalı: 500'den fazla emirde yeni limit emirler
   const r = await closedOrders("2026-11-01", call);
   assert.equal(r.length, 1203); assert.equal(urls.length, 3); assert.equal(r.at(-1).id, "o1202");
   assert.equal(await closedOrders("2026-11-01", async () => null), null);
+  assert.ok(readFileSync(new URL("../bot/portfolio.mjs", import.meta.url), "utf8").includes("|| st.optRec.fill == null ||"));   // null alan da yeniden hesaplanır
 });

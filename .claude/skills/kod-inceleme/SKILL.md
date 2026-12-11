@@ -106,6 +106,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-11 Kaynak "200 + hata sayfası": openinsider aralıklı "Unable to select tables" döner (HTTP 200) → ayrıştırıcı 0 satır, gün işareti önceden konduğu için o gün tekrar yok, site boş liste. Kural: dış kaynakta 0 satır = başarısız say; işaret/yazım yalnız veri gelince, saatte bir yeniden dene.
 
+- 2026-12-11 Günlük kapıda `!("x" in obj)` yetmez: alan `null` olarak yazılmışsa hesap ertesi güne kalır (paper.rec.fill) → `obj.x == null`.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).
