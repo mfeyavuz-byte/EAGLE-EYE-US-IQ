@@ -1,6 +1,7 @@
 // Kalıcı durum — GitHub Gist (Actions makinesi her run'da sıfırlanır).
 // Okuma BAŞARISIZ ile gerçekten BOŞ ayrımı: başarısızlıkta READ_FAILED → çağıran ASLA yazmaz (bist-bot dersi).
 // Dosyalar: abd_state.json (bot durumu), abd_ivhist.json (IV30 geçmişi — IV rank için).
+import { ghFail } from "./ghlimit.mjs";
 import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 const TOKEN = process.env.GH_GIST_TOKEN || "";
 const ID = process.env.GIST_ID || "";
@@ -60,7 +61,7 @@ export async function saveFiles(files) {
   try {
     const body = { files: Object.fromEntries(Object.entries(files).map(([n, o]) => [n, { content: JSON.stringify(o) }])) };
     const r = await fetch(`https://api.github.com/gists/${ID}`, { method: "PATCH", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!r.ok) console.error("[Gist] yazılamadı", r.status);
+    if (!r.ok) await ghFail("Gist", r);                                      // durum kaydı sınırda da denenir (çift mesaj olmasın)
     return r.ok;
   } catch (e) { console.error("[Gist]", e.message); return false; }
 }

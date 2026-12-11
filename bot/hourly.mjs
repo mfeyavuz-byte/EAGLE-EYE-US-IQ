@@ -1,6 +1,7 @@
 // ⏱ SAATLİK GRAFİK (#31, #35) — site 1H / 1A: her hisse için son 22 seansın saatlik kapanışları 05:00 … 20:00 NY (açılış öncesi + seans + kapanış sonrası).
 // Alpaca 1 saatlik mumunun KAPANIŞI kullanılır: 04:00 mumu → 05:00 … 15:00 mumu → 16:00 kapanış … 19:00 mumu → 20:00. Kaynak SIP (konsolide, 15 dk gecikmeli; iex seans dışını yalnız 08:00–09:30 / 16:00–17:00 verir). Gece seansı (20:00–04:00) yok. Grafik Gist'ine ih_00..ih_31.json (bucketOf ile — site aynı parçayı indirir).
 // Yerel önbellek (RUNNER_TEMP) + yeni makinede yayındaki dosyalardan geri yükleme → her gün yalnız yeni seans çekilir. Yalnız piyasa verisi.
+import { ghFail } from "./ghlimit.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -88,7 +89,7 @@ export async function hourlyStep(st, syms, { force = false, now = Date.now() } =
   const E = Object.entries(files), half = Math.ceil(E.length / 2); let ok = true, size = 0;
   for (const part of [E.slice(0, half), E.slice(half)]) {
     const body = JSON.stringify({ files: Object.fromEntries(part.map(([k, v]) => [k, { content: JSON.stringify(v) }])) }); size += body.length;
-    ok = (await fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(x => x.ok).catch(() => false)) && ok; }
+    ok = (await fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(async x => (x.ok || await ghFail("1S", x), x.ok)).catch(() => false)) && ok; }
   if (ok) { st.ihTs = now; st.ihD = today; st.ihPart = syms.some(x => !has(x) && tried[x] !== today); }
   if (bad.length) console.log(`[1S] Alpaca reddetti: ${bad.slice(0, 20).join(" ")}`);
   { const nd = back.filter(x => !gotB.has(x)).slice(0, 12); const nds = nd.map(x => `${x}(ham ${raw[x]?.[0] ?? "yok"}${raw[x]?.[1] ? " · ilk " + new Date(raw[x][1]).toISOString().slice(0, 16) : ""})`).join(" ");

@@ -910,10 +910,25 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "2a45ce3"
    ],
    "test": [
     "1G hacim çubukları ve gece seansı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 57,
+   "t": "2026-12-11",
+   "ozet": "Gist yazmaları 403 (bot donuk 15:33Z'den beri): teşhis + ortak geri çekilme",
+   "durum": "acik",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "GitHub yazma sınırı"
    ],
    "canli": [],
    "eksik": []

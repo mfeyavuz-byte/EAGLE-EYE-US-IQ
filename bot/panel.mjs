@@ -4,6 +4,7 @@
 // • Süreçler (tarama, 15 dk, ani hareket) aynı makinede ortak JSONL dosyasına EKLER (appendFileSync: çakışma yok);
 //   tek yayıncı (fast.mjs döngüsü) 2 dk'da bir herkese açık AYRI bir Gist'e (PANEL_GIST_ID) panel.json yazar.
 //   Durum Gist'i (GIST_ID) ASLA kullanılmaz: orada hesap ve pozisyon bilgisi var.
+import { ghBlocked, ghFail } from "./ghlimit.mjs";
 import "./net.mjs";                                        // varsayılan ağ zaman aşımı
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -93,21 +94,21 @@ export async function loadPanel() {
   } catch { return null; }
 }
 export async function publishTick(t, px = null) {
-  if (!panelEnabled()) return false;
+  if (!panelEnabled() || ghBlocked()) return false;                          // 🚦 GitHub sınırında tick bekler
   try {
     const r = await fetch(`https://api.github.com/gists/${PID}`, { method: "PATCH", headers: { ...H(), "content-type": "application/json" }, body: JSON.stringify({ files: { [TICK.FILE]: { content: JSON.stringify(t) }, ...(px ? { [TICK.PX_FILE]: { content: JSON.stringify(px) } } : {}) } }) });
-    if (!r.ok) console.error("[tick] yazılamadı", r.status);
+    if (!r.ok) await ghFail("tick", r);
     return r.ok;
   } catch (e) { console.error("[tick]", e?.message || e); return false; }
 }
 // evren fiyatları → { SYM: fiyat } (yalnız son işlem fiyatı; değişim sitede tarama satırının önceki kapanışından)
 export const pxMap = q => Object.fromEntries(Object.entries(q || {}).filter(([, v]) => v?.price > 0).map(([s, v]) => [s, v.price]));
 export async function publishPanel(snap, name = PANEL_FILE) {
-  if (!panelEnabled()) return false;
+  if (!panelEnabled() || ghBlocked()) return false;
   try {
     const r = await fetch(`https://api.github.com/gists/${PID}`, { method: "PATCH", headers: { ...H(), "content-type": "application/json" },
       body: JSON.stringify({ files: sealFiles(name, snap) }) });
-    if (!r.ok) console.error("[panel] yazılamadı", r.status);
+    if (!r.ok) await ghFail("panel", r);
     return r.ok;
   } catch (e) { console.error("[panel]", e?.message || e); return false; }
 }

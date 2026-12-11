@@ -1,6 +1,7 @@
 // 📈 GÜN İÇİ GRAFİK (site "1G") — bugünün 5 dakikalık mumları (kapanış) her hisse için grafik Gist'ine (h_*.json ile aynı yer)
 // 32 parça hâlinde yazılır: ii_00..ii_31.json. Site yalnız açılan hissenin parçasını indirir. Seans içinde ~5 dk'da bir (bot/intra5.mjs),
 // kapanıştan sonra son kez. Yalnız piyasa verisi. Parça seçimi bot/history.mjs bucketOf ile birebir aynı (site de aynısını kullanır).
+import { ghBlocked, ghFail } from "./ghlimit.mjs";
 import { intradayBars } from "../data/alpaca.mjs";
 import { bucketOf, HIST_BUCKETS } from "./history.mjs";
 
@@ -76,12 +77,13 @@ export async function pullExt(syms, from, to, now = Date.now()) {
   return out;
 }
 export async function extIntraWrite(files) {
+  if (ghBlocked()) return false;                                               // 🚦 GitHub sınırında grafik yazımı bekler
   const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
   if (!TOKEN || !PID) return false;
   const H = { Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", "User-Agent": "eagle-eye-intra", "content-type": "application/json" };
   const hr = await histRef(H, PID); if (!hr?.id) return false;
   const body = JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { content: JSON.stringify(v) }])) });
-  return fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(x => x.ok).catch(() => false);
+  return fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(async x => (x.ok || await ghFail("1G seans dışı", x), x.ok)).catch(() => false);
 }
 
 // Grafik Gist'inin kimliği panel Gist'indeki histref.json'dan (araştırma işi yazar)
@@ -95,6 +97,7 @@ export async function histRef(H, PID) {
 
 // syms: tüm evren · t0: bugünün 09:30 NY (ms) · pcOf: dünkü kapanış
 export async function intraPublish(st, syms, t0, d, pcOf, { force = false } = {}) {
+  if (ghBlocked()) return false;                                               // 🚦 GitHub sınırında grafik yazımı bekler
   const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
   if (!TOKEN || !PID || (!force && st.intraTs && Date.now() - st.intraTs < INTRA.EVERY_MS)) return false;
   const H = { Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", "User-Agent": "eagle-eye-intra", "content-type": "application/json" };
@@ -105,7 +108,7 @@ export async function intraPublish(st, syms, t0, d, pcOf, { force = false } = {}
   if (!Object.keys(bars).length) return false;
   const files = encodeIntra(bars, t0, d, pcOf);
   const body = JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { content: JSON.stringify(v) }])) });
-  const ok = await fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(x => x.ok).catch(() => false);
+  const ok = await fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(async x => (x.ok || await ghFail("1G", x), x.ok)).catch(() => false);
   if (ok) st.intraTs = Date.now();
   console.log(`[1G] ${Object.keys(bars).length} hisse · ${ok ? "yazıldı" : "YAZILAMADI"}`);
   return ok;
