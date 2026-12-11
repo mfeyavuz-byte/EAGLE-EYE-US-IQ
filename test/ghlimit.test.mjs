@@ -18,3 +18,17 @@ test("GitHub yazma sınırı: 403 teşhisi, geri çekilme süresi, önemsiz yazm
     assert.equal(ghBlocked(Date.now() + GHL.DEF_MS + 1e3), false);
   } finally { console.error = err; try { unlinkSync(GHL.FILE); } catch {} }
 });
+
+import { ghCount, ghUsage, ghSoft } from "../bot/ghlimit.mjs";
+import { TICK } from "../bot/panel.mjs";
+test("yazma bütçesi sayacı: dakika kovaları, 60 dk pencere, %80'de seyrelme, tick 45 sn", () => {
+  try { unlinkSync(GHL.CNT); } catch {}
+  const t = 1e12;
+  for (let i = 0; i < 3; i++) ghCount("PATCH", t); ghCount("GET", t); ghCount("POST", t - 30 * 60e3); ghCount("PATCH", t - 61 * 60e3);
+  assert.deepEqual(ghUsage(t), { w: 4, r: 1 });                      // 61 dk önceki sayılmaz
+  assert.equal(ghSoft(t), false);
+  for (let i = 0; i < GHL.SOFT; i++) ghCount("PATCH", t);
+  assert.equal(ghSoft(t), true); assert.equal(ghSoft(t + 61 * 60e3), false);
+  assert.equal(TICK.MS, 45e3);
+  try { unlinkSync(GHL.CNT); } catch {}
+});

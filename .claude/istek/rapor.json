@@ -922,15 +922,33 @@
    "id": 57,
    "t": "2026-12-11",
    "ozet": "Gist yazmaları 403 (bot donuk 15:33Z'den beri): teşhis + ortak geri çekilme",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 3,
    "commits": [
+    "70929a3",
     "bu"
    ],
    "test": [
     "GitHub yazma sınırı"
    ],
    "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 58,
+   "t": "2026-12-11",
+   "ozet": "GitHub yazma bütçesi sayacı + tick 45 sn (Gemini denetimi 1-2)",
+   "durum": "acik",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "yazma bütçesi sayacı"
+   ],
+   "canli": [
+    "health.gh"
+   ],
    "eksik": []
   }
  ]

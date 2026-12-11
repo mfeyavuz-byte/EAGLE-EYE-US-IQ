@@ -107,7 +107,7 @@ test("1G 5 dk yenileme: bot ≤5 dk'da bir yazar, site 2 dk önbellek + açık g
 
 test("tick yenileme: bot 30 sn hafif fiyat dosyası, site 15 sn okur, panel yalnız damga değişince", async () => {
   const { TICK, PANEL, pxMap } = await import("../bot/panel.mjs"), { readFileSync } = await import("node:fs"), rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
-  assert.equal(TICK.MS, 30e3); assert.equal(TICK.FILE, "tick.json"); assert.ok(PANEL.PUB_MS <= 180e3);
+  assert.equal(TICK.MS, 45e3); assert.equal(TICK.FILE, "tick.json"); assert.ok(PANEL.PUB_MS <= 180e3);
   assert.deepEqual(pxMap({ A: { price: 10.5 }, B: { price: 0 }, C: null }), { A: 10.5 });
   const f = rd("bot/fast.mjs"), h = rd("panel/index.html");
   assert.ok(f.includes("await tickStep(open)") && f.includes("if (await publishPanel(snap)) panelTs = snap.ts;"));

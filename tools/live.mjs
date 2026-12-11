@@ -23,6 +23,7 @@ sh("git fetch -q origin");
 const head = sh("git rev-parse --short HEAD"), org = sh("git rev-parse --short origin/main"), ahead = sh("git rev-list --count origin/main..HEAD"), live = p.market?.ver?.sha;
 console.log(`Site verisi: ${dk(p.ts)} önce · tarama verisi: ${dk(sc?.ts)} önce (${sc?.n ?? "?"} hisse)`);
 for (const [k, l] of [["run", "tarama 10dk"], ["idx", "15dk plan"], ["fast", "hızlı 30sn"], ["cmd", "komut 20sn"]]) { const h = p.health?.[k]; console.log(`  ${h?.ok === false ? "⚠" : h?.ts ? "✓" : "·"} ${l}: ${h?.ts ? dk(h.ts) + " önce" : "kayıt yok (seans dışı çalışmaz)"}${h?.err ? " · " + h.err : ""}`); }
+{ const g = p.health?.gh; console.log(`  ${g ? (g.w >= 400 ? "⚠" : "✓") + ` GitHub son 60 dk: yazma ${g.w}/500 · okuma ${g.r}` : "· GitHub bütçesi: kayıt yok"}`); }
 console.log(`Bot sürümü ${live || "?"} · origin ${org} · yerel ${head}${+ahead ? ` · ⚠ ${ahead} commit push bekliyor (GitHub Desktop → Push origin)` : ""}${live && org.startsWith(live) ? " ✓ canlı = son kod" : live ? " ⚠ canlı eski kodda (yeni kod ≤2 dk'da yüklenir)" : ""}`);
 const P = p.push; console.log(P ? `Bildirim: ${P.n} cihaz${P.last ? ` · son gönderim ${dk(P.last.ts)} önce ${P.last.res ? P.last.res.map(x => (x.st >= 200 && x.st < 300 ? "✅" : `⚠${x.st}${x.why ? " " + x.why : ""}`)).join(" ") : P.last.ok ? "✅" : "⚠"}` : ""}` : "Bildirim: durum yok (eski bot)");
 { const M0 = p.market || {}, v = M0.veri, ih = M0.ihDiag, e = M0.ext, a = t => (t ? dk(t) : "—");   // 🔎 canlı teşhis (tek satır)

@@ -38,6 +38,7 @@ import { readMarket, seedMarket, writeMarket } from "./pazar.mjs";
 import { zsCtx, zsLiveOf, zsTags, huntStop, spreadOf, fmtZs, ZS_POS } from "../options/zerosum.mjs";
 import { IXQ, lastSession } from "./terminal.mjs";
 import { tapeSyms, buildTape } from "./tape.mjs";
+import { ghSoft, ghUsage } from "./ghlimit.mjs";
 import { beat, readHealth, silence, HEALTH_FILE } from "./health.mjs";
 import { writeFileSync as wfs } from "node:fs";
 import { loadUniverse } from "../spot/scan.mjs";
@@ -397,7 +398,7 @@ export function tickExt(q, k, now, w0) {
 }
 async function tickStep(open) {
   const S = sessionOf(new Date()), { mins, date } = nyParts(), extWin = (S.k === "oncesi" && mins >= TICK.PRE_MIN) || (S.k === "sonrasi" && mins < TICK.POST_MAX);
-  if (!(open || extWin) || !panelEnabled() || !alpacaEnabled() || Date.now() - tickAt < TICK.MS) return false;
+  if (!(open || extWin) || !panelEnabled() || !alpacaEnabled() || Date.now() - tickAt < TICK.MS * (ghSoft() ? 2 : 1)) return false;   // 📊 bütçe %80'de tick seyrelir
   tickAt = Date.now();
   TAPE ||= tapeSyms(loadUniverse());
   if (!open) {                                                               // 🌅/🌆 seans dışı: bant canlı IEX (site ext.json'un üstüne, daha yeniyse)
@@ -453,7 +454,7 @@ async function panelStep(st, book, open) {
   const openIdeas = readOpenLocal().filter(o => o.id && !done[o.id] && o.ts <= now && now - o.ts < 6 * 3600e3);
   TAPE ||= tapeSyms(loadUniverse());                                         // kayan şerit: SPY QQQ GLD SLV + en hacimli 100 (canlı fiyat)
   const tape = alpacaEnabled() ? buildTape(TAPE, await liveQuotes(TAPE).catch(() => ({}))) : null;
-  const health = readHealth();
+  const health = { ...readHealth(), gh: ghUsage() };                    // 📊 son 60 dk GitHub istekleri (cd gösterir)
   const snap = buildSnapshot({ health, tape, push: pushStatus(), feed: readFeed(), internals: readInternals(now, 30 * 60e3), lead: st.lead,
     karne: [book ? fmtIdeaReport({ fast: book }, now) : null, readTaKarne()].filter(Boolean).join("\n\n") || null, paused: book ? pausedList(book.ideas, now) : [], open: openIdeas, recent: recentIdeas(book?.ideas, readTaRecent(), now), market: readMarket(), now });
   snap.audit = numAudit(snap);                                               // 🎬 sayı denetçisi: bozuk sayı yayına girmeden görünür (site Sistem sağlığı)

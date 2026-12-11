@@ -15,7 +15,7 @@ export const PANEL_FEED = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_panel
 export const PANEL_FILE = "panel.json";
 export const PANEL = { KEEP_H: 36, KEEP_CAT_D: 8, MAX: 400, PUB_MS: 180e3, PUB_IDLE_MS: 15 * 60e3 };   // seansta fiyatlar tick.json'da (30 sn) → büyük panel 3 dk'da bir (yeni mesaj beklemeden)
 // ⚡ tick.json: yalnız piyasa fiyatı (bant + evren son işlem fiyatı) · şifresiz (kişisel veri yok) · seansta ~30 sn'de bir
-export const TICK = { MS: 30e3, PX_MS: 60e3, FILE: "tick.json", PX_FILE: "px.json", PRE_MIN: 480, POST_MAX: 1020, EXT_AGE: 30 * 60e3 };   // seans dışı bant: 08:00–09:30 / 16:00–17:00 NY   // tick ~3 KB (bant + damgalar) · px ~40 KB (evren, yalnız yenilenince yazılır, site pxTs değişince iner)
+export const TICK = { MS: 45e3, PX_MS: 60e3, FILE: "tick.json", PX_FILE: "px.json", PRE_MIN: 480, POST_MAX: 1020, EXT_AGE: 30 * 60e3 };   // seans dışı bant: 08:00–09:30 / 16:00–17:00 NY   // tick ~3 KB (bant + damgalar) · px ~40 KB (evren, yalnız yenilenince yazılır, site pxTs değişince iner)
 const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
 export const panelEnabled = () => !!(TOKEN && PID);
 // Formasyon/200 WMA karnesi tarama sürecinin durumunda → yerel dosya; yayıncı (fast.mjs) okuyup panele ekler

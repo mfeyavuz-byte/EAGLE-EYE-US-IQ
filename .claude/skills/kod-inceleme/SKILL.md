@@ -110,6 +110,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-11 Yedek kaynak "yeterli" kararı ham satır sayısıyla verildi: IEX 08:00 öncesi 2973 eski (dünkü) fiyat döndürdü → SIP denenmedi, tazelik süzgeci sonrası 0 → açılış öncesi dosyası 40 dk bayat. Kural: yedeği SÜZGEÇTEN SONRAKİ kullanılabilir sayıyla kabul et.
 
+- 2026-12-11 Tüm gist yazmaları 403 (15:33Z'den itibaren panel + durum + 1G donuk, sağlık 30+ dk eski): yazma kodu yalnız durum kodunu basıyordu → neden (yetki ↔ birincil/ikincil sınır) görülemedi, 403 alan süreçler 30 sn'de bir denemeye devam etti. Kural: her GitHub yazımı `ghFail` (bot/ghlimit.mjs: mesaj + kalan + bekleme kaydı, sınırsa ortak geri çekilme) · yeni yazma kaynağı eklerken (tick, ie, in) saatlik yazma bütçesini hesapla (ikincil sınır ~500/saat, okumalar dahil birincil 5000/saat).
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

@@ -27,3 +27,20 @@ export async function ghFail(tag, r, now = Date.now()) {
   console.error(`[🚦 GitHub sınırı] önemsiz yazmalar ${Math.round(ms / 60e3)} dk bekler`);
   return true;
 }
+
+// 📊 saatlik GitHub API bütçesi: net.mjs her api.github.com isteğini dakika kovasına sayar (aynı runner'daki tüm süreçler, RUNNER_TEMP)
+// ikincil sınır ~500 yazma/saat (hesap başına) · SOFT'ta önemsiz yazmalar seyrelir (tick aralığı 2×)
+Object.assign(GHL, { CNT: join(process.env.RUNNER_TEMP || tmpdir(), "eagle_ghcount.json"), SOFT: 400, HARD: 500 });
+const rdC = () => { try { return JSON.parse(readFileSync(GHL.CNT, "utf8")); } catch { return {}; } };
+export function ghCount(method = "GET", now = Date.now()) {
+  const m = Math.floor(now / 60e3), c = rdC(), w = /^(PATCH|POST|PUT|DELETE)$/i.test(method) ? 0 : 1;
+  for (const k of Object.keys(c)) if (+k < m - 60) delete c[k];
+  (c[m] ||= [0, 0])[w]++;
+  try { writeFileSync(GHL.CNT, JSON.stringify(c)); } catch {}
+}
+export function ghUsage(now = Date.now()) {
+  const m = Math.floor(now / 60e3), c = rdC(); let w = 0, r = 0;
+  for (const [k, v] of Object.entries(c)) if (+k > m - 60) { w += v[0]; r += v[1]; }
+  return { w, r };
+}
+export const ghSoft = (now = Date.now()) => ghUsage(now).w >= GHL.SOFT;
