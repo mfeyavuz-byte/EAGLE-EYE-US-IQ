@@ -90,8 +90,8 @@ if (K.tr) console.log(`ATR iz süren stop: ${p(K.tr.base)} ↔ ${p(K.tr.alt)}`);
 for (const [k, lab] of [["r3", "3R hedef"], ["gs", "Gap dibi stop"], ["mh", "MACD zayıflama çıkışı"]]) if (K.sx?.[k]) console.log(`${lab} (gölge): ${K.sx[k].n} · ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}`);
 console.log(`Erken uyarı (genişlik uyumsuzluğu): ${ewS.y.n} gün ${p(ewS.y.avg)} ↔ ${ewS.n.n} gün ${p(ewS.n.avg)} · plasebo ${p(ewS.pl)} · 3 dönem ${ewS.t3 ?? "—"}${ewS.live ? " ✅" : " ℹ"}`);
 console.log(`Hisse AL ↔ SPY kenar haritası (${AM.n} fikir, aynı tutuş süresi): tümü ${p(AM.all?.d)} [%95: ${p(AM.all?.lo)} … ${p(AM.all?.hi)}]`);
-for (const [k, g] of AM.rows) console.log(`  ${g.ok ? "✅" : g.lo > 0 ? "◐" : g.hi < 0 ? "🔴" : "·"} ${k}: ${g.n} fikir · SPY'a göre ${p(g.d)} [%95: ${p(g.lo)} … ${p(g.hi)}] · p ${g.p}`);
-console.log(`  (${AM.rows.length} grup, BH %10 → ✅ ${AM.rows.filter(([, g]) => g.ok).length} · ◐ = tek başına anlamlı, çoklu deneme düzeltmesinde değil)`);
+for (const [k, g] of AM.rows) console.log(`  ${g.ok ? "✅" : g.lo > 0 ? "◐" : g.hi < 0 ? "🔴" : "·"} ${k}: ${g.n} fikir · SPY'a göre ${p(g.d)} [%95: ${p(g.lo)} … ${p(g.hi)}] · p ${g.p} · dönem ${(g.pd || []).map(v => (v == null ? "·" : v > 0 ? "+" : "−")).join("")}${g.bad ? " · ⛔ dışlama adayı" : ""}`);
+console.log(`  (${AM.rows.length} grup, BH %10 → ✅ ${AM.rows.filter(([, g]) => g.ok).length} · ✅/⛔ = BH + %95 aralık + 3 dönem aynı yön · ◐ = tek başına anlamlı)`);
 console.log(`Dağıtım günü varyantları (bilgi; canlı seçim değişmez): ${DA.map(v => `${v.k}: ${v.y.n} ${p(v.y.avg)} ↔ ${v.n.n} ${p(v.n.avg)} (günlerin %${Math.round(v.rate * 100)}'i)`).join(" · ")}`);
 if (gistEnabled()) {                                                            // sessiz kalma: veri yoksa / yazılamazsa iş KIRMIZI biter (canlıya ulaşmadı → görünür)
   if (COV.nofetch > 0.1 * syms.length) { console.error(`❌ ${COV.nofetch}/${syms.length} hissede veri gelmedi (> %10) — örnek koşudan koşuya değişir, yazılmadı`); process.exit(1); }

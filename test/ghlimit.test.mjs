@@ -58,7 +58,7 @@ test("Hisse AL kenar haritası + dağıtım varyantları: SPY'a göre grup fark�
   const done = [...Array(60)].map((_, i) => ({ sym: i % 2 ? "A" : "B", d: new Date(Date.parse("2026-01-05") + i * 3 * 864e5).toISOString().slice(0, 10), ret: i % 2 ? 0.05 + (i % 7) * 0.001 : -0.02, spyR: 0.01, conf: 50 + i, up200: i % 2 === 1 }));
   const m = edgeMap(done, s => (s === "A" ? "Tech" : "Energy"), pairBoot, bhKeys), up = m.rows.find(([k]) => k === "rejim: SPY 200G üstü")[1], tech = m.rows.find(([k]) => k === "sektor: Tech")[1];
   assert.equal(m.n, 60); assert.equal(up.n, 30); assert.ok(up.lo > 0 && up.ok); assert.ok(tech.ok);
-  assert.ok(m.rows.find(([k]) => k === "rejim: SPY 200G altı")[1].hi < 0); assert.ok(m.rows[0][1].d >= m.rows.at(-1)[1].d);
+  assert.ok(m.rows.find(([k]) => k === "rejim: SPY 200G altı")[1].hi < 0); assert.ok(m.rows.find(([k]) => k === "sektor: Energy")[1].bad); assert.equal(tech.pd.length, 3); assert.ok(tech.t3); assert.ok(m.rows[0][1].d >= m.rows.at(-1)[1].d);
   const spy = [...Array(300)].map((_, j) => ({ close: 100 + j * 0.1, ts: Date.parse("2025-03-01") + j * 864e5 }));
   const da = distAlt(done.map(x => ({ ...x, dr: { dist: 7, ftd: false } })), spy, () => 299, () => ({ dist: 7, ftd: false }), x => x);
   assert.deepEqual(da.map(v => v.k), ["6", "6+50G altı", "7", "7+50G altı", "8", "8+50G altı"]);

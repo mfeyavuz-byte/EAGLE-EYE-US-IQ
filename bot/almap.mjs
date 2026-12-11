@@ -9,13 +9,16 @@ export function edgeMap(done, secOf, pairBoot, bhKeys) {
   const band = x => (x.conf == null || q1 == null ? null : x.conf >= q2 ? "güven üst" : x.conf >= q1 ? "güven orta" : "güven alt");
   const reg = x => (x.up200 == null ? null : x.up200 ? "SPY 200G üstü" : "SPY 200G altı");
   const G = { rejim: reg, sektor: x => secOf(x.sym), guven: band, "rejim×güven": x => (reg(x) && band(x) ? `${reg(x)} · ${band(x)}` : null) };
-  const P = x => ({ d: x.d, a: x.ret, b: x.spyR }), out = [];
+  const P = x => ({ d: x.d, a: x.ret, b: x.spyR }), out = [], ds = ex.map(x => x.d).sort(), t1 = ds[Math.floor(ds.length / 3)], t2 = ds[Math.floor(ds.length * 2 / 3)];
+  // 3 dönem tutarlılığı (tarih üçte birleri): her dönemde SPY'a göre ortalama fark aynı işaretli mi (≥ 5 fikir/dönem)
+  const per = xs => [xs.filter(x => x.d < t1), xs.filter(x => x.d >= t1 && x.d < t2), xs.filter(x => x.d >= t2)].map(a => (a.length >= 5 ? +(a.reduce((s, x) => s + x.ret - x.spyR, 0) / a.length).toFixed(4) : null));
   for (const [gk, f] of Object.entries(G)) for (const k of [...new Set(ex.map(f).filter(Boolean))]) {
     const xs = ex.filter(x => f(x) === k); if (xs.length < AMAP.MIN) continue;
-    const b = pairBoot(xs.map(P)); if (b) out.push([`${gk}: ${k}`, { n: xs.length, ...b }]);
+    const b = pairBoot(xs.map(P)); if (b) { const pd = per(xs); out.push([`${gk}: ${k}`, { n: xs.length, ...b, pd, t3: pd.every(v => v != null && Math.sign(v) === Math.sign(b.d)) }]); }
   }
   const ok = bhKeys(out.map(([k, g]) => [k, g.p]));
-  for (const [k, g] of out) g.ok = ok.has(k) && g.lo > 0;
+  const neg = bhKeys(out.map(([k, g]) => [k, +(1 - g.p).toFixed(4)]));                 // ters yön (SPY'ın gerisinde) için aynı BH
+  for (const [k, g] of out) { g.ok = ok.has(k) && g.lo > 0 && g.t3; g.bad = neg.has(k) && g.hi < 0 && g.t3; }   // filtre adayı: BH + aralık + 3 dönem aynı yön
   out.sort((a, b) => b[1].d - a[1].d);
   return { n: ex.length, q: [q1 ?? null, q2 ?? null], all: pairBoot(ex.map(P)), rows: out };
 }
