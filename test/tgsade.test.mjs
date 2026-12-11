@@ -69,8 +69,12 @@ test("🌙 seans dışı fiyat: seansa ait taze fiyat · son kapanışa göre ·
   assert.match(m, /🌙 Gece seansı — sert hareket\n🟢 NVDA \+%5\.4 → \$140 \(son kapanışa göre\) · ⭐ listende/); assert.ok(!m.includes("TSLA"));   // %2 < eşik
   assert.equal(X.extAlerts(E, w, sent, "d:"), null);                                               // aynı seans tekrar yok
   const run = rd("bot/run.mjs"); assert.ok(run.includes('publishPanel(E, "ext.json")') && run.includes("send: t => sendTG(t, { keep: true })") && !/extStep[\s\S]{0,400}panel: "/.test(run));
-  const html = rd("panel/index.html"), extOf = eval(html.match(/const extOf = ([^\n]+);\n/)[1]);
+  const html = rd("panel/index.html"); let TICK = null; const extOf = eval("(" + html.match(/const extOf = (\(E, sym\) => \{[\s\S]*?\n  return [^\n]+\});\n/)[1] + ")");
   assert.deepEqual(extOf(E, "NVDA"), { p: 140, c: 0.0541, t: E.s.NVDA[2] * 60e3, k: "gece", src: E.src }); assert.equal(extOf(E, "ZZZ"), null);
+  TICK = { ts: Date.now(), k: "gece", ext: { NVDA: [141, E.s.NVDA[2] + 5, 120], ZZZ: [10, E.s.NVDA[2], 9.5] } };   // ⚡ canlı IEX bant: daha yeni → aynı referansa göre
+  assert.equal(extOf(E, "NVDA").p, 141); assert.equal(extOf(E, "NVDA").c, +(141 / (140 / 1.0541) - 1).toFixed(4)); assert.equal(extOf(E, "ZZZ").c, +(10 / 9.5 - 1).toFixed(4));
+  TICK.ext.NVDA[1] = E.s.NVDA[2] - 5; assert.equal(extOf(E, "NVDA").p, 140);                                  // eski tick ext.json'u ezmez
+  TICK = null;
   assert.ok(html.includes("const e = extOn() ? extOf(extFresh(), x.s) : null, P = e ? e.p : x.p") && html.includes('<div id="spExt"') && html.includes("${RAW}/ext.json"));
 });
 
@@ -87,7 +91,7 @@ test("kart canlı fiyat: grafik son noktası liste/bant fiyatı (1G/1H/1A gecikm
 test("1G seans dışı: öncesi/sonrası saatlik + gece fiyatı gölgeli bölgede", async () => {
   const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
   assert.ok(h.includes("async function day1(sym, it)") && h.includes("xs: dy.xs") && h.includes('class="xs"'));
-  assert.ok(h.includes("pre = hp.filter(z => z.t < t0 && nyD(z.t) === it.d), post = hp.filter(z => z.t > t1 + 30 * 60e3 && !(e && z.t >= e.t))"));
+  assert.ok(h.includes("same && E.pre.length ? E.pre.filter(z => z.t < t0) : hp.filter(z => z.t < t0 && nyD(z.t) === it.d)") && h.includes(".filter(z => !(e && z.t >= e.t))"));
   assert.ok(h.includes("const xs = q.map(z => z.t < t0 || z.t > tE)"));                      // seans içi canlı son nokta gölgelenmez
 });
 
@@ -95,8 +99,8 @@ test("1G 5 dk yenileme: bot ≤5 dk'da bir yazar, site 2 dk önbellek + açık g
   const { readFileSync } = await import("node:fs"), rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), { INTRA } = await import("../bot/intraday.mjs");
   assert.ok(INTRA.EVERY_MS <= 300e3 && INTRA.STEP === 300e3);
   const y = rd(".github/workflows/scan.yml"), h = rd("panel/index.html"), r = rd("bot/run.mjs"), i5 = rd("bot/intra5.mjs");
-  assert.ok(y.includes("if [ $(( now - last_intra )) -ge 300 ]; then") && y.includes("timeout 240 node bot/intra5.mjs || true"));
-  assert.ok(r.includes("if (F?.d === today && F.ts > (st.intraTs || 0)) st.intraTs = F.ts;") && i5.includes("eagle_intra.json") && i5.includes("P.mins < 575 || P.mins > 965"));
+  assert.ok(y.includes("if [ $(( now - last_intra )) -ge 300 ]; then") && y.includes("timeout 280 node bot/intra5.mjs || true"));
+  assert.ok(r.includes("if (F?.d === today && F.ts > (st.intraTs || 0)) st.intraTs = F.ts;") && i5.includes("eagle_intra.json") && i5.includes("P.mins >= 575 && P.mins <= 965"));
   assert.ok(h.includes("Math.floor(Date.now() / 120e3)") && h.includes('setInterval(() => { if (location.hash.startsWith("#/h/")) SP_TICK?.(); }, 60e3);'));
   assert.ok(h.includes('if (ov.tick && (box.dataset.sig === sig || busy("#cx") || busy("#mb"))) return;') && h.includes("drawIx(true);"));
 });
@@ -121,4 +125,36 @@ test("seans dışı yedek tazelik: eski IEX fiyatı yeterli sayılmaz, SIP'e ge�
   assert.ok(buildExt({ px: {}, ref: {} }, sip, "oncesi", now, "delayed_sip").n >= EXT.MIN_N);
   const src = readFileSync(new URL("../bot/extpx.mjs", import.meta.url), "utf8");
   assert.ok(src.includes("e = a ? buildExt(Y, a, S.k, now, f) : null") && src.includes("if (e?.n >= EXT.MIN_N) { A = a; srcA = f; break; }"));
+});
+
+test("1G açılış öncesi: 04:00'ten 5 dk ayrıntı, bugünün öncesi dünkü seansın yerine (09:30 boşluk yok)", async () => {
+  const { extSlots, encodeExtIntra } = await import("../bot/intraday.mjs"), { readFileSync } = await import("node:fs");
+  const t0 = Date.parse("2026-12-11T09:00:00Z"), b = i => ({ ts: t0 + i * 300e3, close: 100 + i });
+  assert.deepEqual(extSlots([b(0), b(3)], t0, 66, t0 + 30 * 60e3), [100, 100, 100, 103]);                 // boş 5 dk = önceki kapanış, sondaki boşluk kırpılır
+  assert.deepEqual(extSlots([b(2)], t0, 66, t0 + 30 * 60e3), [0, 0, 102]);                                   // ilk işlemden önce 0
+  assert.deepEqual(extSlots([b(70)], t0, 66, t0 + 900 * 60e3), []);                                          // seans dışı pencere dışı atılır
+  const f = encodeExtIntra({ AAPL: [b(0), b(1)], ZZ: [b(0)] }, {}, "2026-12-11", t0, t0 + 12 * 3600e3, t0 + 20 * 60e3);
+  assert.equal(Object.keys(f).length, 32); const hit = Object.values(f).find(x => x.s.AAPL); assert.deepEqual(hit.s.AAPL, [[100, 101], []]); assert.ok(!Object.values(f).some(x => x.s.ZZ));
+  const h = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8"), i5 = readFileSync(new URL("../bot/intra5.mjs", import.meta.url), "utf8");
+  assert.ok(h.includes("if (ie?.d === today && it?.d !== today && E.pre.length >= 2)") && h.includes("const it = await intraOf(sym), dy = await day1(sym, it);"));
+  assert.ok(i5.includes('preWin = S0.k === "oncesi" || (S0.k === "normal" && P.mins < 600)') && i5.includes("pullExt(syms, t1, t1 + 4 * 3600e3, now)"));
+});
+
+test("seans dışı bant: yalnız bu pencerenin taze IEX işlemi, referans öncesi=dünkü / sonrası=bugünkü kapanış", async () => {
+  const { tickExt } = await import("../bot/fast.mjs"), now = Date.parse("2026-12-11T13:40:00Z"), w0 = Date.parse("2026-12-11T13:00:00Z");
+  const q = { A: { price: 10, ts: now - 60e3, prev: 9, day: 9.5 }, B: { price: 5, ts: now - 11 * 3600e3, prev: 4 }, C: { price: 7, ts: w0 - 60e3, prev: 6 } };
+  assert.deepEqual(tickExt(q, "oncesi", now, w0), { A: [10, Math.round((now - 60e3) / 60e3), 9] });      // B dünkü, C pencere öncesi → yok
+  assert.equal(tickExt(q, "sonrasi", now, w0).A[2], 9.5);
+});
+
+test("ısınma ölçümü + açılış öncesi aralık: ısınmalı kural kapıdan geçmeden canlı değil, aralık bilgi satırı + fikre kayıt", async () => {
+  const { pmRange, fmtPm } = await import("../bot/fast.mjs"), { splitDay, WARM } = await import("../research/warmup.mjs"), { readFileSync } = await import("node:fs");
+  const B = (h, l) => ({ high: h, low: l, close: (h + l) / 2 });
+  assert.equal(pmRange([B(2, 1)]), null);                                                                // < 5 mum → yok
+  const pm = pmRange([B(10, 9), B(11, 9.5), B(10.5, 8.8), B(10, 9.2), B(10.2, 9.9)]); assert.deepEqual(pm, { lo: 8.8, hi: 11 });
+  assert.match(fmtPm(pm, 11.5), /\$8\.80–\$11\.00 · fiyat aralığın üstünde/); assert.match(fmtPm(pm, 10), /aralık içinde/); assert.match(fmtPm(pm, 8), /aralığın altında/);
+  const t = Date.parse("2026-12-10T14:00:00Z"), d = splitDay([{ ts: t - 60 * 60e3 }, { ts: t }, { ts: t + 7 * 3600e3 }]);   // 08:00 · 09:00 · 16:00 (kış, NY = UTC−5)
+  assert.equal(d.pre.length, 2); assert.equal(d.ses.length, 0); assert.equal(WARM.WIN, 20);
+  const f = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8");
+  assert.ok(f.includes("const b = (bars[sym] || []).filter(x => x.ts >= sessStart);") && f.includes("...(pm ? { pmh: +pm.hi.toFixed(2), pml: +pm.lo.toFixed(2) } : {})"));   // dedektör yalnız seans mumu (kural aynı)
 });

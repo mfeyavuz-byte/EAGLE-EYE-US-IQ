@@ -112,7 +112,7 @@ jobs:
             fi
             if [ $(( now - last_intra )) -ge 300 ]; then              # ⏱ 1G grafik (5 dk mumlar) seansta 5 dk'da bir — taramayı beklemez
               last_intra=$now
-              timeout 240 node bot/intra5.mjs || true
+              timeout 280 node bot/intra5.mjs || true
             fi
             if [ $(( now - last_hist )) -ge 3600 ]; then              # saatte bir: kapanış geçmişi yazıldı mı? (zincir halkası kapanıştan önce başladıysa ertesi güne kalmasın)
               last_hist=$now

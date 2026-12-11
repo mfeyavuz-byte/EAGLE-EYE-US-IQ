@@ -815,7 +815,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "39d40f4"
    ],
    "test": [
     "seans dışı yedek tazelik"
@@ -823,6 +823,23 @@
    "canli": [
     "extDiag"
    ],
+   "eksik": []
+  },
+  {
+   "id": 51,
+   "t": "2026-12-11",
+   "ozet": "Seans dışı hızlı bant + 1G açılış öncesi/sonrası 5 dk ayrıntı + sinyal motoru açılış öncesi verisi",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "seans dışı bant",
+    "1G açılış öncesi",
+    "ısınma ölçümü"
+   ],
+   "canli": [],
    "eksik": []
   }
  ]

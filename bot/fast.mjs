@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nyParts, isRegularHours, closeTsOf } from "../data/market.mjs";
+import { nyParts, isRegularHours, closeTsOf, sessionOf } from "../data/market.mjs";
 import { intradayBars, liveQuotes, alpacaEnabled, marketClock } from "../data/alpaca.mjs";
 import { fetchChart, fetchDaily, riskFreeRate } from "../data/yahoo.mjs";
 import { contractIdea, nyTs, IDX, capStop, setSizing } from "./idx15.mjs";
@@ -133,7 +133,10 @@ const saveSt = st => { try { writeFileSync(STATE, JSON.stringify(st)); } catch {
 const cache = { day: null, bars: {}, last: 0 };
 async function barsFor(syms, sessStart, today) {
   if (alpacaEnabled()) {
-    if (cache.day !== today) { cache.day = today; cache.bars = {}; cache.last = 0; }
+    if (cache.day !== today) { cache.day = today; cache.bars = {}; cache.last = 0; cache.pre = {}; cache.preOk = false; }
+    if (!cache.preOk && Date.now() >= sessStart) {                             // 🌅 açılış öncesi 1 dk (SIP, 04:00'ten tam; günde bir) — kural değil, bilgi + ölçüm alanı
+      const pb = await intradayBars(syms, new Date(sessStart - 330 * 60e3).toISOString(), "1Min", { feed: "sip", maxPages: 4 }).catch(() => null);
+      if (pb) { cache.pre = Object.fromEntries(Object.entries(pb).map(([s, a]) => [s, a.filter(x => x.ts < sessStart)])); cache.preOk = Date.now() >= sessStart + 17 * 60e3; } }   // SIP 15 dk gecikmeli → 09:47'ye kadar tamamlanır
     const since = cache.last ? Math.max(sessStart, cache.last - 4 * 60e3) : sessStart;
     const [b, live] = await Promise.all([intradayBars(syms, new Date(since).toISOString(), "1Min").catch(() => null), liveQuotes(syms).catch(() => ({}))]);
     if (b) {
@@ -244,17 +247,17 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const c = await contractIdea({ sym, dir: sig.dir, S: sig.S, stop: sig.stop, target: sig.target, r, today, allow0, timeStop: capStop(30, closeMs, now), mult: g.mult, multTag: g.tag });
     const title = sig.kind === "burst" ? (sig.dir === "C" ? "⚡ Ani yükseliş" : "⚡ Ani düşüş") : (sig.dir === "C" ? "↩️ Dipten dönüş" : "↩️ Tepeden dönüş");
     console.log(`[⚡] ${sym} ${sig.kind} ${sig.dir} · ${sig.why} · ${sig.data}`);
-    const near = fmtNear(nearEvent(opts.ev, now), now);
+    const near = fmtNear(nearEvent(opts.ev, now), now), pm = pmRange(cache.pre?.[sym]);
     const spx = c.pick ? spreadOf(c.pick.bid, c.pick.ask) : null;
     if (spx && !spx.ok) { console.log(`[⚡] ${sym} spread %${(spx.sp * 100).toFixed(1)} > %8 → fikir yok (kesinti)`); st.cd[sym] = now; continue; }
     const zl = zt.filter(k => zlive.has(k));
     const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} AL — ${c.contract}${FAST_INFO || zl.some(k => !ZS_POS.has(k)) ? " · ℹ️ bilgi" : ""}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
-      ...(near ? ["   " + near] : []),
+      ...(near ? ["   " + near] : []), ...(pm ? ["   " + fmtPm(pm, sig.S)] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");
     if (opts.mute ? (console.log(`[⚡] ${sym} gölge (ani hareket kapalı)`), true) : await sendTG(text, { panel: "fikir", keep: true })) {   // ⚡ ani hareket: Telegram'a da (sade modda istisna)
       st.cd[sym] = now; st.n++; sent++;
-      const it = { src: "fast", ...(opts.mute ? { muted: true } : {}), sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
+      const it = { src: "fast", ...(opts.mute ? { muted: true } : {}), ...(pm ? { pmh: +pm.hi.toFixed(2), pml: +pm.lo.toFixed(2) } : {}), sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
         z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}),
         ...(zt.length ? { zs: zt } : {}), ...(spx ? { sp: spx.sp, mid: spx.lim } : {}), ...(hs.near != null ? { avLv: hs.near, avStop: hs.stop } : {}) };
       it.id = ideaId(it);
@@ -382,10 +385,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // WEB PANELİ yayını (bot/panel.mjs): seans içinde 2 dk, dışında 15 dk'da bir. Yeni makinede yerel kayıt boşsa yayındaki panelden doldurulur.
 let pubAt = 0, seeded = false, pubFeedTs = 0, TAPE = null, hcAt = 0, panelTs = 0, tickAt = 0, pxAt = 0, UNI = null;
 // ⚡ seansta ~30 sn'de bir hafif fiyat dosyası: bant (30 sn) + evren fiyatları (60 sn) + son panel damgası (site büyük paneli yalnız değişince indirir)
+// seans dışı pencere: IEX seans dışı işlemi yalnız 08:00–09:30 / 16:00–17:00 NY → bu seansın TAZE işlemi (≤30 dk, pencere içinde) gider; eski fiyat asla
+// 🌅 açılış öncesi aralık (dip–tepe) · bilgi satırı + fikre kayıt (pmh/pml: "aralık dışı" ileride ölçülsün; ölçülmeden kural değil)
+export const pmRange = bars => { const a = (bars || []).filter(x => x.high > 0 && x.low > 0); return a.length >= 5 ? { lo: Math.min(...a.map(x => x.low)), hi: Math.max(...a.map(x => x.high)) } : null; };
+export const fmtPm = (pm, S) => `🌅 Açılış öncesi aralık $${pm.lo.toFixed(2)}–$${pm.hi.toFixed(2)} · fiyat ${S > pm.hi ? "aralığın üstünde" : S < pm.lo ? "aralığın altında" : "aralık içinde"}`;
+export function tickExt(q, k, now, w0) {
+  const out = {};
+  for (const [s, x] of Object.entries(q || {})) { const ref = k === "oncesi" ? x?.prev : x?.day;
+    if (x?.price > 0 && x.ts >= Math.max(w0, now - TICK.EXT_AGE) && x.ts <= now + 60e3) out[s] = [x.price, Math.round(x.ts / 60e3), ref > 0 ? ref : null]; }
+  return out;
+}
 async function tickStep(open) {
-  if (!open || !panelEnabled() || !alpacaEnabled() || Date.now() - tickAt < TICK.MS) return false;
+  const S = sessionOf(new Date()), { mins, date } = nyParts(), extWin = (S.k === "oncesi" && mins >= TICK.PRE_MIN) || (S.k === "sonrasi" && mins < TICK.POST_MAX);
+  if (!(open || extWin) || !panelEnabled() || !alpacaEnabled() || Date.now() - tickAt < TICK.MS) return false;
   tickAt = Date.now();
   TAPE ||= tapeSyms(loadUniverse());
+  if (!open) {                                                               // 🌅/🌆 seans dışı: bant canlı IEX (site ext.json'un üstüne, daha yeniyse)
+    const ext = tickExt(await liveQuotes(TAPE).catch(() => ({})), S.k, Date.now(), nyTs(date, S.k === "oncesi" ? 8 : 16, 0));
+    return Object.keys(ext).length ? publishTick({ ts: Date.now(), pts: panelTs, k: S.k, ext }) : false;
+  }
   const tape = buildTape(TAPE, await liveQuotes(TAPE).catch(() => ({})));
   let px = null;
   if (Date.now() - pxAt >= TICK.PX_MS) { UNI ||= [...new Set(loadUniverse().symbols || [])];

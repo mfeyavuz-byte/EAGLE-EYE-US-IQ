@@ -24,6 +24,49 @@ export function encodeIntra(bars, t0, d, pcOf = () => null, now = Date.now()) {
   return files;
 }
 
+// 🌅🌆 1G SEANS DIŞI AYRINTI: açılış öncesi (04:00–09:30) + kapanış sonrası (16:00–20:00) 5 dk kapanışları → ie_XX.json
+// { d, t0: 04:00, t1: 16:00, step, s: { SYM: [öncesi[], sonrası[]] } } · boş 5 dk = önceki kapanış (ilk işlemden önce 0) · yalnız seans dışı işlemi olan hisseler
+export const IEXT = { PRE_N: 66, POST_N: 48 };
+export function extSlots(arr, base, N, now) {
+  const n = Math.max(0, Math.min(N, Math.floor((now - base) / INTRA.STEP))), c = new Array(n).fill(0);
+  let any = false;
+  for (const b of arr || []) { const i = Math.round((b.ts - base) / INTRA.STEP); if (i >= 0 && i < n && b.close > 0) { c[i] = r(b.close); any = true; } }
+  if (!any) return [];
+  let last = n - 1; while (last > 0 && !c[last]) last--;                            // sondaki boşluk (henüz veri yok) kırpılır
+  for (let i = 1; i <= last; i++) if (!c[i] && c[i - 1]) c[i] = c[i - 1];
+  return c.slice(0, last + 1);
+}
+export function encodeExtIntra(pre, post, d, t0, t1, now = Date.now()) {
+  const files = {}, F = k => (files[k] ||= { d, t0, t1, step: INTRA.STEP, s: {} });
+  for (const sym of new Set([...Object.keys(pre || {}), ...Object.keys(post || {})])) {
+    const P = extSlots(pre?.[sym], t0, IEXT.PRE_N, now), Q = extSlots(post?.[sym], t1, IEXT.POST_N, now);
+    if (P.length < 2 && Q.length < 2) continue;
+    F("ie_" + String(bucketOf(sym)).padStart(2, "0") + ".json").s[sym] = [P, Q];
+  }
+  for (let b = 0; b < HIST_BUCKETS; b++) F("ie_" + String(b).padStart(2, "0") + ".json");
+  return files;
+}
+// seans dışı 5 dk mumlar: SIP (15 dk gecikmeli, 04:00'ten tam) + IEX (son 20 dk, canlı; IEX seans dışı 08–09:30 / 16–17) → [from, to)
+export async function pullExt(syms, from, to, now = Date.now()) {
+  const out = {}, add = (b, live) => { for (const [s, arr] of Object.entries(b || {})) { const m = new Map((out[s] || []).map(x => [x.ts, x]));
+    for (const x of arr) if (x.ts >= from && x.ts < to && (live || !m.has(x.ts))) m.set(x.ts, x); out[s] = [...m.values()].sort((a, c) => a.ts - c.ts); } };
+  for (let i = 0; i < syms.length; i += INTRA.CHUNK) {
+    const ch = syms.slice(i, i + INTRA.CHUNK);
+    add(await intradayBars(ch, new Date(from).toISOString(), "5Min", { feed: "sip", maxPages: 10 }).catch(() => null), false);
+    if (now - 20 * 60e3 < to) add(await intradayBars(ch, new Date(Math.max(from, now - 20 * 60e3)).toISOString(), "5Min").catch(() => null), true);
+  }
+  for (const s of Object.keys(out)) if (!out[s].length) delete out[s];
+  return out;
+}
+export async function extIntraWrite(files) {
+  const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
+  if (!TOKEN || !PID) return false;
+  const H = { Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", "User-Agent": "eagle-eye-intra", "content-type": "application/json" };
+  const hr = await histRef(H, PID); if (!hr?.id) return false;
+  const body = JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { content: JSON.stringify(v) }])) });
+  return fetch(`https://api.github.com/gists/${hr.id}`, { method: "PATCH", headers: H, body }).then(x => x.ok).catch(() => false);
+}
+
 // Grafik Gist'inin kimliği panel Gist'indeki histref.json'dan (araştırma işi yazar)
 let ref = null;
 export async function histRef(H, PID) {

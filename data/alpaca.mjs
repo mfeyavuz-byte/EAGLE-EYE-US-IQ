@@ -24,7 +24,7 @@ const nyDay = ms => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_Yo
 export function snapQuote(s) {
   const p = s?.latestTrade?.p, t = s?.latestTrade?.t;
   const db = s?.dailyBar, prev = db?.c > 0 && db.t && nyDay(Date.parse(db.t)) < nyDay(Date.now()) ? db.c : (s?.prevDailyBar?.c ?? null);
-  return typeof p === "number" && p > 0 ? { price: +p.toFixed(2), ts: Date.parse(t) || null, prev } : null;
+  return typeof p === "number" && p > 0 ? { price: +p.toFixed(2), ts: Date.parse(t) || null, prev, day: db?.c > 0 ? db.c : null } : null;   // day: son günlük mumun kapanışı (kapanış sonrası ref)
 }
 // IEX son işlemi eskiyse (ücretsiz IEX piyasanın ~%2–3'ü: küçük hisse açılışta orada hiç işlem görmeyebilir) → 15 dk gecikmeli konsolide (delayed_sip) daha yeniyse onu al (d: 1)
 export function fillStale(iex, sip, now = Date.now(), maxAge = LIVE_STALE_MS) {
