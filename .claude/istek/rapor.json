@@ -895,10 +895,25 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "63b09b5"
    ],
    "test": [
     "beklenen hareket karnesi"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 56,
+   "t": "2026-12-11",
+   "ozet": "1G 5 dk hacim çubukları + gece seansı (20:00–04:00) çizgisi",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "1G hacim çubukları ve gece seansı"
    ],
    "canli": [],
    "eksik": []

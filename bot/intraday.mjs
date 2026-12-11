@@ -6,6 +6,9 @@ import { bucketOf, HIST_BUCKETS } from "./history.mjs";
 
 export const INTRA = { STEP: 300e3, EVERY_MS: 270e3, CHUNK: 150 };   // seansta ≤5 dk'da bir (bot/intra5.mjs + run.mjs ortak damga)
 const r = x => (x >= 1 ? Math.round(x * 100) / 100 : Math.round(x * 1e4) / 1e4);
+// 📊 5 dk hacim: 100 hisse birimi, 2 anlamlı basamak (dosya küçük kalır; grafik yalnız oran gösterir)
+export const vr = v => { const u = Math.round((v || 0) / 100); if (u < 100) return u; const p = 10 ** (Math.floor(Math.log10(u)) - 1); return Math.round(u / p) * p; };
+export function volSlots(arr, base, n) { const v = new Array(Math.max(0, n)).fill(0); for (const b of arr || []) { const i = Math.round((b.ts - base) / INTRA.STEP); if (i >= 0 && i < n) v[i] = vr(b.volume); } return v; }
 
 // bars: { SYM: [{ ts, close }] } → parça dosyaları { "ii_07.json": { d, t0, step, s: { SYM: { pc, c: [..] } } } }
 export function encodeIntra(bars, t0, d, pcOf = () => null, now = Date.now()) {
@@ -18,7 +21,7 @@ export function encodeIntra(bars, t0, d, pcOf = () => null, now = Date.now()) {
     if (lastIx < 1) continue;
     for (let i = 1; i <= lastIx; i++) if (c[i] == null) c[i] = c[i - 1];               // işlem olmayan 5 dk: önceki kapanış
     const k = "ii_" + String(bucketOf(sym)).padStart(2, "0") + ".json";
-    ((files[k] ||= { d, t0, step: INTRA.STEP, s: {} }).s)[sym] = { pc: pcOf(sym), c: c.slice(0, lastIx + 1) };
+    ((files[k] ||= { d, t0, step: INTRA.STEP, s: {} }).s)[sym] = { pc: pcOf(sym), c: c.slice(0, lastIx + 1), v: volSlots(arr, t0, lastIx + 1) };
   }
   for (let b = 0; b < HIST_BUCKETS; b++) { const k = "ii_" + String(b).padStart(2, "0") + ".json"; files[k] ||= { d, t0, step: INTRA.STEP, s: {} }; }
   return files;
@@ -41,9 +44,23 @@ export function encodeExtIntra(pre, post, d, t0, t1, now = Date.now()) {
   for (const sym of new Set([...Object.keys(pre || {}), ...Object.keys(post || {})])) {
     const P = extSlots(pre?.[sym], t0, IEXT.PRE_N, now), Q = extSlots(post?.[sym], t1, IEXT.POST_N, now);
     if (P.length < 2 && Q.length < 2) continue;
-    F("ie_" + String(bucketOf(sym)).padStart(2, "0") + ".json").s[sym] = [P, Q];
+    F("ie_" + String(bucketOf(sym)).padStart(2, "0") + ".json").s[sym] = [P, Q, volSlots(pre?.[sym], t0, P.length), volSlots(post?.[sym], t1, Q.length)];   // [öncesi, sonrası, öncesi hacim, sonrası hacim]
   }
   for (let b = 0; b < HIST_BUCKETS; b++) F("ie_" + String(b).padStart(2, "0") + ".json");
+  return files;
+}
+// 🌙 GECE SEANSI (20:00–04:00 NY, 23/5): Alpaca overnight anlık fiyatı 5 dk'da bir biriktirilir (geçmiş mum yok) → in_XX.json
+// { dn: gecenin bittiği gün, tn: 20:00 başlangıcı, step, s: { SYM: [kapanışlar] } } · boş 5 dk = önceki fiyat (ilk işlemden önce 0)
+export const INGT = { N: 96 };
+export function nightAdd(C, snap) { for (const [s, x] of Object.entries(snap || {})) { const i = Math.floor((x.t - C.tn) / INTRA.STEP); if (x.p > 0 && i >= 0 && i < INGT.N) (C.s[s] ||= [])[i] = r(x.p); } return C; }
+export function encodeNight(C, now = Date.now()) {
+  const files = {}, F = k => (files[k] ||= { dn: C.dn, tn: C.tn, step: INTRA.STEP, s: {} }), n = Math.max(0, Math.min(INGT.N, Math.floor((now - C.tn) / INTRA.STEP) + 1));
+  for (const [sym, a] of Object.entries(C.s || {})) {
+    const c = Array.from({ length: n }, (_, i) => a[i] || 0); let last = n - 1; while (last > 0 && !c[last]) last--;
+    for (let i = 1; i <= last; i++) if (!c[i] && c[i - 1]) c[i] = c[i - 1];
+    if (c.slice(0, last + 1).filter(Boolean).length >= 2) F("in_" + String(bucketOf(sym)).padStart(2, "0") + ".json").s[sym] = c.slice(0, last + 1);
+  }
+  for (let b = 0; b < HIST_BUCKETS; b++) F("in_" + String(b).padStart(2, "0") + ".json");
   return files;
 }
 // seans dışı 5 dk mumlar: SIP (15 dk gecikmeli, 04:00'ten tam) + IEX (son 20 dk, canlı; IEX seans dışı 08–09:30 / 16–17) → [from, to)

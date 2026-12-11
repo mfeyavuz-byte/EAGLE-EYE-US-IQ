@@ -37,3 +37,16 @@ test("beklenen hareket karnesi: saat yönü, kayıt, istatistik, takvimde ±%", 
   assert.match(fmtEarnWeek([{ sym: "A", sig: "AL", d: "2026-12-12", implied: 0.05, K: 10, cost: 1 }], null), /ilk bilançolar sonuçlanınca/);
   assert.match(H, /emTxt\(EW\.em\)/); assert.match(H, /±% opsiyonların fiyatladığı hareket/);
 });
+
+import { vr, volSlots, nightAdd, encodeNight, INGT } from "../bot/intraday.mjs";
+test("1G hacim çubukları ve gece seansı: hacim sıkıştırma, gece dilimleri, site çizimi", () => {
+  assert.equal(vr(4900), 49); assert.equal(vr(123456), 1200); assert.equal(vr(2.5e6), 25000); assert.equal(vr(0), 0);
+  assert.deepEqual(volSlots([{ ts: 1000 + 300e3, volume: 5000 }], 1000, 3), [0, 50, 0]);
+  const tn = Date.parse("2026-12-11T01:00:00Z"), C = { tn, dn: "2026-12-11", s: {} };   // 20:00 NY
+  nightAdd(C, { AAPL: { p: 200, t: tn + 60e3 }, MSFT: { p: 0, t: tn } });
+  nightAdd(C, { AAPL: { p: 201.5, t: tn + 3 * 300e3 + 5e3 }, X: { p: 5, t: tn - 1 } });
+  const f = encodeNight(C, tn + 3 * 300e3 + 10e3), hit = Object.values(f).find(x => x.s.AAPL);
+  assert.equal(Object.keys(f).length, 32); assert.deepEqual(hit.s.AAPL, [200, 200, 200, 201.5]); assert.equal(hit.tn, tn); assert.equal(hit.dn, "2026-12-11");
+  assert.ok(!Object.values(f).some(x => x.s.MSFT || x.s.X)); assert.equal(INGT.N, 96);
+  assert.match(H, /class="vb"/); assert.match(H, /const ngSer = /); assert.match(H, /ig\?\.dn > it\.d/); assert.match(H, /ig\?\.dn === today \? N\.filter/);
+});

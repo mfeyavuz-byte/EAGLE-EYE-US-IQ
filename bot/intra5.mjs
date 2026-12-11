@@ -2,11 +2,12 @@
 // · seans: bugünün 5 dk mumları → ii_XX.json (sembol listesi + önceki kapanış run.mjs'in RUNNER_TEMP/eagle_intra.json'undan)
 // · 🌅 açılış öncesi (04:05–09:50) + 🌆 kapanış sonrası (16:05–20:10): 5 dk kapanışları → ie_XX.json (çizgi 04:00'ten kesintisiz, 09:30'da boşluk yok)
 import { readFileSync, writeFileSync } from "node:fs";
-import { intraPublish, pullExt, encodeExtIntra, extIntraWrite } from "./intraday.mjs";
+import { intraPublish, pullExt, encodeExtIntra, extIntraWrite, nightAdd, encodeNight, INGT } from "./intraday.mjs";
+import { extSnap } from "../data/alpaca.mjs";
 import { nyParts, nyTs, sessionOf } from "../data/market.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 
-const T = process.env.RUNNER_TEMP || "/tmp", F = T + "/eagle_intra.json", FE = T + "/eagle_ie.json";
+const T = process.env.RUNNER_TEMP || "/tmp", F = T + "/eagle_intra.json", FE = T + "/eagle_ie.json", FN = T + "/eagle_in.json";
 const rd = f => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
 const P = nyParts(new Date()), S0 = sessionOf(new Date()), d = P.date, now = Date.now(), t0 = nyTs(d, 4, 0), tOpen = nyTs(d, 9, 30), t1 = nyTs(d, 16, 0);
 if (process.env.DRY_RUN) { console.log("[1G 5dk] kuru · atlandı"); process.exit(0); }
@@ -22,6 +23,21 @@ if (preWin || postWin) {
   const ok = n ? await extIntraWrite(files) : false;
   try { writeFileSync(FE, JSON.stringify(C)); } catch {}
   console.log(`[1G seans dışı] ${preWin ? "öncesi" : "sonrası"} · ${n} hisse · ${ok ? "yazıldı" : "atlandı"} · ${((Date.now() - t) / 1e3).toFixed(0)} sn`);
+}
+
+// 🌙 gece seansı (20:00–04:00): overnight anlık fiyat → 5 dk dilim · yeni runner'da gecenin önceki kısmı gist'ten (in_XX) geri yüklenir
+if (S0.k === "gece") {
+  const tn = P.mins >= 1200 ? nyTs(d, 20, 0) : nyTs(nyParts(new Date(t0 - 12 * 3600e3)).date, 20, 0), dn = nyParts(new Date(tn + 9 * 3600e3)).date, t = Date.now();
+  let C = rd(FN);
+  if (C?.tn !== tn) { C = { tn, dn, s: {} };
+    const href = await fetch(`https://gist.githubusercontent.com/${process.env.GITHUB_REPOSITORY_OWNER || "mfeyavuz-byte"}/${process.env.PANEL_GIST_ID}/raw/histref.json?t=${t}`).then(x => (x.ok ? x.json() : null)).catch(() => null);
+    if (href?.id) for (let b = 0; b < 32; b++) { const j = await fetch(`https://gist.githubusercontent.com/${href.owner}/${href.id}/raw/in_${String(b).padStart(2, "0")}.json?t=${t}`).then(x => (x.ok ? x.json() : null)).catch(() => null);
+      if (j?.tn === tn) for (const [s, a] of Object.entries(j.s || {})) C.s[s] = a.slice(0, INGT.N); } }
+  const syms = [...new Set([...(loadUniverse().symbols || []), "SPY", "QQQ", "IWM"])];
+  nightAdd(C, await extSnap(syms, "overnight").catch(() => null));
+  const files = encodeNight(C, now), n = Object.values(files).reduce((a, f) => a + Object.keys(f.s).length, 0), ok = n ? await extIntraWrite(files) : false;
+  try { writeFileSync(FN, JSON.stringify(C)); } catch {}
+  console.log(`[1G gece] ${n} hisse · ${ok ? "yazıldı" : "atlandı"} · ${((Date.now() - t) / 1e3).toFixed(0)} sn`);
 }
 
 // seans (09:35–16:05 NY, run.mjs listeyi yazdıktan sonra)

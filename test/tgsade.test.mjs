@@ -134,7 +134,7 @@ test("1G açılış öncesi: 04:00'ten 5 dk ayrıntı, bugünün öncesi dünkü
   assert.deepEqual(extSlots([b(2)], t0, 66, t0 + 30 * 60e3), [0, 0, 102]);                                   // ilk işlemden önce 0
   assert.deepEqual(extSlots([b(70)], t0, 66, t0 + 900 * 60e3), []);                                          // seans dışı pencere dışı atılır
   const f = encodeExtIntra({ AAPL: [b(0), b(1)], ZZ: [b(0)] }, {}, "2026-12-11", t0, t0 + 12 * 3600e3, t0 + 20 * 60e3);
-  assert.equal(Object.keys(f).length, 32); const hit = Object.values(f).find(x => x.s.AAPL); assert.deepEqual(hit.s.AAPL, [[100, 101], []]); assert.ok(!Object.values(f).some(x => x.s.ZZ));
+  assert.equal(Object.keys(f).length, 32); const hit = Object.values(f).find(x => x.s.AAPL); assert.deepEqual(hit.s.AAPL, [[100, 101], [], [0, 0], []]); assert.ok(!Object.values(f).some(x => x.s.ZZ));
   const h = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8"), i5 = readFileSync(new URL("../bot/intra5.mjs", import.meta.url), "utf8");
   assert.ok(h.includes("if (ie?.d === today && it?.d !== today && E.pre.length >= 2)") && h.includes("const it = await intraOf(sym), dy = await day1(sym, it);"));
   assert.ok(i5.includes('preWin = S0.k === "oncesi" || (S0.k === "normal" && P.mins < 600)') && i5.includes("pullExt(syms, t1, t1 + 4 * 3600e3, now)"));

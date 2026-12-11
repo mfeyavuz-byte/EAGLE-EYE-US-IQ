@@ -694,7 +694,7 @@ async function intraOf(sym) {
   const j = await IB[k], h = j?.s?.[sym];
   if (!h?.c?.length) return null;
   const row = SCAN?.rows?.find(x => x.s === sym), pc = h.pc ?? (row?.p > 0 && row.c != null ? row.p / (1 + row.c) : null);
-  return { d: j.d, pc, pts: h.c.map((c, i) => ({ t: j.t0 + i * j.step, c })).filter(x => x.c > 0) };
+  return { d: j.d, pc, pts: h.c.map((c, i) => ({ t: j.t0 + i * j.step, c, v: h.v?.[i] })).filter(x => x.c > 0) };
 }
 // 🌅🌆 1G seans dışı 5 dk ayrıntı (bot/intra5.mjs → ie_XX.json: { d, t0 04:00, t1 16:00, step, s: { SYM: [öncesi[], sonrası[]] } })
 const IEB = {};
@@ -705,15 +705,25 @@ async function ieOf(sym) {
   IEB[k] ||= fetch(HREF.local ? `${HREF.local}ie_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/ie_${b}.json?t=${k.split("|")[1]}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   return IEB[k];
 }
-const ieSer = (j, sym) => { const v = j?.s?.[sym], f = (a, t) => (a || []).map((c, i) => ({ t: t + i * j.step, c })).filter(z => z.c > 0); return v ? { pre: f(v[0], j.t0), post: f(v[1], j.t1) } : { pre: [], post: [] }; };
+const ieSer = (j, sym) => { const v = j?.s?.[sym], f = (a, t, w) => (a || []).map((c, i) => ({ t: t + i * j.step, c, v: w?.[i] })).filter(z => z.c > 0); return v ? { pre: f(v[0], j.t0, v[2]), post: f(v[1], j.t1, v[3]) } : { pre: [], post: [] }; };
+// 🌙 gece seansı 5 dk (bot/intra5.mjs → in_XX.json: { dn: gecenin bittiği gün, tn: 20:00, step, s: { SYM: [kapanışlar] } })
+const INB = {};
+async function inOf(sym) {
+  await hrefReady();
+  if (!((HREF?.id && HREF.owner) || HREF?.local)) return null;
+  const b = String(bucketOf(sym)).padStart(2, "0"), k = b + "|" + Math.floor(Date.now() / 120e3);
+  INB[k] ||= fetch(HREF.local ? `${HREF.local}in_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/in_${b}.json?t=${k.split("|")[1]}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  return INB[k];
+}
+const ngSer = (j, sym) => (j?.s?.[sym] || []).map((c, i) => ({ t: j.tn + i * j.step, c })).filter(z => z.c > 0);
 const nyD = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 // 1G çizgisi: öncesi (5 dk; yoksa saatlik) + seans (5 dk, canlı son nokta) + sonrası (5 dk; yoksa saatlik) + anlık seans dışı/gece fiyatı · xs: seans dışı noktalar (gölge)
 // bugün açılış öncesiyse (bugünün seansı henüz yok) dünkü seans yerine BUGÜNÜN 04:00'ten çizgisi — 09:30'da boşluk olmaz
 async function day1(sym, it) {
-  const S = usState().k, today = nyD(Date.now()), ie = await ieOf(sym).catch(() => null), E = ieSer(ie, sym), L = livePx(sym);
+  const S = usState().k, today = nyD(Date.now()), [ie, ig] = await Promise.all([ieOf(sym).catch(() => null), inOf(sym).catch(() => null)]), E = ieSer(ie, sym), N = ngSer(ig, sym), L = livePx(sym);
   const tail = q => { if (L?.p > 0 && q.length) { if (L.t > q.at(-1).t + 60e3) q.push({ t: L.t, c: L.p }); else if (L.t >= q.at(-1).t - 60e3) q[q.length - 1] = { t: q.at(-1).t, c: L.p }; } return q; };
   if (ie?.d === today && it?.d !== today && E.pre.length >= 2) {
-    const tOpen = ie.t0 + 66 * ie.step, q = tail(E.pre.slice());
+    const tOpen = ie.t0 + 66 * ie.step, q = tail([...(ig?.dn === today ? N.filter(z => z.t < ie.t0) : []), ...E.pre]);   // dün 20:00 gece → 04:00 öncesi → canlı
     const x = extOf(extFresh(), sym), ref = x?.p > 0 && x.c != null ? +(x.p / (1 + x.c)).toFixed(2) : null;   // resmi son kapanış (seans dışı satırıyla aynı referans)
     return { pts: q, xs: q.map(z => z.t < tOpen), base: ref ?? it?.pts?.at(-1)?.c ?? null, dl: "bugün" };
   }
@@ -723,7 +733,8 @@ async function day1(sym, it) {
   const hp = same && E.pre.length && E.post.length ? [] : await hourOf(sym).catch(() => []);
   const pre = same && E.pre.length ? E.pre.filter(z => z.t < t0) : hp.filter(z => z.t < t0 && nyD(z.t) === it.d);
   const post = (same && E.post.length ? E.post.filter(z => z.t > t1) : hp.filter(z => z.t > t1 + 30 * 60e3)).filter(z => !(e && z.t >= e.t));   // açık çubuk kapanış saatiyle etiketli → anlıktan sonrası atılır
-  const ses = S === "on" ? liveTail(sym, it.pts) : it.pts, tE = Math.max(t1, ses.at(-1).t), q = [...pre, ...ses, ...post];
+  const ses = S === "on" ? liveTail(sym, it.pts) : it.pts, tE = Math.max(t1, ses.at(-1).t), ng = ig?.dn > it.d ? N.filter(z => z.t >= t1 + 4 * 3600e3 && !(e && z.t >= e.t)) : [];   // 🌙 seans sonrasının ardından gece (20:00 →)
+  const q = [...pre, ...ses, ...post, ...ng];
   if (e && e.t > q.at(-1).t + 60e3) q.push({ t: e.t, c: e.p });
   const xs = q.map(z => z.t < t0 || z.t > tE);
   return { pts: q, xs: xs.some(Boolean) ? xs : null, base: it.pc, dl: it.d === today ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}` };
@@ -775,6 +786,9 @@ function drawChart(box, head, pts, days, ov = {}) {
   const up = p.at(-1).c >= base, col = up ? "#387744" : "#d54d4d", line = p.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(x.c).toFixed(1)}`).join("");
   const gid = "gf_" + (box.id || "c"), hs = p.length > 1 ? (X(1) - X(0)) / 2 : 0;
   let xsR = "";                                                                   // 🌙 seans dışı (öncesi / sonrası / gece) bölgeleri gölgeli
+  const vm = ov.intra ? Math.max(0, ...p.map(x => x.v || 0)) : 0;                    // 📊 5 dk hacim çubukları (alt şerit, yükselen yeşil / düşen kırmızı, seans dışı soluk)
+  if (vm > 0) for (let i = 0; i < p.length; i++) if (p[i].v > 0) { const h = Math.max(1, (p[i].v / vm) * H * 0.22), w = Math.max(0.6, hs * 1.6);
+    xsR += `<rect class="vb" x="${(X(i) - w / 2).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${i && p[i].c < p[i - 1].c ? "#d54d4d" : "#387744"}" fill-opacity="${ov.xs?.[i] ? ".18" : ".35"}"/>`; }
   if (ov.xs?.length === p.length) for (let i = 0; i < p.length; i++) if (ov.xs[i] && !ov.xs[i - 1]) { let j = i; while (ov.xs[j + 1]) j++;
     const a = Math.max(0, X(i) - hs), b = Math.min(W, X(j) + hs); xsR += `<rect class="xs" x="${a.toFixed(1)}" y="0" width="${Math.max(1, b - a).toFixed(1)}" height="${H}" fill="currentColor" fill-opacity=".07"/>`; }
   box.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up ? "#9bcd9d" : "#e8a3a3"}" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--bg)" stop-opacity="0"/></linearGradient></defs>
@@ -1292,7 +1306,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v85";
+const SITE_V = "v86";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
