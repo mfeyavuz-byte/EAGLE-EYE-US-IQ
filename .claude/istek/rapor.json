@@ -925,8 +925,8 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "70929a3",
-    "bu"
+    "cd3315f",
+    "70929a3"
    ],
    "test": [
     "GitHub yazma sınırı"
@@ -941,7 +941,7 @@
    "durum": "acik",
    "kabul": 2,
    "commits": [
-    "bu"
+    "cd3315f"
    ],
    "test": [
     "yazma bütçesi sayacı"
@@ -949,6 +949,21 @@
    "canli": [
     "health.gh"
    ],
+   "eksik": []
+  },
+  {
+   "id": 59,
+   "t": "2026-12-11",
+   "ozet": "Ani hareket Telegram günlük tavanı 5 (Gemini denetimi)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket Telegram günlük tavanı"
+   ],
+   "canli": [],
    "eksik": []
   }
  ]

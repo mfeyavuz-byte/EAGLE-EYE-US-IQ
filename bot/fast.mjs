@@ -55,9 +55,11 @@ import { SETUPS_FILE, allowedFor, SETUP_LABEL, MEMBERS, modelCheck, INTERNALS_FI
 import { pushOpenLocal, readOpenLocal, ideaId, checkExit, optValue, fmtExit } from "./exits.mjs";
 
 const ETFS = new Set(["SPY", "QQQ", "IWM", "DIA"]);
+// bugün Telegram'a giden ani hareket sayısı → kalan hak (sade modda tavandan sonrası yalnız app: site akışı + telefon bildirimi)
+export const tgLeft = (ideas, now = Date.now()) => { const d = nyParts(new Date(now)).date; return FAST.TG_DAY - (ideas || []).filter(x => x.src === "fast" && x.tg && nyParts(new Date(x.ts)).date === d).length; };
 export const FAST = {
   SYMS: (process.env.FAST_SYMS || "SPY,QQQ,IWM,NVDA,TSLA,AAPL,MSFT,AMZN,META,GOOGL,AMD,AVGO,NFLX,PLTR,COIN,MU").split(",").map(s => s.trim()).filter(Boolean),
-  POLL: 30e3, RUN_MS: 55 * 60e3, COOL_MS: 20 * 60e3, MAX_DAY: 20, PER_POLL: 3,
+  POLL: 30e3, RUN_MS: 55 * 60e3, COOL_MS: 20 * 60e3, MAX_DAY: 20, PER_POLL: 3, TG_DAY: 5,   // TG_DAY: ani hareketin Telegram günlük tavanı (sonrası yalnız site + telefon bildirimi)
   Z_BURST: 3.5, Z_REV: 3, VOL_X: 1.8, MIN_BARS: 20, REV_WIN: 30,
   // Saf V-dönüş kuralı canlı veride (19–25 Kasım, 10 sembol) kaybettirdi (ort. −0.17R; z≥4'te −0.35R) → varsayılan KAPALI.
   // Dönüşler, gün zirvesi/dibinden sonraki ilk 30 dk içinde TERS yöne hacimli patlama olarak yakalanır (patlama: ort. +1.5R).
@@ -256,11 +258,13 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []), ...(pm ? ["   " + fmtPm(pm, sig.S)] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");
-    if (opts.mute ? (console.log(`[⚡] ${sym} gölge (ani hareket kapalı)`), true) : await sendTG(text, { panel: "fikir", keep: true })) {   // ⚡ ani hareket: Telegram'a da (sade modda istisna)
+    const tg = !opts.mute && tgLeft(opts.book?.ideas, now) > 0;                      // 🔕 Gemini denetimi: 3 ölçümde kenar yok → Telegram günde en çok TG_DAY
+    if (opts.mute ? (console.log(`[⚡] ${sym} gölge (ani hareket kapalı)`), true) : await sendTG(text, { panel: "fikir", keep: tg })) {   // ⚡ ani hareket: Telegram'a da (sade modda istisna)
       st.cd[sym] = now; st.n++; sent++;
       const it = { src: "fast", ...(opts.mute ? { muted: true } : {}), ...(pm ? { pmh: +pm.hi.toFixed(2), pml: +pm.lo.toFixed(2) } : {}), sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
         z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}),
         ...(zt.length ? { zs: zt } : {}), ...(spx ? { sp: spx.sp, mid: spx.lim } : {}), ...(hs.near != null ? { avLv: hs.near, avStop: hs.stop } : {}) };
+      if (tg) it.tg = 1;
       it.id = ideaId(it);
       if (it.occ && PAPER_SRC.gunici && !opts.mute) {   // 🚦 gün içi paper kapalı (kanıt yok) — fikir/mesaj sürer
         it.paper = await paperBuy(it.occ, it.prem, it.id, paperQtyM(it.prem, g.mult)).catch(() => null);   // sanal hesapta gerçek emir

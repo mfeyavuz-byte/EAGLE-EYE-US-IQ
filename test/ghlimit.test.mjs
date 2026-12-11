@@ -32,3 +32,10 @@ test("yazma bütçesi sayacı: dakika kovaları, 60 dk pencere, %80'de seyrelme,
   assert.equal(TICK.MS, 45e3);
   try { unlinkSync(GHL.CNT); } catch {}
 });
+
+import { tgLeft, FAST } from "../bot/fast.mjs";
+test("ani hareket Telegram günlük tavanı: bugünkü tg kayıtları sayılır, dün ve gölge sayılmaz", () => {
+  const now = Date.parse("2026-12-11T16:00:00Z"), y = now - 864e5;
+  const ideas = [...Array(4)].map(() => ({ src: "fast", tg: 1, ts: now - 60e3 })).concat({ src: "fast", tg: 1, ts: y }, { src: "fast", ts: now }, { src: "idx", tg: 1, ts: now });
+  assert.equal(FAST.TG_DAY, 5); assert.equal(tgLeft(ideas, now), 1); assert.equal(tgLeft([...ideas, { src: "fast", tg: 1, ts: now }], now), 0); assert.equal(tgLeft(null, now), 5);
+});
