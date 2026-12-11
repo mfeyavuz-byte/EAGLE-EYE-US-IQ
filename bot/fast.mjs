@@ -61,7 +61,7 @@ export const FAST = {
   SYMS: (process.env.FAST_SYMS || "SPY,QQQ,IWM,NVDA,TSLA,AAPL,MSFT,AMZN,META,GOOGL,AMD,AVGO,NFLX,PLTR,COIN,MU").split(",").map(s => s.trim()).filter(Boolean),
   MIN_DTE: 0,   // ani hareket kontratı: 0 = yakın vade (kullanıcı 12-12) · 5 = haftalık ATM
   POLL: 30e3, RUN_MS: 55 * 60e3, COOL_MS: 20 * 60e3, MAX_DAY: 20, PER_POLL: 3, TG_DAY: 5,   // TG_DAY: ani hareketin Telegram günlük tavanı (sonrası yalnız site + telefon bildirimi)
-  Z_BURST: 3.5, Z_REV: 3, VOL_X: 1.8, VOL_Q: 2.26,   // VOL_Q: ⚡ hacim süzgeci (12-12 kullanıcı onayı · #74: 22 ay 600 sinyal, ≥ 2.26× ort +%17 ↔ altı −%6.4, plasebo + 3 dönem + BH geçti) — altı gölge
+  Z_BURST: 3.5, Z_REV: 3, VOL_X: 1.8, VOL_Q: 2.26, VOL_Q2: 3.08,   // VOL_Q: ⚡ hacim süzgeci (12-12 kullanıcı onayı · #74: 22 ay 600 sinyal, ≥ 2.26× ort +%17 ↔ altı −%6.4, plasebo + 3 dönem + BH geçti) — altı gölge
   MIN_BARS: 20, REV_WIN: 30,
   // Saf V-dönüş kuralı canlı veride (19–25 Kasım, 10 sembol) kaybettirdi (ort. −0.17R; z≥4'te −0.35R) → varsayılan KAPALI.
   // Dönüşler, gün zirvesi/dibinden sonraki ilk 30 dk içinde TERS yöne hacimli patlama olarak yakalanır (patlama: ort. +1.5R).
@@ -257,14 +257,14 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const spx = c.pick ? spreadOf(c.pick.bid, c.pick.ask) : null;
     if (spx && !spx.ok) { console.log(`[⚡] ${sym} spread %${(spx.sp * 100).toFixed(1)} > %8 → fikir yok (kesinti)`); st.cd[sym] = now; continue; }
     const zl = zt.filter(k => zlive.has(k)), hv = sig.volX >= FAST.VOL_Q, mute = opts.mute || !hv;   // ⚡ hacim süzgeci: düşük hacim → mesaj yok, gölge kayıt (canlı ölçüm sürer)
-    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} fikri — ${c.contract}${zl.some(k => !ZS_POS.has(k)) || !hv ? " · ℹ️ kanıtsız" : ` · ✅ hacimli ${sig.volX.toFixed(1)}×`}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
+    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} fikri — ${c.contract}${zl.some(k => !ZS_POS.has(k)) || !hv ? " · ℹ️ kanıtsız" : sig.volX >= FAST.VOL_Q2 ? ` · ✅✅ güçlü hacim ${sig.volX.toFixed(1)}×` : ` · ✅ hacimli ${sig.volX.toFixed(1)}×`}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []), ...(pm ? ["   " + fmtPm(pm, sig.S)] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");
     const tg = !mute && tgLeft(opts.book?.ideas, now) > 0;                      // 🔕 Gemini denetimi: 3 ölçümde kenar yok → Telegram günde en çok TG_DAY
     if (mute ? (console.log(`[⚡] ${sym} gölge (${opts.mute ? "ani hareket kapalı" : `hacim ${sig.volX?.toFixed(1) ?? "?"}× < ${FAST.VOL_Q}`})`), true) : await sendTG(text, { panel: "fikir", keep: tg })) {   // ⚡ ani hareket: Telegram'a da (sade modda istisna)
       st.cd[sym] = now; sent++; if (!mute) st.n++;                               // sent: kayıt (gölge dahil, kaydetmek için) · st.n: günlük mesaj sınırı
-      const it = { src: "fast", ...(mute ? { muted: true } : {}), ...(sig.volX != null ? { volX: +sig.volX.toFixed(2) } : {}), ...(pm ? { pmh: +pm.hi.toFixed(2), pml: +pm.lo.toFixed(2) } : {}), sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
+      const it = { src: "fast", ...(mute ? { muted: true } : {}), ...(sig.volX != null ? { volX: +sig.volX.toFixed(2) } : {}), ...(sig.move != null ? { mv: +Math.abs(sig.move).toFixed(4) } : {}),   // VOL_Q2 ≥ 3.08×: #74 A+B+BH geçti · z/hareket% yalnız rastgeleyi geçti (hacmin gölgesi) → kayıt, canlı ölçüm ...(pm ? { pmh: +pm.hi.toFixed(2), pml: +pm.lo.toFixed(2) } : {}), sym, dir: sig.dir, kind: sig.kind, ts: now, S: sig.S, stop: sig.stop, target: sig.target, hor: HORIZON.fast,
         z: Math.abs(sig.z), mult: g.mult, lead: g.leader ?? null, off: await regimeOf(st, now).catch(() => null), tstop: c.timeStop, expClose: c.expClose, ...(c.pick ? { occ: c.pick.sym, K: c.pick.K, exp: c.expD, prem: c.pick.prem, iv: +c.pick.iv.toFixed(4) } : {}),
         ...(zt.length ? { zs: zt } : {}), ...(spx ? { sp: spx.sp, mid: spx.lim } : {}), ...(hs.near != null ? { avLv: hs.near, avStop: hs.stop } : {}) };
       if (tg) it.tg = 1;

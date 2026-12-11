@@ -53,3 +53,8 @@ test("ani hareket hacim süzgeci canlı: düşük hacim gölge, yüksek hacim me
   assert.match(F, /if \(mute \? \(console\.log/); assert.match(F, /if \(!mute\) pushOpenLocal/); assert.match(F, /PAPER_SRC\.gunici && !mute/);
   assert.match(F, /\.\.\.\(mute \? \{ muted: true \} : \{\}\)/);
 });
+
+test("ani hareket güçlü hacim katmanı ≥ 3.08 + hareket kaydı", () => {
+  const F = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8");
+  assert.equal(FAST.VOL_Q2, 3.08); assert.match(F, /sig\.volX >= FAST\.VOL_Q2 \? ` · ✅✅ güçlü hacim/); assert.match(F, /mv: \+Math\.abs\(sig\.move\)/);
+});

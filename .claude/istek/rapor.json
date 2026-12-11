@@ -1222,10 +1222,25 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "cc4ae2a"
    ],
    "test": [
     "ani hareket hacim süzgeci canlı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 77,
+   "t": "2026-12-12",
+   "ozet": "Ani hareket güçlü hacim katmanı (≥3.08×, kapıdan geçti) + z/hareket% canlı kayıt",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket güçlü hacim"
    ],
    "canli": [],
    "eksik": []
