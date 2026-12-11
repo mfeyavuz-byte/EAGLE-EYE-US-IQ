@@ -12,7 +12,9 @@ import { seal, unseal, sealOn, statusOf, SEAL } from "./seal.mjs";
 
 export const PANEL_FEED = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_panel_feed.jsonl");
 export const PANEL_FILE = "panel.json";
-export const PANEL = { KEEP_H: 36, KEEP_CAT_D: 8, MAX: 400, PUB_MS: 60e3, PUB_IDLE_MS: 15 * 60e3 };
+export const PANEL = { KEEP_H: 36, KEEP_CAT_D: 8, MAX: 400, PUB_MS: 180e3, PUB_IDLE_MS: 15 * 60e3 };   // seansta fiyatlar tick.json'da (30 sn) → büyük panel 3 dk'da bir (yeni mesaj beklemeden)
+// ⚡ tick.json: yalnız piyasa fiyatı (bant + evren son işlem fiyatı) · şifresiz (kişisel veri yok) · seansta ~30 sn'de bir
+export const TICK = { MS: 30e3, PX_MS: 60e3, FILE: "tick.json", PX_FILE: "px.json" };   // tick ~3 KB (bant + damgalar) · px ~40 KB (evren, yalnız yenilenince yazılır, site pxTs değişince iner)
 const TOKEN = process.env.GH_GIST_TOKEN || "", PID = process.env.PANEL_GIST_ID || "";
 export const panelEnabled = () => !!(TOKEN && PID);
 // Formasyon/200 WMA karnesi tarama sürecinin durumunda → yerel dosya; yayıncı (fast.mjs) okuyup panele ekler
@@ -90,6 +92,16 @@ export async function loadPanel() {
     return unseal(JSON.parse(txt));                                         // şifreliyse PANEL_KEY ile çözülür
   } catch { return null; }
 }
+export async function publishTick(t, px = null) {
+  if (!panelEnabled()) return false;
+  try {
+    const r = await fetch(`https://api.github.com/gists/${PID}`, { method: "PATCH", headers: { ...H(), "content-type": "application/json" }, body: JSON.stringify({ files: { [TICK.FILE]: { content: JSON.stringify(t) }, ...(px ? { [TICK.PX_FILE]: { content: JSON.stringify(px) } } : {}) } }) });
+    if (!r.ok) console.error("[tick] yazılamadı", r.status);
+    return r.ok;
+  } catch (e) { console.error("[tick]", e?.message || e); return false; }
+}
+// evren fiyatları → { SYM: fiyat } (yalnız son işlem fiyatı; değişim sitede tarama satırının önceki kapanışından)
+export const pxMap = q => Object.fromEntries(Object.entries(q || {}).filter(([, v]) => v?.price > 0).map(([s, v]) => [s, v.price]));
 export async function publishPanel(snap, name = PANEL_FILE) {
   if (!panelEnabled()) return false;
   try {

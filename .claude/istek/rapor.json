@@ -782,12 +782,29 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "5c3ee40"
    ],
    "test": [
     "1G 5 dk yenileme"
    ],
    "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 49,
+   "t": "2026-12-11",
+   "ozet": "Hafif fiyat dosyası (tick.json) ~30 sn yenileme",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "tick yenileme"
+   ],
+   "canli": [
+    "tick"
+   ],
    "eksik": []
   }
  ]

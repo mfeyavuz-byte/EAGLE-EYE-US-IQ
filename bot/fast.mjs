@@ -43,7 +43,7 @@ import { writeFileSync as wfs } from "node:fs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { pushStatus } from "./webpush.mjs";
 import { numAudit } from "./video.mjs";
-import { panelEnabled, PANEL, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
+import { panelEnabled, PANEL, TICK, readFeed, seedFeed, loadPanel, buildSnapshot, publishPanel, publishTick, pxMap, readTaKarne, readTaRecent, recentIdeas } from "./panel.mjs";
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
 import { paperBuy, paperClose, warnPaperFail, paperQty, PAPER_SRC } from "./optpaper.mjs";
@@ -380,7 +380,19 @@ function upCount(mem, ts) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // WEB PANELİ yayını (bot/panel.mjs): seans içinde 2 dk, dışında 15 dk'da bir. Yeni makinede yerel kayıt boşsa yayındaki panelden doldurulur.
-let pubAt = 0, seeded = false, pubFeedTs = 0, TAPE = null, hcAt = 0;
+let pubAt = 0, seeded = false, pubFeedTs = 0, TAPE = null, hcAt = 0, panelTs = 0, tickAt = 0, pxAt = 0, UNI = null;
+// ⚡ seansta ~30 sn'de bir hafif fiyat dosyası: bant (30 sn) + evren fiyatları (60 sn) + son panel damgası (site büyük paneli yalnız değişince indirir)
+async function tickStep(open) {
+  if (!open || !panelEnabled() || !alpacaEnabled() || Date.now() - tickAt < TICK.MS) return false;
+  tickAt = Date.now();
+  TAPE ||= tapeSyms(loadUniverse());
+  const tape = buildTape(TAPE, await liveQuotes(TAPE).catch(() => ({})));
+  let px = null;
+  if (Date.now() - pxAt >= TICK.PX_MS) { UNI ||= [...new Set(loadUniverse().symbols || [])];
+    const m = pxMap(await liveQuotes(UNI).catch(() => null)); if (Object.keys(m).length) { pxAt = Date.now(); px = { ts: pxAt, px: m }; } }
+  if (!tape.length && !px) return false;
+  return publishTick({ ts: Date.now(), pts: panelTs, tape, ...(pxAt ? { pxTs: pxAt } : {}) }, px);
+}
 // 🩺 Susan iş denetimi (5 dk'da bir): tarama 30 dk / 15 dk plan (seansta) 25 dk susarsa ya da hata verirse Telegram'a (her biri 2 saatte en çok 1)
 async function healthStep(open) {
   if (Date.now() - hcAt < 5 * 60e3) return; hcAt = Date.now();
@@ -428,7 +440,7 @@ async function panelStep(st, book, open) {
     karne: [book ? fmtIdeaReport({ fast: book }, now) : null, readTaKarne()].filter(Boolean).join("\n\n") || null, paused: book ? pausedList(book.ideas, now) : [], open: openIdeas, recent: recentIdeas(book?.ideas, readTaRecent(), now), market: readMarket(), now });
   snap.audit = numAudit(snap);                                               // 🎬 sayı denetçisi: bozuk sayı yayına girmeden görünür (site Sistem sağlığı)
   if (snap.audit.length) console.error("[Sayı denetimi]", snap.audit.join(" · "));
-  await publishPanel(snap);
+  if (await publishPanel(snap)) panelTs = snap.ts;
 }
 // Uzun yaşayan döngü: ~55 dk çalışır, sonra çıkar (iş akışı yeniden başlatır). FAST_ONCE=1 → tek tarama (test).
 async function main() {
@@ -466,6 +478,7 @@ async function main() {
       }
       else if (once) console.log("[⚡] seans dışı.");
       await panelStep(st, book, open).catch(e => console.error("[panel]", e?.message || e));
+      await tickStep(open).catch(e => console.error("[tick]", e?.message || e));
       beat("fast"); await healthStep(open).catch(() => {});
       if ((open || process.env.FORCE === "1") && isOn(prefs, "cikis")) {
         if (await monitorExits(st, book, Date.now(), toClose).catch(e => { console.error("[çıkış]", e?.message || e); return 0; }) && book) await saveFiles({ [IDEA_FILES.fast]: book });
