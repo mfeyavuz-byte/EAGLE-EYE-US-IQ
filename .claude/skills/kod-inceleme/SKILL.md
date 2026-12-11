@@ -114,6 +114,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-11 '⚠️ BOT 46 DK ÇALIŞMADI' yanlış alarmı: boşluk ölçümü yalnız gist'teki st.lastRunTs'e bakıyordu → GitHub yazamayınca (403) bot çalışırken 'durdu' dendi. Kural: sağlık/boşluk kararı tek kaynağa dayanmaz; yazma hatası ↔ süreç durması ayrılır (chainAlive: Actions geçmişi).
 
+- 2026-12-11 Opsiyon ölçümünde 21 canlı fikrin hepsi 'dolmadı': `it.tstop` DAKİKA (capStop) iken zaman damgası sanıldı → çıkış < giriş, Alpaca 400. Kural: alan birimini (dk/ms/sn) kaynağında doğrula; ölçümde 0 sonuç = hata say, 'dolmadı' deme.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

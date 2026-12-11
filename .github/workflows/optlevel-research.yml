@@ -3,6 +3,10 @@ name: Opsiyon düzeyinde ölçüm
 # Ani hareket (canlı fikirlerin gerçek kontratı) + boşluk dolumu: Alpaca 5 dk opsiyon mumlarıyla prim getirisi (fark + komisyon dahil). Yalnız rapor.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "A = yalnız ani hareket"
+        default: ""
 
 jobs:
   research:
@@ -19,6 +23,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          OL_ONLY: ${{ inputs.only }}
         run: |
           set -o pipefail
           node research/optlevel.mjs | tee out.txt

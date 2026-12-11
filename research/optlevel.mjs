@@ -32,6 +32,8 @@ async function atmDay(sym, d, dir, S, t0, t1) {
   }
   return { miss: 1 };
 }
+// fikrin çıkış anı: tstop DAKİKA (capStop), zaman damgası değil · ufuk 30 dk
+export const ideaEnd = it => it.ts + Math.min(HORIZON.fast, it.tstop > 0 ? it.tstop : HORIZON.fast) * 60e3;
 const am = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0), pc = x => (x * 100).toFixed(1) + "%";
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -41,13 +43,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const book = (await loadFiles([IDEA_FILES.fast]).catch(() => ({})))[IDEA_FILES.fast] || {}, ideas = (book.ideas || []).filter(x => x.occ && x.ts && x.ts < Date.now() - 3600e3);
   const A = [], A0 = [], A5 = [], U = []; let am_ = 0;
   for (const it of ideas) {
-    const t1 = Math.min(it.ts + HORIZON.fast * 60e3, it.tstop || Infinity), ob = await optionBars([it.occ], new Date(it.ts - 600e3).toISOString(), new Date(t1 + 600e3).toISOString(), "5Min");
+    const t1 = ideaEnd(it), ob = await optionBars([it.occ], new Date(it.ts - 600e3).toISOString(), new Date(t1 + 600e3).toISOString(), "5Min");
     const f = ob && fillExit(ob[it.occ], it.ts, t1); if (!f) { am_++; continue; }
     A.push(optRet(f.en, f.ex)); A0.push(optRet(f.en, f.ex, 0)); A5.push(optRet(f.en, f.ex, 0.05));
     if (it.ret != null) U.push(it.ret);
   }
   console.log(`A) Ani hareket (canlı ${ideas.length} fikir, kontrat kayıtlı): ölçülen ${A.length} · dolmadı ${am_}`);
   if (A.length) console.log(`   opsiyon ort ${pc(am(A))} (maliyetsiz ${pc(am(A0))}, geniş fark ${pc(am(A5))}) · isabet %${Math.round(A.filter(x => x > 0).length / A.length * 100)} · medyan ${pc([...A].sort((a, b) => a - b)[A.length >> 1])}${U.length ? ` · karnedeki dayanak/R ort ${am(U).toFixed(2)}` : ""}`);
+  if (process.env.OL_ONLY === "A") process.exit(A.length ? 0 : 1);
   // B) boşluk dolumu opsiyonla
   const SYMS = process.env.OL_SYMS?.split(",") || JSON.parse(readFileSync(new URL("../spot/tape.json", import.meta.url))).symbols, rnd = rng(5);
   const rows = [], miss = [0, 0], err = [0]; let nE = 0, nC = 0;
