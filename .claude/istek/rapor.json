@@ -832,12 +832,27 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "2160291"
    ],
    "test": [
     "seans dışı bant",
     "1G açılış öncesi",
     "ısınma ölçümü"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 52,
+   "t": "2026-12-11",
+   "ozet": "Açılış öncesi kırılım + hacimli boşluk ölçümü, dS karnesi",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "açılış öncesi kırılım ölçümü"
    ],
    "canli": [],
    "eksik": []
