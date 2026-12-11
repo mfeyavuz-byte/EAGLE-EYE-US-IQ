@@ -90,3 +90,13 @@ test("1G seans dışı: öncesi/sonrası saatlik + gece fiyatı gölgeli bölged
   assert.ok(h.includes("pre = hp.filter(z => z.t < t0 && nyD(z.t) === it.d), post = hp.filter(z => z.t > t1 + 30 * 60e3 && !(e && z.t >= e.t))"));
   assert.ok(h.includes("const xs = q.map(z => z.t < t0 || z.t > tE)"));                      // seans içi canlı son nokta gölgelenmez
 });
+
+test("1G 5 dk yenileme: bot ≤5 dk'da bir yazar, site 2 dk önbellek + açık grafik kendiliğinden (ölçüm bozulmaz)", async () => {
+  const { readFileSync } = await import("node:fs"), rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), { INTRA } = await import("../bot/intraday.mjs");
+  assert.ok(INTRA.EVERY_MS <= 300e3 && INTRA.STEP === 300e3);
+  const y = rd(".github/workflows/scan.yml"), h = rd("panel/index.html"), r = rd("bot/run.mjs"), i5 = rd("bot/intra5.mjs");
+  assert.ok(y.includes("if [ $(( now - last_intra )) -ge 300 ]; then") && y.includes("timeout 240 node bot/intra5.mjs || true"));
+  assert.ok(r.includes("if (F?.d === today && F.ts > (st.intraTs || 0)) st.intraTs = F.ts;") && i5.includes("eagle_intra.json") && i5.includes("P.mins < 575 || P.mins > 965"));
+  assert.ok(h.includes("Math.floor(Date.now() / 120e3)") && h.includes('setInterval(() => { if (location.hash.startsWith("#/h/")) SP_TICK?.(); }, 60e3);'));
+  assert.ok(h.includes('if (ov.tick && (box.dataset.sig === sig || busy("#cx") || busy("#mb"))) return;') && h.includes("drawIx(true);"));
+});

@@ -1,10 +1,10 @@
 // 📈 GÜN İÇİ GRAFİK (site "1G") — bugünün 5 dakikalık mumları (kapanış) her hisse için grafik Gist'ine (h_*.json ile aynı yer)
-// 32 parça hâlinde yazılır: ii_00..ii_31.json. Site yalnız açılan hissenin parçasını indirir. Seans içinde ~10 dk'da bir,
+// 32 parça hâlinde yazılır: ii_00..ii_31.json. Site yalnız açılan hissenin parçasını indirir. Seans içinde ~5 dk'da bir (bot/intra5.mjs),
 // kapanıştan sonra son kez. Yalnız piyasa verisi. Parça seçimi bot/history.mjs bucketOf ile birebir aynı (site de aynısını kullanır).
 import { intradayBars } from "../data/alpaca.mjs";
 import { bucketOf, HIST_BUCKETS } from "./history.mjs";
 
-export const INTRA = { STEP: 300e3, EVERY_MS: 9 * 60e3, CHUNK: 150 };
+export const INTRA = { STEP: 300e3, EVERY_MS: 270e3, CHUNK: 150 };   // seansta ≤5 dk'da bir (bot/intra5.mjs + run.mjs ortak damga)
 const r = x => (x >= 1 ? Math.round(x * 100) / 100 : Math.round(x * 1e4) / 1e4);
 
 // bars: { SYM: [{ ts, close }] } → parça dosyaları { "ii_07.json": { d, t0, step, s: { SYM: { pc, c: [..] } } } }

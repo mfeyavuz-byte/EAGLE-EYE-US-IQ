@@ -61,8 +61,8 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "8632985",
-    "bu"
+    "97a966e",
+    "8632985"
    ],
    "test": [
     "🚦 paper kapıları + limit giriş"
@@ -771,6 +771,21 @@
    ],
    "test": [
     "1G seans dışı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 48,
+   "t": "2026-12-11",
+   "ozet": "1G grafik 5 dk'da bir güncellenir (site + app)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "1G 5 dk yenileme"
    ],
    "canli": [],
    "eksik": []

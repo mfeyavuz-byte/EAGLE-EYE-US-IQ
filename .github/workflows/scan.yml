@@ -95,7 +95,7 @@ jobs:
           ( while :; do timeout 3600 node bot/fast.mjs; sleep 10; done ) &
           FAST_PID=$!
           trap 'kill $FAST_PID 2>/dev/null; pkill -f "node bot/fast.mjs" 2>/dev/null; true' EXIT
-          t0=$(date +%s); last_scan=0; last_q=""; last_git=$t0; last_hist=$t0
+          t0=$(date +%s); last_scan=0; last_q=""; last_git=$t0; last_hist=$t0; last_intra=0
           # Zincir halkası çeyrek ortasında başladıysa (önceki halka bu çeyreğin planını/saatlik listesini zaten gönderdi) → tekrar gönderme
           if [ $(( 10#$(TZ=America/New_York date +%M) % 15 )) -ge 1 ]; then last_q=$(TZ=America/New_York date +%Y%m%d%H)$(( 10#$(TZ=America/New_York date +%M) / 15 )); fi
           while [ $(( $(date +%s) - t0 )) -lt 19800 ]; do          # 330 dk; 355 dk iş sınırının altında
@@ -109,6 +109,10 @@ jobs:
               last_scan=$now
               echo "=== Tarama · NY $(TZ=America/New_York date +%H:%M) ==="
               timeout 900 node bot/run.mjs
+            fi
+            if [ $(( now - last_intra )) -ge 300 ]; then              # ⏱ 1G grafik (5 dk mumlar) seansta 5 dk'da bir — taramayı beklemez
+              last_intra=$now
+              timeout 240 node bot/intra5.mjs || true
             fi
             if [ $(( now - last_hist )) -ge 3600 ]; then              # saatte bir: kapanış geçmişi yazıldı mı? (zincir halkası kapanıştan önce başladıysa ertesi güne kalmasın)
               last_hist=$now

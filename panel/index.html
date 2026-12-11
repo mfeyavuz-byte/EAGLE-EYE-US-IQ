@@ -444,7 +444,7 @@ function render(p) {
   nSync(feed);
   renderHome(); renderSig(); renderX10(p.market || {}, feed);
   renderTape(p);
-  drawIx();
+  drawIx(true);
   pushSt();
 }
 
@@ -686,7 +686,7 @@ async function hourOf(sym) {
 async function intraOf(sym) {
   await hrefReady();
   if (!((HREF?.id && HREF.owner) || HREF?.local)) return null;
-  const b = String(bucketOf(sym)).padStart(2, "0"), k = b + "|" + Math.floor(Date.now() / 300e3);
+  const b = String(bucketOf(sym)).padStart(2, "0"), k = b + "|" + Math.floor(Date.now() / 120e3);   // bot ≤5 dk'da bir yazar → 2 dk önbellek
   IB[k] ||= fetch(HREF.local ? `${HREF.local}ii_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/ii_${b}.json?t=${k.split("|")[1]}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const j = await IB[k], h = j?.s?.[sym];
   if (!h?.c?.length) return null;
@@ -707,15 +707,15 @@ async function day1(sym, it) {
 const idxLevels = (sym, dl) => { const ix = last?.market?.idxp?.[sym]; return ix && dl === "bugün" ? [[ix.putWall, "put duvarı", "#d54d4d"], [ix.flip, "gamma dönüş", "#b7791f"], [ix.callWall, "call duvarı", "#387744"],
   ...(ix.em ? [[ix.S - ix.em, "−beklenen", "#7b4fa0"], [ix.S + ix.em, "+beklenen", "#7b4fa0"]] : [])].filter(z => z[0] > 0) : []; };
 // 📈 Opsiyon sekmesi: SPY / QQQ canlı grafik (hisse grafiğiyle aynı: 1G 5 dk mumlar + 1H…Tümü, parmakla gezdirme) — her yenilemede güncellenir
-let IX_SYM = "SPY", IX_D = 1; try { IX_SYM = localStorage.getItem("ixSym") || "SPY"; IX_D = +(localStorage.getItem("ixD") || 1); } catch {}
-async function drawIx() {
+let SP_TICK = null, IX_SYM = "SPY", IX_D = 1; try { IX_SYM = localStorage.getItem("ixSym") || "SPY"; IX_D = +(localStorage.getItem("ixD") || 1); } catch {}
+async function drawIx(tick = false) {
   const box = $("#ixCh"); if (!box) return;
   const sym = IX_SYM, d = IX_D, mine = () => $("#ixCh") === box && IX_SYM === sym && IX_D === d;
   if (d === 1) {
     const it = await intraOf(sym); if (!mine()) return;
     if (!it || it.pts.length < 2) { box.innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar).</div>`; $("#ixHead").innerHTML = ""; $("#ixLg").innerHTML = ""; return; }
     const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
-    return drawChart(box, $("#ixHead"), it.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl), lg: "ixLg" });
+    return drawChart(box, $("#ixHead"), liveTail(sym, it.pts), 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl), lg: "ixLg", tick });
   }
   const pts = await histOf(sym); if (!mine()) return;
   if (pts.length < 2) { box.innerHTML = `<div class="empty">Grafik verisi yok.</div>`; return; }
@@ -736,6 +736,10 @@ const maOf = (pts, t, w) => { let s = 0, n = 0; for (let i = pts.length - 1; i >
 const chMeas = (p, i, j) => { if (i > j) [i, j] = [j, i]; const a = p[i].c, b = p[j].c; return { i, j, a, b, ch: a > 0 ? b / a - 1 : 0, ms: p[j].t - p[i].t }; };
 const spanTxt = (ms, intra) => (intra || ms < 864e5 ? (ms < 3600e3 ? Math.round(ms / 60e3) + " dk" : +(ms / 3600e3).toFixed(1) + " sa") : Math.round(ms / 864e5) + " gün");
 function drawChart(box, head, pts, days, ov = {}) {
+  // ⏱ otomatik yenileme (ov.tick): veri aynıysa ya da kullanıcı grafikte geziniyor/ölçüyorsa çizme
+  const sig = `${pts.length}|${pts.at(-1)?.t}|${pts.at(-1)?.c}|${days}|${ov.xs ? ov.xs.filter(Boolean).length : 0}`, busy = z => box.querySelector(z)?.style.display === "";
+  if (ov.tick && (box.dataset.sig === sig || busy("#cx") || busy("#mb"))) return;
+  box.dataset.sig = sig;
   const end = pts.at(-1).t; let p = ov.intra ? pts : pts.filter(x => x.t >= end - days * 864e5); if (p.length < 2) p = pts.slice(-2);
   const base = ov.base > 0 ? ov.base : p[0].c;
   let sp = null, m50 = null, m200 = null;
@@ -819,25 +823,25 @@ async function openStock(sym) {
   $("#spFav").onclick = () => { FAV.has(sym) ? FAV.delete(sym) : FAV.add(sym); saveFav(); $("#spFav").textContent = FAV.has(sym) ? "⭐ İzleniyor" : "☆ İzle"; favNote(); renderScan(); };
   $("#spChart").className = "";
   let days = SP_D(), spyPts = null, pts = null;                                   // kullanıcı seçmediyse 1G (5 dk mumlar); geçmiş yalnız gerekince
-  const redraw = async () => {
-    el.querySelector(".ov").style.display = days === 1 ? "none" : ""; $("#spLg").innerHTML = ""; { const mb = el.querySelector('.ov [data-o="ma"]'); if (mb) mb.style.display = HR_RANGE.has(days) ? "none" : ""; }   // 50/200 gün ort. yalnız günlük grafikte
+  const redraw = async (tick = false) => {
+    if (!tick) { el.querySelector(".ov").style.display = days === 1 ? "none" : ""; $("#spLg").innerHTML = ""; { const mb = el.querySelector('.ov [data-o="ma"]'); if (mb) mb.style.display = HR_RANGE.has(days) ? "none" : ""; } } // 50/200 gün ort. yalnız günlük grafikte
     if (days !== 1 && !pts) { pts = await histOf(sym); if (location.hash !== "#/h/" + sym) return;
       if (pts.length < 2) { pts = null; $("#spChart").innerHTML = x?.sp ? spark(x.sp) + `<div class="t">Geçmiş henüz yok — son 22 gün gösteriliyor.</div>` : "Grafik verisi yok."; return; } }
     if (days === 1) {
       const it = await intraOf(sym); if (location.hash !== "#/h/" + sym || days !== 1) return;
-      if (!it || it.pts.length < 2) { $("#spChart").innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar, ~10 dk'da bir).</div>`; return; }
+      if (!it || it.pts.length < 2) { $("#spChart").innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar, ~5 dk'da bir).</div>`; return; }
       const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
       const dy = await day1(sym, it); if (location.hash !== "#/h/" + sym || days !== 1) return;
-      return drawChart($("#spChart"), $("#spHead"), dy.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl), xs: dy.xs });
+      return drawChart($("#spChart"), $("#spHead"), dy.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl), xs: dy.xs, tick });
     }
     if (HR_RANGE.has(days)) {                                                     // ⏱ 1H / 1A: saatlik mumlar (yoksa günlük)
       const d0 = days, hp = await hourOf(sym); if (location.hash !== "#/h/" + sym || days !== d0) return;
       const end = hp.at(-1)?.t, hs = end ? hp.filter(z => z.t >= end - days * 864e5) : [];
       if (hs.length > 8) { const sh = OV.spy && sym !== "SPY" ? await hourOf("SPY") : null; if (location.hash !== "#/h/" + sym || days !== d0) return;
-        return drawChart($("#spChart"), $("#spHead"), liveTail(sym, hs), days, { hourly: true, spy: sh?.length > 1 ? sh : null }); } }
+        return drawChart($("#spChart"), $("#spHead"), liveTail(sym, hs), days, { hourly: true, spy: sh?.length > 1 ? sh : null, tick }); } }
     if (OV.spy && !spyPts && sym !== "SPY") { spyPts = await histOf("SPY"); if (location.hash !== "#/h/" + sym) return; }
     drawChart($("#spChart"), $("#spHead"), pts, days, { spy: OV.spy && sym !== "SPY" ? spyPts : null, ma: OV.ma }); };
-  redraw();
+  redraw(); SP_TICK = () => location.hash === "#/h/" + sym && (days === 1 || HR_RANGE.has(days)) && redraw(true);   // ⏱ açık kart: dakikada bir, veri değiştiyse
   el.querySelector(".ranges").onclick = e => { const b = e.target.closest("button"); if (!b) return; days = +b.dataset.d; try { localStorage.setItem("spD", days); } catch {}
     el.querySelectorAll(".ranges button").forEach(z => z.classList.toggle("on", z === b)); redraw(); };
   el.querySelector(".ov").onclick = e => { const b = e.target.closest("button"); if (!b) return; OV[b.dataset.o] = !OV[b.dataset.o]; b.classList.toggle("on", OV[b.dataset.o]);
@@ -1251,7 +1255,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v79";
+const SITE_V = "v80";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
@@ -1293,6 +1297,7 @@ if ("serviceWorker" in navigator) { const hadC = !!navigator.serviceWorker.contr
 try { HREF ||= JSON.parse(localStorage.getItem("href") || "null"); const c = JSON.parse(localStorage.getItem("panel") || "null"), s = JSON.parse(localStorage.getItem("scan") || "null");
   if (s?.rows?.length) { SCAN = s; renderScan(); } if (c?.ts) { last = c; render(c); status(c); if (location.hash.startsWith("#/")) route(); } } catch {}
 load().then(() => { if (location.hash.startsWith("#/")) route(); }); setInterval(load, REFRESH);
+setInterval(() => { if (location.hash.startsWith("#/h/")) SP_TICK?.(); }, 60e3);
 </script>
 </body>
 </html>
