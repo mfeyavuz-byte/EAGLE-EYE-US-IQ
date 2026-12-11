@@ -9,6 +9,7 @@ import { indicators, holdPick } from "../bot/hold.mjs";
 import { series, sigAt, simTrade, optEst, rebStudy, fmtReb, REB_FILE, RB, rebDay } from "../bot/rebstudy.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 import { sendTG, tgEnabled } from "../bot/telegram.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const N = +(process.env.REB_N || 100), U = loadUniverse(), today = rebDay(Date.now());
 const syms = Object.entries(U.meta || {}).filter(([, m]) => m?.dv > 0).sort((a, b) => b[1].dv - a[1].dv).slice(0, N).map(([s]) => s);
@@ -22,6 +23,7 @@ for (let q = 0; q < syms.length; q += 8) await Promise.all(syms.slice(q, q + 8).
   const S = series(rows), ind = indicators(rows), busy = { C: -1, P: -1 };
   for (let i = 210; i < rows.length - 1; i++) {
     const d = rebDay(rows[i].ts), k = spyI.get(d);
+    if (d < TRAIN_FROM) continue;
     if (i % 7 === 0) for (const dir of ["C", "P"]) { const t = simTrade(rows, S, i, dir); if (t) rnd.push({ d, dir, r: t.r }); }
     for (const dir of ["C", "P"]) {
       if (i <= busy[dir] || !sigAt(S, i, dir)) continue;                       // aynı yönde açık işlem varken yeni giriş yok

@@ -7,8 +7,9 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { COMMOD, commodTrend, EMTIA_FILE } from "../bot/terminal.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 import { gate, gateOk, circOf, bhKeys } from "../bot/gate.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
-const H = 10, COST = 0.001, FROM = "2015-01-01";
+const H = 10, COST = 0.001, FROM = warmFrom(60);
 const hist = async s => { const r = (await fetchHistory(s, FROM).catch(() => [])).filter(x => x.close > 0); return new Map(r.map(x => [new Date(x.ts).toISOString().slice(0, 10), x.close])); };
 const spy = await hist("SPY"), days = [...spy.keys()].sort(), IX = new Map(days.map((d, i) => [d, i]));
 const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null), pc = v => (v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%`);

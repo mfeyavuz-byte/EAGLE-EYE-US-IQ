@@ -11,13 +11,14 @@ import { SECTOR_ETF } from "../bot/edge.mjs";
 import { TA, TA_FILE, TA_LABEL, TF_LABEL, WMA_LABEL, prep, taSignals, taOutcome, wmaArr, wmaEvent, tfMatch, sectorLead20, riskOff, horOf } from "../bot/ta.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 import { writeFileSync } from "node:fs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const DUMP = process.env.TA_DUMP || "";
 const U = loadUniverse(), NU = +(process.env.TA_N || 150), syms = holdUniverse(U, 1000);
 const day = ts => new Date(ts).toISOString().slice(0, 10);
 const spy = await fetchHistory("SPY", "2010-01-01");
 if (spy.length < 1500) { console.log("SONUÇ\nHata: SPY verisi yok"); process.exit(1); }
-const dates = spy.map(r => day(r.ts)), di = new Map(dates.map((d, k) => [d, k])), START = dates.findIndex(d => d >= "2015-01-01");
+const dates = spy.map(r => day(r.ts)), di = new Map(dates.map((d, k) => [d, k])), START = dates.findIndex(d => d >= TRAIN_FROM);
 const D = {};
 for (let b = 0; b < syms.length; b += 6) await Promise.all(syms.slice(b, b + 6).map(async s => {
   const rows = (await fetchHistory(s, "2010-01-01").catch(() => [])).filter(r => r.close > 0 && r.high >= r.low);
@@ -102,7 +103,7 @@ for (const { w } of Object.values(wk)) for (let j = 0; j + 13 < w.length; j++) {
 }
 const splitD = dates[split];
 for (const [s, { w, m }] of Object.entries(wk)) for (let j = 0; j + 13 < w.length; j++) {
-  if (day(w[j].ts) < "2015-01-01") continue;
+  if (day(w[j].ts) < TRAIN_FROM) continue;
   const e = wmaEvent(w, m, j); if (!e) continue;
   const b = wkBase.get(day(w[j].ts)), sg = e.dir === "C" ? 1 : -1;
   W[e.ev].push({ test: day(w[j].ts) >= splitD, x4: sg * (w[j + 4].close / w[j].close - 1 - b.s4 / b.n), x13: sg * (w[j + 13].close / w[j].close - 1 - b.s13 / b.n) });

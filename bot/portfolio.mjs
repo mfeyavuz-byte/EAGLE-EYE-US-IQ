@@ -22,7 +22,7 @@ import { riskOff } from "./ta.mjs";
 import { aimCandidates, quantPick, mergePick, aimPerf, fmtAim, AIM } from "./aimodel.mjs";
 import { addTrade, settleTrade, tradeSummary, HZ } from "./tradebook.mjs";
 import { optBest } from "./optbest.mjs";
-import { VK, confCalib, elenSum, shadowExits, fearTurn, vkEntryTags, vkBarTags, scaleOut, trailOut, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE, vkBfDue, rrOf, effRatio, vkStable, bfDir, bfKey, vkRev, confNote } from "./video.mjs";
+import { VK, confCalib, elenSum, shadowExits, fearTurn, vkEntryTags, vkBarTags, scaleOut, trailOut, haTrail, vkSplit, vkMerge, vkLive, distRegime, upTo, readRS, VKBF_FILE, vkBfDue, rrOf, effRatio, vkStable, bfDir, bfKey, vkRev, confNote } from "./video.mjs";
 import { loadFiles, READ_FAILED } from "./state.mjs";
 import { ruleOff, gateLive, pending, freshLive, fmtRuleLive, ruleEx, RULE_LBL, ruleBack, fmtRuleBack } from "./kural.mjs";
 import { fmtIxSig } from "./ixsig.mjs";
@@ -135,7 +135,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
     const spyR = await rowsOf("SPY"), vixR = await rowsOf("^VIX");
     for (const t of (st.tradeBook || []).filter(x => !x.res)) { const r = await rowsOf(t.sym); if (!r) continue;
       if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR, vixR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
-      if (settleTrade(t, r, today) && t.res && t.res !== "YOK" && t.vt) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }   // gölgeler: kademeli kâr (ret3) · ATR iz süren stop (ret4) — ret2 tradebook'un ölçülen çıkışıdır
+      if (settleTrade(t, r, today) && t.res && t.res !== "YOK" && t.vt) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); t.ret5 = haTrail(t, r); } }   // gölgeler: kademeli kâr (ret3) · ATR iz süren stop (ret4) — ret2 tradebook'un ölçülen çıkışıdır
     for (const o of (st.optKarne || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
     if (st.rretMig !== 1) { for (const o of st.optKarne || []) if (o.res) { const late = o.rret != null && o.ret !== o.rret && !o.rk;   // 🎯 BİR KEZ: sonraki günün zincirinden yazılmış 'gerçek' değer geçersiz · vadede kapananlar kesin içsel değerle
         if (late) { o.rret = null; o.pc = 1; } const g = o.rret == null && o.Sx > 0 && o.end ? realExit({ ...o, mk: null }, o.res, o.end >= o.exp ? o.exp : o.end, o.Sx) : null; if (g) { o.rret = g.r; o.rk = g.k; } }
@@ -150,9 +150,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
     for (const t of B.filter(x => x.dir !== "P")) { const done = t.res && t.res !== "YOK";
       if (!t.vt) { const r = await rowsOf(t.sym); if (!r || upTo(r, t.d) < 60) continue;
         t.vt = [...new Set([...vkEntryTags(t, { book: B.filter(b => b.end && b.end <= t.d) }), ...vkBarTags(t, r, spyR)])]; t.vb = 1; t.vx = ["bilonce", "rs80", "swing", "pmi", "sektorrs"];
-        if (done) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }
+        if (done) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); t.ret5 = haTrail(t, r); } }
       else if (done && t.ret4 === undefined) { const r = await rowsOf(t.sym); if (!r) continue; const keep = { ...t };
-        t.res = null; if (!settleTrade(t, r, today)) Object.assign(t, keep); t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); } }
+        t.res = null; if (!settleTrade(t, r, today)) Object.assign(t, keep); t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); t.ret5 = haTrail(t, r); } }
     st.vkMig = 2; }
   if (st.vkMig === 2) { const B = st.tradeBook || [];                          // 🎓 BİR KEZ: BIST'ten rr3 (R:R ≥ 3) + verim (Kaufman ER) eski kayıtlara, ileriye bakmadan (giriş günü)
     for (const t of B.filter(x => x.vt && x.dir !== "P")) { if (rrOf(t) >= VK.RR && !t.vt.includes("rr3")) t.vt.push("rr3");

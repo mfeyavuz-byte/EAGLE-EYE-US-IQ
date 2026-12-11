@@ -5,6 +5,7 @@
 import { fetchHistory } from "../data/yahoo.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt } from "../bot/radar.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const day = ts => new Date(ts).toISOString().slice(0, 10), H = 20, DD = 0.07;
 const raw = Object.fromEntries(await Promise.all(RADAR_SYMS.map(async s => [s, await fetchHistory(s, "2010-01-01").catch(() => [])])));
@@ -13,8 +14,9 @@ if (dates.length < 1500) { console.log("SONUÇ\nHata: SPY verisi yok"); process.
 const S = Object.fromEntries(RADAR_SYMS.map(s => { const m = new Map(raw[s].map(r => [day(r.ts), r.close])); return [s, dates.map(d => m.get(d) ?? null)]; }));
 const rows = [];
 for (let i = 40; i < dates.length - H; i++) {
+  if (dates[i] < TRAIN_FROM) continue;
   const it = radarAt(S, i), c = S.SPY[i], fut = S.SPY.slice(i + 1, i + H + 1);
-  rows.push({ i, half: dates[i] < "2018-01-01" ? 0 : 1, a: it.filter(x => x.a).map(x => x.k), ev: Math.min(...fut) / c - 1 <= -DD, r20: S.SPY[i + H] / c - 1 });
+  rows.push({ i, half: dates[i] < SPLIT_FROM ? 0 : 1, a: it.filter(x => x.a).map(x => x.k), ev: Math.min(...fut) / c - 1 <= -DD, r20: S.SPY[i + H] / c - 1 });
 }
 const st = a => ({ n: a.length, p: a.length ? a.filter(r => r.ev).length / a.length : 0, r: a.length ? a.reduce((q, r) => q + r.r20, 0) / a.length : 0 });
 const base = st(rows), pc = x => `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(1)}`;

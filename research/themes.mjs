@@ -5,18 +5,19 @@
 import { fetchHistory } from "../data/yahoo.mjs";
 import { THEMES, THEME_FILE } from "../bot/pazar.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const day = ts => new Date(ts).toISOString().slice(0, 10);
 const spy = await fetchHistory("SPY", "2014-01-01"), dates = spy.map(r => day(r.ts));
 const C = {};
 for (const [e] of THEMES) { const r = await fetchHistory(e, "2014-01-01").catch(() => []); const m = new Map(r.map(x => [day(x.ts), x.close])); C[e] = dates.map(d => m.get(d) ?? null); }
 const rows = [];
-for (let t = dates.indexOf(dates.find(d => d >= "2015-01-02")); t + 21 < dates.length; t += 21) {
+for (let t = dates.indexOf(dates.find(d => d >= TRAIN_FROM)); t + 21 < dates.length; t += 21) {
   const av = THEMES.map(([e]) => e).filter(e => C[e][t - 63] > 0 && C[e][t] > 0 && C[e][t + 21] > 0);
   if (av.length < 8) continue;
   const f = e => C[e][t + 21] / C[e][t] - 1, base = av.reduce((a, e) => a + f(e), 0) / av.length;
   const top = [...av].sort((a, b) => C[b][t] / C[b][t - 63] - C[a][t] / C[a][t - 63]).slice(0, 3);
-  rows.push({ d: dates[t], ex: top.reduce((a, e) => a + f(e), 0) / 3 - base, h: dates[t] < "2021-01-01" ? 0 : 1 });
+  rows.push({ d: dates[t], ex: top.reduce((a, e) => a + f(e), 0) / 3 - base, h: dates[t] < SPLIT_FROM ? 0 : 1 });
 }
 const st = a => { const n = a.length, m = n ? a.reduce((p, r) => p + r.ex, 0) / n : 0, sd = n > 1 ? Math.sqrt(a.reduce((p, r) => p + (r.ex - m) ** 2, 0) / (n - 1)) : 0;
   return { n, m, t: sd ? m / (sd / Math.sqrt(n)) : 0, w: n ? a.filter(r => r.ex > 0).length / n : 0 }; };

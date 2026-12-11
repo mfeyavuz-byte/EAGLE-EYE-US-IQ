@@ -8,6 +8,7 @@ import { analyze } from "../spot/scan.mjs";
 import { settleTrade } from "../bot/tradebook.mjs";
 import { IXSIG, IXSIG_FILE, ixAgg } from "../bot/ixsig.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const today = new Date().toISOString().slice(0, 10), iso = ts => new Date(ts).toISOString().slice(0, 10), out = { d: today, v: 2, s: {} };   // v2: plasebo zorunlu (ixAgg)
 console.log("SONUÇ\n🦾 Endeks / metal bot sinyali — geriye dönük (2008 →, eğitim < 2020 · test ≥ 2020)");
@@ -17,6 +18,7 @@ for (const [k, y, lab] of IXSIG.SYMS) {
   const HS = [["d3", 5], ["w", 10], ["m", 25]], T = { d3: [], w: [], m: [] }, B = { d3: [], w: [], m: [] }, lastEnd = { d3: "", w: "", m: "" }; let prev = null;   // ufuk: 5 · 10 · 25 iş günü (canlı = 25)
   for (let i = 300; i < r.length; i++) {
     const d = iso(r[i].ts); if (d >= today) break;
+    if (d < TRAIN_FROM) continue;
     for (const [h, n] of HS) if (i + n < r.length) B[h].push({ d, f: r[i + n].close / r[i].close - 1 });   // pasif tutuş (aynı ufuk) — karşılaştırma tabanı
     const a = await analyze(y, { daily: r.slice(i - 299, i + 1) }).catch(() => null), s = a?.engSignal || null;
     if ((s === "AL" || s === "SAT") && s !== prev && a.price > 0) {

@@ -211,11 +211,11 @@ test("🪜 paper: ölçekleme merdiveni, performans metrikleri, mekanik uyum", a
 });
 
 test("🔁 geriye dönük ölçüm yüklemesi: başarısız gün işareti yeniden denemeyi engellemez (saatte bir), yüklüyse günde bir", async () => {
-  const { vkBfDue } = await import("../bot/video.mjs");
+  const { vkBfDue, VKBF_V } = await import("../bot/video.mjs");
   const now = Date.parse("2026-12-07T00:00:00Z");
   assert.equal(vkBfDue({ vkBfD: "2026-12-06" }, "2026-12-06", now), true);                          // eski kök: işaret var, dosya yüklenmemiş → dene
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBfTry: now - 600e3 }, "2026-12-06", now), false);   // saatte bir
-  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 9 } }, "2026-12-06", now), false);   // bugün yüklü
+  assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: VKBF_V } }, "2026-12-06", now), false);   // bugün yüklü
   assert.equal(vkBfDue({ vkBfD: "2026-12-06", vkBf: { split: {}, v: 1 } }, "2026-12-06", now), true);    // eski biçim (pl/t3 yok) → yenisini bekle
   assert.equal(vkBfDue({ vkBfD: "2026-12-05", vkBf: { split: {} } }, "2026-12-06", now), true);     // yeni gün → tazele
 });

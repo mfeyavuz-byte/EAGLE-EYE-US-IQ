@@ -10,6 +10,7 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { HOLD, HOLD_FILE, HOLD_LABEL, holdUniverse, indicators, holdPick, pickList } from "../bot/hold.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const U = loadUniverse(), NU = +(process.env.HOLD_N || HOLD.N_UNI), syms = holdUniverse(U, 1000);
 const day = r => new Date(r.ts).toISOString().slice(0, 10);
@@ -28,6 +29,7 @@ for (let b = 0; b < syms.length; b += 6) {
 const dates = spy.map(day), sc = spy.map(r => r.close);
 const rows = { S2: [], S2H: [], MOM: [] };
 for (let t = 260; t + HOLD.H2 < spy.length; t += HOLD.H) {
+  if (dates[t] < TRAIN_FROM) continue;
   const d = dates[t], ir120 = sc[t] / sc[t - 120] - 1, all21 = [], all42 = [], cands = { S2: [], S2H: [], MOM: [] };
   const live = Object.entries(D).map(([s, x]) => [s, x, x.at.get(d)]).filter(([, x, j]) => j != null && j >= 252 && x.dv[j] > 0)
     .sort((a, b) => b[1].dv[b[2]] - a[1].dv[a[2]]).slice(0, NU);                       // o günün en likit NU hissesi

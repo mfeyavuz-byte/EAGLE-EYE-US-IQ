@@ -5,8 +5,9 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { nyDate } from "../data/market.mjs";
 import { loadFG } from "../spot/feargreed.mjs";
 import { smaAt } from "../spot/etfsignal.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
-const SPLIT = "2017-01-01";
+const SPLIT = SPLIT_FROM;   // 📅 eğitim 2017–2021 ↔ test 2022+
 const BUCKETS = [["Aşırı korku < 25", 0, 25], ["Korku 25–45", 25, 45], ["Nötr 45–55", 45, 55.01], ["Açgözlülük 55–75", 55.01, 75.01], ["Aşırı açgözlülük > 75", 75.01, 101]];
 
 function stat(r) {
@@ -33,7 +34,7 @@ for (const sym of ["SPY", "QQQ"]) {
     }
     const line = (lab, p) => {
       const g = obs.filter(p);
-      console.log(`${lab.padEnd(36)} │ EĞİTİM ${f(stat(g.filter(o => o.d < SPLIT).map(o => o.r)))} │ TEST ${f(stat(g.filter(o => o.d >= SPLIT).map(o => o.r)))}`);
+      console.log(`${lab.padEnd(36)} │ EĞİTİM ${f(stat(g.filter(o => o.d >= TRAIN_FROM && o.d < SPLIT).map(o => o.r)))} │ TEST ${f(stat(g.filter(o => o.d >= SPLIT).map(o => o.r)))}`);
     };
     line("TABAN (her gün)", () => true);
     for (const [lab, lo, hi] of BUCKETS) line(lab, o => o.v >= lo && o.v < hi);

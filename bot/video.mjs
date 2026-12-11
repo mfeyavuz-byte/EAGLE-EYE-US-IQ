@@ -9,7 +9,7 @@ import { gate, gateOk, circOf, GATE, trialNote, pairBoot, pbTxt, bhSet, pTxt } f
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3 };
-export const VKBF_V = 9;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
+export const VKBF_V = 10;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
@@ -17,9 +17,10 @@ export const VK_RULES = {
   sektorrs: "Güçlü sektör (sektör RS ilk 3)", squeeze: "TTM sıkışma yukarı çözüldü",
   onay2: "Kırılım 2 kapanışla onaylı (20g tepe)", stoch20: "Yavaş Stokastik 20 üstüne döndü (destekte)",
   yatay: "Yatay piyasa (SMA200 eğimi < %1 / 20 gün)", korku: "Korku dönüşü (VIX zirvesinden −%15)",
-  rr3: "R:R ≥ 3 (hedef / stop mesafesi)", verim: "Verimlilik oranı ≥ 0,3 (20 gün, Kaufman)",   // BIST'ten (RR3 + SKOR_ER) — önce ölç
+  rr3: "R:R ≥ 3 (hedef / stop mesafesi)", verim: "Verimlilik oranı ≥ 0,3 (20 gün, Kaufman)",
+  macd: "MACD 12/26/9 yukarı kesişim (≤ 3 gün)", alt200: "Fiyat EMA200 altında", emadiz: "EMA 50 > 100 > 200 dizilimi", rsidiv: "RSI pozitif uyumsuzluk (≤ 5 gün)",   // 📐 çoklu piyasa spesifikasyonu (12-12) — önce ölç   // BIST'ten (RR3 + SKOR_ER) — önce ölç
 };
-export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
+export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay", "alt200"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);
 const dayOf = ts => new Date(ts).toISOString().slice(0, 10);
@@ -281,7 +282,47 @@ export function vkBarTags(t, rows, spy, vix = null) {
   if (stochTurn(rows, i)) out.push("stoch20");
   if (flat200(rows, i)) out.push("yatay");
   if (vix?.length && fearTurn(vix, upTo(vix, t.d))) out.push("korku");
+  if (macdUp(rows, i)) out.push("macd");
+  { const m = maStack(rows, i); if (m?.below) out.push("alt200"); if (m?.stack) out.push("emadiz"); }
+  if (rsiDiv(rows, i)) out.push("rsidiv");
   return out;
+}
+// 📐 SPEC (12-12) — günlük mumda, yalnız i'ye kadar veri
+const rsiOf = (c, n = 14) => { const o = new Array(c.length).fill(null); let g = 0, l = 0;
+  for (let k = 1; k < c.length; k++) { const d = c[k] - c[k - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (k <= n) { g += up / n; l += dn / n; if (k === n) o[k] = l ? 100 - 100 / (1 + g / l) : 100; } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; o[k] = l ? 100 - 100 / (1 + g / l) : 100; } }
+  return o; };
+export function macdUp(r, i, k = 3) {
+  if (i < 40) return false;
+  const c = r.slice(Math.max(0, i - 250), i + 1).map(b => b.close), e12 = emaArr(c, 12), e26 = emaArr(c, 26), m = c.map((_, j) => e12[j] - e26[j]), sg = emaArr(m, 9), n = c.length - 1;
+  if (!(m[n] > sg[n])) return false;
+  for (let j = n; j > n - k && j > 0; j--) if (m[j] > sg[j] && m[j - 1] <= sg[j - 1]) return true;
+  return false;
+}
+export function maStack(r, i) {
+  if (i < 220) return null;
+  const c = r.slice(Math.max(0, i - 600), i + 1).map(b => b.close), n = c.length - 1, e50 = emaArr(c, 50)[n], e100 = emaArr(c, 100)[n], e200 = emaArr(c, 200)[n];
+  return { below: c[n] < e200, stack: c[n] > e50 && e50 > e100 && e100 > e200 };
+}
+// pozitif uyumsuzluk: son w mumda, önceki [i−L, i−w) bölgesinin dibinden DAHA DÜŞÜK dip ama RSI o dipteki RSI'dan YÜKSEK (RSI < 50 bölgesinde)
+export function rsiDiv(r, i, w = 5, L = 40) {
+  if (i < L + 20) return false;
+  const a = Math.max(0, i - 300), c = r.slice(a, i + 1).map(b => b.close), R = rsiOf(c), off = j => j - a;
+  let p = -1; for (let j = i - L; j < i - w; j++) if (p < 0 || r[j].low < r[p].low) p = j;
+  let q = -1; for (let j = i - w + 1; j <= i; j++) if (q < 0 || r[j].low < r[q].low) q = j;
+  const rp = R[off(p)], rq = R[off(q)];
+  return rp != null && rq != null && r[q].low < r[p].low && rq > rp && rq < 50 && r[i].close > r[q].low;
+}
+// 📐 BAŞABAŞ + YÜKSELEN DİP İZİ (GÖLGE, ret5): +1R'de stop girişe · sonra son 3 mumun dibine (yalnız yukarı) · +1R sonrası ilk kırmızı Heikin-Ashi kapanışında çık
+export function haTrail(t, rows) {
+  if (t.dir === "P" || !(t.entry > 0) || !(t.stop > 0) || t.stop >= t.entry || !t.end) return null;
+  const R = t.entry - t.stop, j0 = rows.findIndex(b => dayOf(b.ts) > t.d), j1 = upTo(rows, t.end); if (j0 < 2 || j1 < j0) return null;
+  const ha = heikin(rows.slice(0, j1 + 1)); let st = t.stop, armed = false;
+  for (let j = j0; j <= j1; j++) { const b = rows[j];
+    if (b.low <= st) return +((Math.min(b.open, st) / t.entry) - 1).toFixed(4);
+    if (!armed && b.high >= t.entry + R) { armed = true; st = Math.max(st, t.entry); }
+    if (armed) { if (ha[j].close < ha[j].open) return +(b.close / t.entry - 1).toFixed(4); st = Math.max(st, Math.min(rows[j - 2].low, rows[j - 1].low, b.low)); } }
+  return +(rows[j1].close / t.entry - 1).toFixed(4);
 }
 // 8 · kademeli kâr alma (GÖLGE): %25 +1R'de (stop başa baş) · %25 +2R'de · kalan EMA21 altı kapanışta ya da trade bitiminde
 export function scaleOut(t, rows) {
@@ -321,9 +362,10 @@ export function vkSplit(book, D = 180, now = Date.now(), from = "") {
   const split = Object.fromEntries(Object.keys(VK_RULES).map(k => { const e = ok.filter(t => !(t.vx || []).includes(k));
     return [k, { y: agg(e.filter(t => t.vt.includes(k)).map(t => t.ret)), n: agg(e.filter(t => !t.vt.includes(k)).map(t => t.ret)),
       ...((rw => gate(rw.map(t => ({ tag: t.vt.includes(k), v: t.ret })), VK_NEG.has(k) ? -1 : 1, GATE.R, 7, circOf(rw.map(t => t.d))))(byD.filter(t => !(t.vx || []).includes(k)))) }]; }));   // tarih bloğu plasebosu
-  const so = ok.filter(t => num(t.ret3) != null), tr = ok.filter(t => num(t.ret4) != null);
+  const so = ok.filter(t => num(t.ret3) != null), tr = ok.filter(t => num(t.ret4) != null), hb = ok.filter(t => num(t.ret5) != null);
   const sx = Object.fromEntries(SX.KEYS.map(k => { const a = ok.filter(t => num(t.sx?.[k]) != null); return [k, a.length ? { n: a.length, base: agg(a.map(t => t.ret)).avg, alt: agg(a.map(t => t.sx[k])).avg, pb: pairBoot(a.map(t => ({ d: t.d, a: t.sx[k], b: t.ret }))) } : null]; }));
   return { split, sx, so: so.length ? { n: so.length, base: agg(so.map(t => t.ret)).avg, alt: agg(so.map(t => t.ret3)).avg, pb: pairBoot(so.map(t => ({ d: t.d, a: t.ret3, b: t.ret }))) } : null,
+    hb: hb.length ? { n: hb.length, base: agg(hb.map(t => t.ret)).avg, alt: agg(hb.map(t => t.ret5)).avg, pb: pairBoot(hb.map(t => ({ d: t.d, a: t.ret5, b: t.ret }))) } : null,
     tr: tr.length ? { n: tr.length, base: agg(tr.map(t => t.ret)).avg, alt: agg(tr.map(t => t.ret4)).avg, pb: pairBoot(tr.map(t => ({ d: t.d, a: t.ret4, b: t.ret }))) } : null };
 }
 // Geriye dönük ölçüm (research/vkbf.mjs, abd_vkbf.json) + canlı karne: n toplanır, ortalama/isabet ağırlıklı

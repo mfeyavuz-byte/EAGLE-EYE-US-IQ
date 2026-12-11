@@ -6,7 +6,7 @@
 import { fetchHistory } from "../data/yahoo.mjs";
 import { rsiSeries, smaAt } from "../spot/etfsignal.mjs";
 
-const SPLIT = "2014-01-01";
+const SPLIT = SPLIT_FROM;   // 📅 eğitim 2017–2021 ↔ test 2022+
 const iso = ts => new Date(ts).toISOString().slice(0, 10);
 
 export function features(rows, vixMap) {
@@ -55,9 +55,10 @@ async function main() {
     console.log(`\n══ ${sym} · ${F[0].d} → ${F.at(-1).d} · açılış→kapanış ══`);
     for (const [name, dir, pred] of RULES) {
       const g = F.filter(pred);
-      console.log(`${name.padEnd(46)} │ EĞİTİM ${fmt(stat(g.filter(f => f.d < SPLIT), dir))} │ TEST ${fmt(stat(g.filter(f => f.d >= SPLIT), dir))}`);
+      console.log(`${name.padEnd(46)} │ EĞİTİM ${fmt(stat(g.filter(f => f.d >= TRAIN_FROM && f.d < SPLIT), dir))} │ TEST ${fmt(stat(g.filter(f => f.d >= SPLIT), dir))}`);
     }
   }
 }
 import { pathToFileURL } from "node:url";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

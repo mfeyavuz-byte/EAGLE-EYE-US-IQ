@@ -11,7 +11,7 @@ on:
 jobs:
   research:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -34,9 +34,9 @@ jobs:
         run: node options/send-report.mjs out.txt
 
   vkbf:
-    # 🔁 Trade motoru eğitimi kuralları — geriye dönük doldurma (son ~1 yıl Hisse AL, ileriye bakmadan) → abd_vkbf.json
+    # 🔁 Trade motoru eğitimi kuralları — geriye dönük doldurma (2017+ Hisse AL, ileriye bakmadan) → abd_vkbf.json
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

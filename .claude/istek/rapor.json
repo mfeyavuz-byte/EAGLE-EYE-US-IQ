@@ -1192,10 +1192,25 @@
    "durum": "acik",
    "kabul": 2,
    "commits": [
-    "bu"
+    "d3f2259"
    ],
    "test": [
     "hacim süzgeci kapı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 75,
+   "t": "2026-12-12",
+   "ozet": "Multi-market spec ABD uyarlaması + 2017+ eğitim dönemi + öneri listesi üstü çizme",
+   "durum": "acik",
+   "kabul": 4,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "2017"
    ],
    "canli": [],
    "eksik": []

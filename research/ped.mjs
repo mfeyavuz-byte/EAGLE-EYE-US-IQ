@@ -10,9 +10,10 @@ import { holdUniverse } from "../bot/hold.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
 import { nyParts } from "../data/market.mjs";
 import { pathToFileURL } from "node:url";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 export const PED_FILE = "abd_ped.json";
-export const PED = { MOVE: 0.05, HOLD: 20, N: +(process.env.PED_N || 200), MIN_EDGE: 0.005, MIN_WIN: 0.52, MIN_TEST: 30, FROM: "2016-01-01" };
+export const PED = { MOVE: 0.05, HOLD: 20, N: +(process.env.PED_N || 200), MIN_EDGE: 0.005, MIN_WIN: 0.52, MIN_TEST: 30, FROM: TRAIN_FROM };
 const day = ts => nyParts(new Date(ts)).date;
 
 // Saf: tek hisse olayları. rows/spy: günlük mumlar · dates: bilanço tarihleri

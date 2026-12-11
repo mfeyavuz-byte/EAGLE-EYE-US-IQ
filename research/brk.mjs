@@ -10,12 +10,13 @@ import { holdUniverse } from "../bot/hold.mjs";
 import { prep, taSignals, taOutcome } from "../bot/ta.mjs";
 import { breakoutAt, followUp, mmTarget, confluence, BR } from "../bot/breakout.mjs";
 import { gate, rng, bhKeys } from "../bot/gate.mjs";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const H = 20, NU = +(process.env.BRK_NU || 150), U = loadUniverse(), syms = holdUniverse(U, +(process.env.BRK_N || 600));
 const day = ts => new Date(ts).toISOString().slice(0, 10);
 const spy = await fetchHistory("SPY", "2010-01-01");
 if (spy.length < 1500) { console.log("SONUÇ\nHata: SPY verisi yok"); process.exit(1); }
-const dates = spy.map(r => day(r.ts)), di = new Map(dates.map((d, k) => [d, k])), START = dates.findIndex(d => d >= "2015-01-01");
+const dates = spy.map(r => day(r.ts)), di = new Map(dates.map((d, k) => [d, k])), START = dates.findIndex(d => d >= TRAIN_FROM);
 const D = {};
 for (let b = 0; b < syms.length; b += 6) await Promise.all(syms.slice(b, b + 6).map(async s => {
   const rows = (await fetchHistory(s, "2010-01-01").catch(() => [])).filter(r => r.close > 0 && r.high >= r.low);

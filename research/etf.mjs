@@ -6,7 +6,7 @@
 // TABAN: aynı dönemde rastgele bir günde girip aynı ortalama süre tutmak (piyasanın genel yükselişi).
 import { fetchHistory } from "../data/yahoo.mjs";
 
-const SPLIT = process.env.SPLIT || "2014-01-01";
+const SPLIT = SPLIT_FROM;   // 📅 eğitim 2017–2021 ↔ test 2022+
 const SYMS = (process.env.ETF || "SPY,QQQ").split(",");
 
 const sma = (c, i, n) => { if (i < n - 1) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += c[j]; return s / n; };
@@ -70,12 +70,13 @@ async function main() {
     // Taban: her gün gir, H gün tut (H = 4)
     const base = H => { const t = []; for (let i = 201; i + H < c.length; i++) t.push({ d: rows[i].d, days: H, ret: c[i + H] / c[i] - 1 }); return t; };
     const b = base(4);
-    console.log(`${"TABAN: her gün al, 4 gün tut".padEnd(46)} │ EĞİTİM ${f(stat(b.filter(x => x.d < SPLIT)))}\n${"".padEnd(46)} │ TEST   ${f(stat(b.filter(x => x.d >= SPLIT)))}`);
+    console.log(`${"TABAN: her gün al, 4 gün tut".padEnd(46)} │ EĞİTİM ${f(stat(b.filter(x => x.d >= TRAIN_FROM && x.d < SPLIT)))}\n${"".padEnd(46)} │ TEST   ${f(stat(b.filter(x => x.d >= SPLIT)))}`);
     for (const rule of rules(c)) {
       const t = trades(rows, rule);
-      console.log(`${rule.name.padEnd(46)} │ EĞİTİM ${f(stat(t.filter(x => x.d < SPLIT)))}\n${"".padEnd(46)} │ TEST   ${f(stat(t.filter(x => x.d >= SPLIT)))}`);
+      console.log(`${rule.name.padEnd(46)} │ EĞİTİM ${f(stat(t.filter(x => x.d >= TRAIN_FROM && x.d < SPLIT)))}\n${"".padEnd(46)} │ TEST   ${f(stat(t.filter(x => x.d >= SPLIT)))}`);
     }
   }
 }
 import { pathToFileURL } from "node:url";
+import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
