@@ -19,12 +19,12 @@ export function buildScanRows(all, rowsOf, ctx = {}) {
     if (ctx.earn?.has(a.sym)) f.push("E");
     if (a.a200 != null && Math.abs(a.a200) <= 0.02) f.push("Y");
     if (sec && ctx.lead?.[ctx.etfOf?.(sec)]) f.push("L");
-    const ta = ctx.taOf?.(a.sym, rows) || [];
+    const ta = ctx.taOf?.(a.sym, rows) || [], br = ctx.brOf?.(a.sym, rows) || null;   // 🧱 kırılım durum makinesi
     out.push({
       s: a.sym, x: ctx.exch?.(a.sym) || null, p: r2(a.price), c: r4(rows.length > 1 && rows.at(-2).close > 0 ? a.price / rows.at(-2).close - 1 : null), m1: r4(back(rows, 21)), m3: r4(back(rows, 63)),
       r: a.rsi ?? null, a: a.adx ?? null, d2: r4(a.a200), h52: r4(a.hi52), m12: r4(a.mom12), v: r2(a.volPace), sec,
       sig: a.passed ? a.signal : null, st: a.passed ? r2(a.stopLoss) : null, tg: a.passed ? r2(a.target1) : null,
-      f: f.join(""), ta, sp: rows.slice(-22).map(b => r2(b.close)),
+      f: f.join(""), ta, ...(br ? { br } : {}), sp: rows.slice(-22).map(b => r2(b.close)),
     });
   }
   return out;

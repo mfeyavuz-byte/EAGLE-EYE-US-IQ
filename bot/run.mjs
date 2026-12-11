@@ -16,6 +16,9 @@ import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeT
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { chainAlive } from "./ghlimit.mjs";
+import { brCompact, brMA, fmtBr } from "./breakout.mjs";
+// aynı mum dizisi için tek hazırlık (tarama satırında taOf + brOf)
+const prepMemo = new WeakMap(), prepOf = r => { let P = prepMemo.get(r); if (!P) { P = prep(r); prepMemo.set(r, P); } return P; };
 import { gapShStep } from "./gapsh.mjs";
 import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor, favLine } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
@@ -392,7 +395,8 @@ async function scanPublishStep(st, all, today) {
     exch: s => (IDX_ETF[s] ? "ETF" : UNI.meta?.[s] ? (UNI.meta[s].nasdaq ? "Q" : "N") : null), sec: s => IDX_ETF[s] || UNI.meta?.[s]?.sec || null, earn, lead: sectorLead20(last), etfOf: sec => SECTOR_ETF[sec],
     momOf: (s, r) => r.length >= 260 && !!holdPick("MOM", r, indicators(r), r.length - 1, ir120),
     revOf: r => !!reboundSignal(r, { deep: 2 }),
-    taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prep(r), r.length - 1).map(x => x.name + x.dir))] : []),
+    taOf: (s, r) => (r.length >= 260 ? [...new Set(taSignals(r, prepOf(r), r.length - 1).map(x => x.name + x.dir))] : []),
+    brOf: (s, r) => (r.length >= 260 && !IDX_ETF[s] ? brCompact(r, prepOf(r), brMA(r, prepOf(r))) : null),
   });
   // 🎬 RS sıralaması (1–99, 12 ay) + swing profili (W) → tarama satırı + RUNNER_TEMP (trade defteri etiketi)
   const SC = Object.fromEntries(rows.map(r => { const d = dailyCache.get(r.s); return [r.s, d ? rsScore(d, d.length - 1) : null]; })), RS = rsRank(SC), RSM = {},
@@ -404,6 +408,7 @@ async function scanPublishStep(st, all, today) {
     if (b?.n >= 20) writeMarket({ breadth: { ...b, d: today } }); }                // ⚠ erken uyarı: genişlik (yalnız bilgi)
   const sd = spy.slice(-22).map(r => new Date(r.ts).toISOString().slice(0, 10));
   if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, sd, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
+  brBook(st, rows, today, nyParts().mins);                                   // 🧱 kırılım olayları → trade karnesi (ölçüm; mesaj yok)
   { const CS = new Set(commodSyms()); st.scanSig = Object.fromEntries(rows.filter(r => r.sig && CS.has(r.s)).map(r => [r.s, r.sig])); }
   await x10Step(st, rows).catch(e => console.error("[10x]", e?.message || e));
   console.log(`[Tara] ${rows.length} hisse siteye yazıldı`);
@@ -716,6 +721,17 @@ export const DAY_CAP = { AL: +(process.env.MAX_AL_DAY || 10), SAT: +(process.env
 export const SEC_CAP = +(process.env.SEC_CAP || 3);
 // Pozisyon boyutu (AL): portföyün RISK_SPOT'u stop'a kadar riske → boyut = risk ÷ stop mesafesi, en çok %MAX_POS.
 export const RISK_SPOT = +(process.env.RISK_SPOT || 0.01), MAX_POS = +(process.env.MAX_POS || 0.10);
+// 🧱 KIRILIM DURUM MAKİNESİ → trade karnesi (12-12, kullanıcı: motorda olmalı). Ölçüm (research/brk.mjs, 2015+, 1080 kırılım): hiçbir varyant
+// kapıyı geçmedi → MESAJ YOK, yalnız canlı karne (lig ayrı satır) + site (Tara süzgeci, hisse sayfası) + /hisse. Olay gününün kapanışına yakın (15:45+) bir kez.
+export const BR_SRC = { O: "Kırılım retest", C: "Kırılım konsol.", X: "Sahte kırılım" };
+export function brBook(st, rows, today, mins) {
+  if (mins < 945 || st.brD === today) return 0;
+  let n = 0;
+  for (const r of rows) { const b = r.br; if (!b || !BR_SRC[b.e] || !(r.p > 0)) continue;
+    const up = b.e !== "X", R = b.st ? Math.abs(r.p - b.st) : null;
+    if (tb(st, { hz: "m", src: BR_SRC[b.e], sym: r.s, d: today, dir: up ? "C" : "P", entry: r.p, stop: b.st, target: up ? b.tg : R ? +(r.p - 2 * R).toFixed(2) : null })) n++; }
+  st.brD = today; return n;
+}
 // ⚠ Hisse AL kenar haritası (12-11, 6330 fikir): üç dönemde de SPY'ın gerisinde kalan sektör → fikir kalır, uyarı eklenir (kullanıcı kararı: dışlama yok)
 export const SEC_WARN = { Utilities: "⚠ Kamu hizmetleri: Hisse AL'de 3 dönemde de SPY'ın gerisinde (ort −%5.6)" };
 export const secWarn = (s, sec) => (s?.signal === "AL" && SEC_WARN[sec]) || null;
@@ -1028,7 +1044,8 @@ async function handleCommands(st, ivStore, ctx) {
       const spy = await ctx.spy();
       const [a, nw] = await Promise.all([analyze(sym, { live, spyRet60: spy.ret60 }).catch(() => null), news(sym, 5).catch(() => [])]);
       const ai = a ? await aiComments([aiItem(a, { news: nw.map(n => n.headline).slice(0, 5) })]) : {};
-      await sendTG(fmtDetail(a, nw) + (ai[sym] ? `\n\n🧠 Yorum (yapay zekâ): ${ai[sym]}` : ""), { buttons: a ? [[{ text: "📊 Opsiyon analizi", data: `/opsiyon ${sym}` }, { text: "👁️ Takip et", data: `/takip ${sym}` }]] : null });
+      const brRows = dailyCache.get(sym) || await fetchDaily(sym).catch(() => []), brL = brRows.length >= 260 ? fmtBr(brCompact(brRows, prep(brRows), brMA(brRows, prep(brRows)))) : null;
+      await sendTG(fmtDetail(a, nw) + (brL ? `\n${brL}` : "") + (ai[sym] ? `\n\n🧠 Yorum (yapay zekâ): ${ai[sym]}` : ""), { buttons: a ? [[{ text: "📊 Opsiyon analizi", data: `/opsiyon ${sym}` }, { text: "👁️ Takip et", data: `/takip ${sym}` }]] : null });
       if (a && chartsEnabled() && dailyCache.get(sym)?.length > 30) await sendPhoto(chartUrl(sym, dailyCache.get(sym), { stop: a.stopLoss, target: a.target1 }), `${sym} · son ~6 ay · 50g/200g ortalama${a.pick ? " · stop/hedef" : ""}`);
     } else if (cmd === "/zincir") {
       if (!sym) { await sendTG("Kullanım: /zincir SEMBOL (örn. /zincir NVDA)"); continue; }

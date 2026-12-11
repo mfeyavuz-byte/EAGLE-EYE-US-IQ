@@ -1,5 +1,5 @@
 {
- "d": "2026-12-11",
+ "d": "2026-12-12",
  "items": [
   {
    "id": 1,
@@ -1114,8 +1114,8 @@
    "durum": "acik",
    "kabul": 3,
    "commits": [
-    "66e4c89",
-    "bu"
+    "8994e5c",
+    "66e4c89"
    ],
    "test": [
     "ani hareket haftalık ATM"
@@ -1134,6 +1134,21 @@
    ],
    "test": [
     "grafik işaretçi nokta"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 71,
+   "t": "2026-12-12",
+   "ozet": "Kırılım-retest-destek dönüşümü ölçümü (öneri 1–5 + 7 gün içi)",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "kırılım durum makinesi"
    ],
    "canli": [],
    "eksik": []
