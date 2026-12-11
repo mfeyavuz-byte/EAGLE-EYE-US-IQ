@@ -1,6 +1,6 @@
 // Ağ önce: sayfa her açılışta güncel; çevrimdışıyken son kopya. Veri (api.github.com) ASLA önbelleğe alınmaz.
 const HIST = "eagle-us-hist";                                         // grafik geçmişi parçaları (sürüm güncellemesinde silinmez)
-const C = "eagle-us-panel-v83", OPEN = "eagle-us-open", RC = "eagle-us-rcpt";   // RC: 📶 alınan bildirim kayıtları (teslim ölçümü, sürümde silinmez)              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
+const C = "eagle-us-panel-v84", OPEN = "eagle-us-open", RC = "eagle-us-rcpt";   // RC: 📶 alınan bildirim kayıtları (teslim ölçümü, sürümde silinmez)              // OPEN: bildirime dokunma isteği (sürüm güncellemesinde silinmez)
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "manifest.json", "icon-192.png", "logo.png"]))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== OPEN && k !== HIST && k !== RC).map(k => caches.delete(k)))).then(() => caches.open(RC)).then(c => c.keys().then(ks => ks.some(k => k.url.includes("/rcpt/_since/")) || c.put("rcpt/_since/" + Date.now(), new Response("1")))).catch(() => {}).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

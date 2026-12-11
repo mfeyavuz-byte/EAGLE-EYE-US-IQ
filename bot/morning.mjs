@@ -72,6 +72,11 @@ export function pickTenor(chain, lo, hi, type, delta) {
 // deps: { today, closesFor(sym) → tamamlanmış kapanışlar, vixCloses(), futQuote(sym) → {price, prevClose},
 //         contractFor(sym, type) → { K, exp (iso), dte, delta, mid, spreadPct } | null, headlines() → [str] }
 // Dönüş: { text, calls: [kayıt] }
+// ⭐ sabah özeti: izleme listesinin seans dışı değişimi (açık pozisyon YOK — panel /aldim göstermez) (en büyük mutlak değişim önce, en çok 8)
+export function favLine(pq, favs, n = 8) {
+  const a = (favs || []).filter(s => pq?.[s]?.price > 0 && pq[s].prev > 0).map(s => [s, pq[s].price, pq[s].price / pq[s].prev - 1]).sort((x, y) => Math.abs(y[2]) - Math.abs(x[2])).slice(0, n);
+  return a.length ? `⭐ Listende: ${a.map(([s, p, c]) => `${s} ${p.toFixed(2)} (${c >= 0 ? "+" : "−"}%${Math.abs(c * 100).toFixed(1)})`).join(" · ")}` : null;
+}
 export async function buildMorning(deps) {
   const vix = await deps.vixCloses();
   const L = [], calls = [];

@@ -864,10 +864,26 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "8b0e04e"
    ],
    "test": [
     "yedek kaynak uyarısı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 54,
+   "t": "2026-12-11",
+   "ozet": "Seans dışı hareketliler + Tara 'Seans dışı %' + tema ETF ön değişimi + sabah özetinde ⭐ listende",
+   "durum": "tamam",
+   "kabul": 4,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "açılış öncesi hareketliler",
+    "sabah özeti ⭐ listende"
    ],
    "canli": [],
    "eksik": []

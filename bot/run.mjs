@@ -15,7 +15,7 @@ import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mj
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
-import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor } from "./morning.mjs";
+import { buildMorning, settleMorning, fmtMorningBook, MORNING, pickTenor, favLine } from "./morning.mjs";
 import { loadFiles, saveFiles, READ_FAILED, gistEnabled, STATE_FILE, IVHIST_FILE, trimState } from "./state.mjs";
 import { sendTG, sendPhoto, fetchCommands, writeFav, botUsername, setMenuApp, setTgSade } from "./telegram.mjs";
 import { league, fmtLeague } from "./league.mjs";
@@ -899,10 +899,12 @@ async function morningStep(st, ctx) {
   const thRows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, (await fetchDaily(e).catch(() => [])).filter(r => nyParts(new Date(r.ts)).date < today)])));
   const th = fmtThemes(themeTable(thRows), thCfg), cal = wd === "Mon" && st.cal?.d ? fmtCalendar(st.cal.ev, st.cal.earn) : null;
   // Seans dışı fiyat (23/5 işlemde gece + açılış öncesi): SPY/QQQ dünkü kapanışa göre · bugünün bilançoları
-  const pq = await premarketQuotes(["SPY", "QQQ"]).catch(() => ({})), ext = ["SPY", "QQQ"].filter(s => pq[s]?.price > 0 && pq[s].prev > 0)
+  const favs = [...new Set(st.fav || [])].filter(s => s !== "SPY" && s !== "QQQ").slice(0, 40);
+  const pq = await premarketQuotes(["SPY", "QQQ", ...favs]).catch(() => ({})), favL = favLine(pq, favs), ext = ["SPY", "QQQ"].filter(s => pq[s]?.price > 0 && pq[s].prev > 0)
     .map(s => `${s} ${pq[s].price.toFixed(2)} (${pq[s].price >= pq[s].prev ? "+" : "−"}%${Math.abs((pq[s].price / pq[s].prev - 1) * 100).toFixed(2)})`);
   const er = (st.cal?.d === today ? st.cal.earn?.[today] : null) || [];
   const extra = [ext.length ? `${sessionOf().lab}: ${ext.join(" · ")}` : null,
+    favL,
     er.length ? `💼 Bugün bilanço: ${er.map(x => x.sym + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")} (↑ açılış öncesi · ↓ kapanış sonrası)` : null].filter(Boolean).join("\n") || null;
   if (await sendTG([text, extra, vl, rl, th, macro, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
     st.morning.day = today;
@@ -1244,7 +1246,7 @@ export async function main() {
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
       if (st.intraFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 960 && P.mins < 1080 && await intraStep(st, d, true)) st.intraFin = d;
       { const W = {}; for (const s of st.fav || []) W[s] = "⭐ listende"; for (const p of st.mypos || []) W[p.sym] = "açık pozisyon";
-        await extStep(st, [...new Set([...Object.keys(W), "SPY", "QQQ", "IWM", ...SYMS])], { watch: W,                 // 🌙 seans dışı fiyat → site (ext.json) · bot dar: yalnız izlenenler
+        await extStep(st, [...new Set([...Object.keys(W), "SPY", "QQQ", "IWM", ...THEMES.map(([e]) => e), ...SYMS])], { watch: W,                 // 🌙 seans dışı fiyat → site (ext.json) · bot dar: yalnız izlenenler
           publish: E => publishPanel(E, "ext.json").then(ok => { if (ok) writeMarket({ ext: { ts: E.ts, k: E.k, src: E.src, n: E.n } }); return ok; }), send: t => sendTG(t, { keep: true }) }).catch(e => { st.extDiag = { ts: Date.now(), err: String(e?.message || e).slice(0, 80) }; console.error("[🌙]", e?.message || e); });
         if (st.extDiag) writeMarket({ extDiag: st.extDiag }); }
       if (!st.ihTs || (st.ihPart !== false && Date.now() - st.ihTs > 20 * 60e3) || (st.ihFin !== d && st.intraTs && nyParts(new Date(st.intraTs)).date === d && P.mins >= 965 && P.mins < 1080)) { if (await ihStep(st, true)) st.ihFin = d; } else if (["oncesi", "sonrasi"].includes(sessionOf().k)) await ihStep(st); }   // ⏱ kapanış sonrası son saatlik (ya da hiç yazılmadıysa)
