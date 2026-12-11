@@ -34,3 +34,14 @@ test("ani hareket büyük kazanç profili: çıkış kuralları yol üzerinde", 
   assert.ok(e.trail60 > 0.3 && e.trail60 < 0.45);                                  // tepe 2.0 → 1.4 ≤ 1.5 → çıkış 1.4
   const dn = exitsOf([P(0, 1, 1), P(5, 1, 0.45), P(20, 2, 2)], 1, t0, cl); assert.ok(dn.trailEod < -0.5);   // −%50 stop
 });
+
+import { filtGate } from "../research/aniprof.mjs";
+test("ani hareket hacim süzgeci kapı: eşik eğitimden, gerçek ayrımı yakalar, rastgelede geçmez", () => {
+  const mk = (n, f, seed = 1) => { let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return Array.from({ length: n }, (_, i) => { const vx = 1 + r() * 4; return { d: `2025-${String(1 + Math.floor(i / n * 12)).padStart(2, "0")}-10`, t: 1e12 + i * 864e5, volX: vx, h30: f(vx, r) }; }); };
+  const S = mk(300, (vx, r) => (vx > 2.3 ? 0.3 : -0.2) + (r() - 0.5) * 0.4), C = mk(200, (vx, r) => (r() - 0.5) * 0.4, 9), cut = "2025-08-01";
+  const g = filtGate(S, C, "volX", 1 / 3, cut, 200);
+  assert.ok(g.th > 1.5 && g.th < 2.7); assert.ok(g.dA > 0.3 && g.A.pl < g.dA && g.A.p < 0.05 && g.A.t3 === true); assert.ok(g.dB > 0);
+  const N = filtGate(mk(300, (vx, r) => (r() - 0.5) * 0.4, 3), C, "volX", 1 / 3, cut, 200);
+  assert.ok(!(N.A.pl < N.dA && N.A.t3 === true && N.A.p < 0.01));
+  assert.deepEqual(filtGate(S.slice(0, 20), C, "volX", 1 / 3, cut), {});
+});

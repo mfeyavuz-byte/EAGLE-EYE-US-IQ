@@ -1174,13 +1174,28 @@
    "id": 73,
    "t": "2026-12-12",
    "ozet": "Ani hareket büyük kazanç profili: yoğunlaşma + sinyal anı özellikleri + çıkış kuralları (22 ay)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "dd590ce"
+   ],
+   "test": [
+    "ani hareket büyük kazanç profili"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 74,
+   "t": "2026-12-12",
+   "ozet": "Ani hareket hacim süzgeci kapı ölçümü (z ve hareket % ile birlikte, BH)",
    "durum": "acik",
    "kabul": 2,
    "commits": [
     "bu"
    ],
    "test": [
-    "ani hareket büyük kazanç profili"
+    "hacim süzgeci kapı"
    ],
    "canli": [],
    "eksik": []

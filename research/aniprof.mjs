@@ -5,7 +5,7 @@ import { intradayBars, optionBars, alpacaEnabled } from "../data/alpaca.mjs";
 import { nyParts, nyTs } from "../data/market.mjs";
 import { FAST, detectFast } from "../bot/fast.mjs";
 import { occ } from "../options/backtest.mjs";
-import { rng } from "../bot/gate.mjs";
+import { rng, gate, gateOk, bhKeys, circOf } from "../bot/gate.mjs";
 import { AO, aoRet, expsOf, candK, pickK } from "./aniopt.mjs";
 
 const ETF = new Set(["SPY", "QQQ", "IWM"]), BIG = 0.5;
@@ -25,6 +25,18 @@ async function prof(sym, d, S, dir, t0) {
   if (!path.length || path[0].t > t0 + AO.FILL_MS || !(path[0].o >= 0.05)) return null;
   const en = path[0].o; return { en, K: atm, dte: Math.round((Date.parse(e) - Date.parse(d)) / 864e5), prem: en / S, ...exitsOf(path, en, t0, closeT) };
 }
+// süzgeç kapısı: eşik eğitimdeki sinyallerden (q dilimi), A = süzülen ↔ düşen sinyal, B = süzülen sinyal ↔ tüm rastgele, C = ↔ aynı süzgeçli rastgele (bilgi)
+export function filtGate(S, C, key, q, cut, R = 400) {
+  const trv = S.filter(x => x.d < cut).map(x => x[key]).filter(Number.isFinite).sort((a, b) => a - b);
+  if (trv.length < 30) return {};
+  const th = trv[Math.floor(trv.length * q)], ok = x => Number.isFinite(x[key]) && x[key] >= th, srt = a => a.filter(x => x.h30 != null).sort((a, b) => a.t - b.t);
+  const s = srt(S), c = srt(C), f = s.filter(ok), x = s.filter(y => !ok(y)), cf = c.filter(ok), v = a => a.map(y => y.h30);
+  const G = rows => gate(rows, 1, R, 7, circOf(rows.map(y => y.t), 1));
+  const B = srt([...f.map(y => ({ ...y, tag: 1 })), ...c.map(y => ({ ...y, tag: 0 }))]), sv = v(f).sort((a, b) => b - a);
+  return { th, n: f.length, nx: x.length, nC: cf.length, m: am(v(f)), md: md(v(f)), m95: am(sv.slice(Math.ceil(sv.length * 0.05))), mx: am(v(x)),
+    tr: am(v(f.filter(y => y.d < cut))), te: am(v(f.filter(y => y.d >= cut))), dA: am(v(f)) - am(v(x)), dB: am(v(f)) - am(v(c)), dC: cf.length ? am(v(f)) - am(v(cf)) : null,
+    A: G(s.map(y => ({ tag: ok(y), v: y.h30, t: y.t }))), B: G(B.map(y => ({ tag: y.tag, v: y.h30, t: y.t }))) };
+}
 const am = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0), md = a => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0), pc = x => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + "%";
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -38,7 +50,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       let cool = -1e9;
       const feat = (i, dir) => { const sg = dir === "C" ? 1 : -1, w = b.slice(0, i + 1), hi = Math.max(...w.map(x => x.high)), lo = Math.min(...w.map(x => x.low)), px = b[i].close;
         let pv = 0, vv = 0; for (const x of w) { pv += x.close * (x.volume || 0); vv += x.volume || 0; }
-        return { sym, d, etf: ETF.has(sym), mins: nyParts(new Date(b[i].ts)).mins - 570, day: sg * (px / b[0].open - 1), pos: hi > lo ? (sg > 0 ? (px - lo) / (hi - lo) : (hi - px) / (hi - lo)) : 0.5, vw: vv ? sg * (px / (pv / vv) - 1) : 0 }; };
+        const n = i + 1, last5 = b.slice(n - 5, n), prior = b.slice(Math.max(0, n - 35), n - 5), vB = prior.reduce((a, x) => a + (x.volume || 0), 0) / Math.max(1, prior.length) * 5;
+        return { sym, d, t: b[i + 1].ts, etf: ETF.has(sym), volX: vB > 0 ? last5.reduce((a, x) => a + (x.volume || 0), 0) / vB : null, mins: nyParts(new Date(b[i].ts)).mins - 570, day: sg * (px / b[0].open - 1), pos: hi > lo ? (sg > 0 ? (px - lo) / (hi - lo) : (hi - px) / (hi - lo)) : 0.5, vw: vv ? sg * (px / (pv / vv) - 1) : 0 }; };
       for (let i = FAST.MIN_BARS; i < b.length - 1; i++) {
         if (i - cool < FAST.COOL_MS / 60e3 || nyParts(new Date(b[i].ts)).mins > AO.LAST_MIN) continue;
         const s = detectFast(b.slice(0, i + 1), null, ETF.has(sym));
@@ -82,5 +95,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const m6 = S.map(x => x.mfe60).filter(x => x != null);
   console.log(`   60 dk içinde en az bir kez ≥ +%50 görenler %${Math.round(m6.filter(x => x >= 0.5).length / Math.max(1, m6.length) * 100)} · ≥ +%100 %${Math.round(m6.filter(x => x >= 1).length / Math.max(1, m6.length) * 100)}`);
+  // 4) KAPI (12-12, kullanıcı: ölç): önceden kayıtlı aile, eşik yalnız eğitimden
+  const F = [["volX", 1 / 3, "hacim katı ≥ alt üçte bir"], ["volX", 2 / 3, "hacim katı ≥ üst üçte bir"], ["z", 2 / 3, "z ≥ üst üçte bir"], ["move", 2 / 3, "hareket % ≥ üst üçte bir"]];
+  const G = F.map(([k, q, lab]) => ({ lab, ...filtGate(S, C, k, q, cut) })), bh = bhKeys(G.flatMap((g, i) => g.A ? [[`A${i}`, g.A.p], [`B${i}`, g.B?.p]] : []));
+  console.log(`4) Kapı (sinyal içi etiket plasebosu, gün bloklu · 3 dönem · BH ${bh.size}/${G.length * 2} · A = süzülen ↔ süzülmeyen sinyal, B = süzülen ↔ tüm rastgele, C = süzülen ↔ aynı süzgeçli rastgele):`);
+  G.forEach((g, i) => { if (!g.A) return console.log(`   · ${g.lab}: ölçülemedi`);
+    const okA = gateOk(g.A, g.dA) && bh.has(`A${i}`), okB = gateOk(g.B, g.dB) && bh.has(`B${i}`), dd = s => (s?.d || []).map(x => (x == null ? "?" : x ? "✓" : "✗")).join("");
+    console.log(`   ${okA && okB ? "✅" : okA ? "◐" : "·"} ${g.lab} (eşik ${g.th.toFixed(2)}): ${g.n} sinyal · ort ${pc(g.m)} · medyan ${pc(g.md)} · en iyi %5 hariç ${pc(g.m95)} · eğitim ${pc(g.tr)} → test ${pc(g.te)} · düşen ${g.nx}: ort ${pc(g.mx)}`);
+    console.log(`      A fark ${pc(g.dA)} · plasebo ${pc(g.A.pl ?? 0)} · p ${g.A.p} · ${dd(g.A)}${okA ? " ✓BH" : ""} | B fark ${pc(g.dB)} · plasebo ${pc(g.B?.pl ?? 0)} · p ${g.B?.p} · ${dd(g.B)}${okB ? " ✓BH" : ""} | C fark ${pc(g.dC)} (rastgele süzgeçli ${g.nC})`); });
   console.log("(yalnız rapor · canlıya geçiş YOK)");
 }
