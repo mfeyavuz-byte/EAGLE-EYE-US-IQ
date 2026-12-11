@@ -1,0 +1,30 @@
+name: Ani hareket büyük kazanç profili
+
+# Ani hareket: canlı kontratın işlem işlem dökümü — büyük kazançlar nereden, hangi özellik ve çıkış kuralı onları artırır. Yalnız rapor.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "İşlem günü (Alpaca opsiyon geçmişi Şubat 2024'ten)"
+        default: "470"
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          ANI_DAYS: ${{ inputs.days || '470' }}
+        run: |
+          set -o pipefail
+          node research/aniprof.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -23,3 +23,14 @@ test("ani hareket yakın vade + kamu hizmetleri uyarısı (kullanıcı kararlar�
   assert.match(I, /const ex = minD \? exps\.find\(x => x\.d >= minD\)/);
   assert.match(secWarn({ signal: "AL" }, "Utilities"), /Kamu hizmetleri/); assert.equal(secWarn({ signal: "SAT" }, "Utilities"), null); assert.equal(secWarn({ signal: "AL" }, "Energy"), null);
 });
+
+import { exitsOf } from "../research/aniprof.mjs";
+test("ani hareket büyük kazanç profili: çıkış kuralları yol üzerinde", () => {
+  const t0 = 1e12, cl = t0 + 300 * 60e3, P = (m, h, c) => ({ t: t0 + m * 60e3, h, c, o: c });
+  const path = [P(0, 1, 1), P(10, 1.6, 1.55), P(20, 2.1, 2), P(31, 1.4, 1.4), P(50, 1.3, 1.2), P(100, 3, 3), P(294, 2.5, 2.5)];
+  const e = exitsOf(path, 1, t0, cl), ap = x => Math.round(x * 100);
+  assert.equal(ap(e.mfe60), 110); assert.ok(e.tp50 > 0.4 && e.tp50 < 0.5); assert.ok(e.tp100 > 0.8);
+  assert.ok(e.h30 > 0.8 && e.h60 < 0.2 && e.eod > 1.3);
+  assert.ok(e.trail60 > 0.3 && e.trail60 < 0.45);                                  // tepe 2.0 → 1.4 ≤ 1.5 → çıkış 1.4
+  const dn = exitsOf([P(0, 1, 1), P(5, 1, 0.45), P(20, 2, 2)], 1, t0, cl); assert.ok(dn.trailEod < -0.5);   // −%50 stop
+});

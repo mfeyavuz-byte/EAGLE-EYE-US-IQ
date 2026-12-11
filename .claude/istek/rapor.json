@@ -1162,10 +1162,25 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "fb1aaa1"
    ],
    "test": [
     "ani hareket yakın vade"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 73,
+   "t": "2026-12-12",
+   "ozet": "Ani hareket büyük kazanç profili: yoğunlaşma + sinyal anı özellikleri + çıkış kuralları (22 ay)",
+   "durum": "acik",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket büyük kazanç profili"
    ],
    "canli": [],
    "eksik": []
