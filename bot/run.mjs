@@ -101,7 +101,7 @@ async function duyuruRequest(st) {
   if (!r?.id || !r.text || (st.reqDone ||= {})[r.id]) return;
   if (await sendTG(r.text, { panel: "duyuru", keep: true })) { st.reqDone[r.id] = Date.now(); console.log(`[Duyuru] ${r.id} gönderildi`); }
 }
-import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus, mergePushLog } from "./webpush.mjs";
+import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus, mergePushLog, pushWeek } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
@@ -212,7 +212,7 @@ async function optTxt(sym, dir, r, lo, hi, tgt, today = nyDate(), delta = 0.5) {
 // Opsiyon fikrinin kontratı: ana (ATM, verilen vade) · karne daha iyisini gösterdiyse OTM (delta 0.3) ya da uzun vade (2×).
 // alt(k): diğer türler (gölge ölçüm için) · base: ana kontrat (tür değiştiyse)
 async function pickOpt(st, src, sym, dir, r, lo, hi, tgt, today) {
-  const alt = k => (k === "OTM" ? optTxt(sym, dir, r, lo, hi, tgt, today, 0.3) : k === "ITM" ? optTxt(sym, dir, r, lo, hi, tgt, today, ZS.ITM_DELTA) : optTxt(sym, dir, r, lo * 2, hi * 2, tgt * 2, today, 0.5));
+  const alt = k => (k === "OTM" ? optTxt(sym, dir, r, lo, hi, tgt, today, 0.3) : k === "ITM" ? optTxt(sym, dir, r, lo, hi, tgt, today, ZS.ITM_DELTA) : k === "kisa" ? optTxt(sym, dir, r, Math.max(2, Math.round(lo / 2)), Math.max(5, Math.round(hi / 2)), Math.max(4, Math.round(tgt / 2)), today, 0.5) : optTxt(sym, dir, r, lo * 2, hi * 2, tgt * 2, today, 0.5));
   const base = await optTxt(sym, dir, r, lo, hi, tgt, today);
   // ♟ pahalı oynaklık (IV/HV ≥ 1.4) ve kural karnede canlıysa → daha derin ITM (vega payı küçük); değilse karnenin seçtiği tür
   const k = vrpHigh(base?.ivhv) && zsLiveOf(readMarket()).has("vrp") ? "ITM" : st.optVar?.[src];
@@ -349,8 +349,12 @@ async function marketStep(st, today, mins, all, wd) {
     for (const b of book.filter(x => x.res == null && Date.parse(today) - Date.parse(x.d) > 85 * 864e5)) {
       const r = await fetchDaily(b.sym).catch(() => null); if (r) settleInsider(b, r, spyR);
     }
-    const html = await fetch("http://openinsider.com/latest-cluster-buys", { headers: { "User-Agent": "Mozilla/5.0 (compatible; market-research)" } }).then(r => (r.ok ? r.text() : "")).catch(() => "");
-    const rows = parseClusterBuys(html), fresh = insiderFilter(rows, today), sent = new Set(book.map(b => b.sym + "|" + b.fd)), list = rows.length ? fresh.filter(x => !sent.has(x.sym + "|" + x.fd)) : [];
+    let html = "", rows = [];
+    for (let k = 0; k < 3 && !rows.length; k++) {                                // aralıklı "Unable to select tables" saniyeler içinde geçer → aynı turda 3 deneme
+      if (k) await new Promise(r => setTimeout(r, 20e3));
+      html = await fetch("http://openinsider.com/latest-cluster-buys", { headers: { "User-Agent": "Mozilla/5.0 (compatible; market-research)" }, signal: AbortSignal.timeout(30e3) }).then(r => (r.ok ? r.text() : "")).catch(() => "");
+      rows = parseClusterBuys(html); }
+    const fresh = insiderFilter(rows, today), sent = new Set(book.map(b => b.sym + "|" + b.fd)), list = rows.length ? fresh.filter(x => !sent.has(x.sym + "|" + x.fd)) : [];
     if (rows.length) { st.insDay = today; writeMarket({ ins: fresh, insTs: now }); }                       // site: güncel toplu alımların tamamı · boş/hatalı yanıt eski listeyi ezmez
     else console.log(`[İçeriden] kaynak boş/hatalı (${html.length} bayt) — 1 saat sonra yeniden`);
     const txt = fmtInsiders(list, insiderStat(book));
@@ -940,6 +944,7 @@ export function weeklyReport(st, today, paperTxt = null, ideaTxt = null) {
     fmtStats(stats(st.optBook || []))];
   if (paperTxt) L.push("", paperTxt);
   if (ideaTxt) L.push("", ideaTxt);
+  { const pw = pushWeek(st.pushLog); if (pw) L.push("", pw); }
   if (st.fg) L.push("", fmtFG(st.fg));
   if (st.sectors?.top?.length) L.push("", fmtSectors(st.sectors));
   if (st.calib) L.push("", fmtCalib(st.calib));

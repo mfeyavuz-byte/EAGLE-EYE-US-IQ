@@ -35,3 +35,12 @@ test("📶 bildirim teslimi: gönderim kimlikli kaydedilir · birleşir/eskir ·
   assert.ok(html.includes("await rcptLoad(); pushSt();"));
   const run = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8"); assert.ok(run.includes("st.pushLog = mergePushLog(st.pushLog, readPushLocal()?.log)"));
 });
+
+test("teslim özeti: 7 gün gönderim · cihaz başına teslim oranı · canlı teşhis satırı · hızlı kuru", async () => {
+  const { pushWeek } = await import("../bot/webpush.mjs"), { readFileSync } = await import("node:fs"), now = Date.parse("2026-12-11T12:00:00Z");
+  const log = [{ p: "a", t: now - 864e5, r: [["h1", 201], ["h2", 201]] }, { p: "b", t: now - 2 * 864e5, r: [["h1", 201], ["h2", 410]] }, { p: "c", t: now - 9 * 864e5, r: [["h1", 500]] }];
+  assert.equal(pushWeek(log, now), "📶 Telefon bildirimi (7 gün): 2 gönderim · teslim %75 (3/4)");
+  assert.match(pushWeek(log.slice(0, 1), now), /teslim %100 \(2\/2\) · Telegram'sız da ulaşıyor/); assert.equal(pushWeek([], now), null);
+  const rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
+  assert.ok(rd("bot/run.mjs").includes("const pw = pushWeek(st.pushLog)") && rd("tools/live.mjs").includes("Teşhis: canlı fiyat") && rd("bot/run.mjs").includes("process.env.SYMBOLS"));
+});

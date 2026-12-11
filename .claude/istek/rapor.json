@@ -644,7 +644,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "127d20b"
    ],
    "test": [
     "içeriden kaynak hatası"
@@ -652,6 +652,126 @@
    "canli": [
     "ins"
    ],
+   "eksik": []
+  },
+  {
+   "id": 40,
+   "t": "2026-12-11",
+   "ozet": "cd: canlı teşhis tek satır (veri/ihDiag/ext/ins)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "canlı teşhis satırı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 41,
+   "t": "2026-12-11",
+   "ozet": "Hızlı kuru çalıştırma (DRY_SMALL: küçük evren)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "hızlı kuru"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 42,
+   "t": "2026-12-11",
+   "ozet": "Haftalık bildirim teslim özeti (Telegram kararı)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "teslim özeti"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 43,
+   "t": "2026-12-11",
+   "ozet": "Ani hareket tersi (fade) ölçümü",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ani hareket fade"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 44,
+   "t": "2026-12-11",
+   "ozet": "Opsiyon kısa ↔ uzun vade gölge ölçümü",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "vade gölgesi"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 45,
+   "t": "2026-12-11",
+   "ozet": "Dönüş CALL opsiyonu gerçek fiyatla izlenir",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "dönüş opsiyon"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 46,
+   "t": "2026-12-11",
+   "ozet": "İçeriden alım ikinci kaynak (openinsider hata verirse)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "içeriden yedek"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 47,
+   "t": "2026-12-11",
+   "ozet": "1G grafikte seans dışı bölge + gece çizgisi",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "1G seans dışı"
+   ],
+   "canli": [],
    "eksik": []
   }
  ]

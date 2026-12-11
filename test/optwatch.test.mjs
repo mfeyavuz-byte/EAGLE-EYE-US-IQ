@@ -68,8 +68,8 @@ test("opsiyon fikri: IV pahalı uyarısı, gölge kontratlar ölçüme, bilanço
   assert.equal(await oi(st, { src: "F", hz: "swing", sym: "A", dir: "C", d: "2026-11-30", why: "test" }, { soon: true, K: 100 }), false);
   await oi(st, { src: "F", hz: "swing", sym: "A", dir: "C", d: "2026-11-30", why: "test" }, { K: 100, exp: "2026-12-30", prem: 4, iv: 0.3, ivr: 0.85, alt });
   assert.match(st.optIdeas[0].why, /opsiyon pahalı \(IV sırası %85\)/);
-  assert.deepEqual(st.optKarne.map(o => o.src), ["F", "F · OTM", "F · uzun vade", "F · ITM"]);
-  assert.equal(st.optKarne.filter(o => o.shadow).length, 3); assert.equal(st.optKarne[0].ivr, 0.85);
+  assert.deepEqual(st.optKarne.map(o => o.src), ["F", "F · OTM", "F · uzun vade", "F · ITM", "F · kısa vade"]);
+  assert.equal(st.optKarne.filter(o => o.shadow).length, 4); assert.equal(st.optKarne[0].ivr, 0.85);
   assert.equal(OB.HOLD.short, 5);
 });
 
@@ -117,4 +117,13 @@ test("durum boyut koruması yeni kayıtları da budar; açık kayıtlara dokunma
   const n = trimState(st, 6000);
   assert.ok(n > 0); assert.ok(JSON.stringify(st).length <= 6000 || st.optKarne.every(o => !o.res));
   assert.ok(st.optKarne.some(o => o.open)); assert.equal(st.tradeBook.filter(t => !t.res).length, 10);
+});
+
+test("vade gölgesi: kısa vade ölçülür ama kendiliğinden seçilmez · dönüş opsiyon karnesine girer", async () => {
+  const { VARS, VAR_AUTO } = await import("../bot/optbook.mjs"), { readFileSync } = await import("node:fs");
+  assert.equal(VARS.kisa, " · kısa vade"); assert.ok(!VAR_AUTO.includes("kisa"));
+  assert.equal(variantChoice({ F: { n: 30, avg: 0 }, "F · kısa vade": { n: 30, avg: 2 } }, "F"), null);       // ölçüm var, otomatik geçiş yok
+  const run = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8");
+  assert.ok(run.includes('k === "kisa" ? optTxt(sym, dir, r, Math.max(2, Math.round(lo / 2))'));
+  assert.ok(/await oi\(st, \{ src: "Dönüş", hz: "swing", sym: x\.sym, dir: "C", contract: x\.contract/.test(run));   // Dönüş → karne (gerçek zincir fiyatı, optwatch)
 });

@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-11** — cd teşhis satırı · haftalık push teslim özeti · paper kapanmış emirler sayfalı (dolum kaydı) · research/burstfade.mjs (kenar yok) · kısa vade gölgesi (yalnız ölçüm) · içeriden 3 deneme · 1G seans dışı gölge + anlık/gece fiyatı (v79)
 - **2026-12-11** — openinsider aralıklı hata sayfası (HTTP 200, 0 satır) → gün işareti yalnız veri gelince, saatte bir yeniden; boş yanıt listeyi ezmez; site güncel toplu alımların tamamı; istek aracı panel üst düzeyini de okur
 - **2026-12-10** — Kart başlığı grafiğin son noktasıydı; 1H/1A saatlik (15 dk gecikmeli) ve 1G (10 dk) veri canlı fiyatın gerisindeydi → grafiğin sonuna canlı fiyat (bant → tarama · seans dışı ext) eklenir
 - **2026-12-10** — Açılış öncesi bozuk fiyattan çözülen IV/delta derin ITM kontratı 0.6 deltalı gösteriyordu → zincirde saneChain (iç değer altı / IV ATM medyanının 2.5×–0.4× dışı → delta yok, likit değil) + sabah seçicide ±%15 strike bandı
@@ -98,5 +99,5 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 
 ## Bilinen açık konular
 - Dağıtım günü rejimi: eşik 5/6/7 → son 1 yılın %71/%59/%44 günü temkin; geriye dönük seçim 6 (takip günü silmesi etkisiz). Olumsuz kural yalnız karne + onayla canlı.
-- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). 12-08: 30 sonuçta kenar yoksa bir kez sorulur (book.aniAsk); /ani kapat → gölge fikir (muted, mesaj/paper/çıkış yok, karnede sayılır). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
+- Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); TERSİ de kenar yok (research/burstfade.mjs, 12-11: −0.13R ↔ rastgele +0.10R); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). 12-08: 30 sonuçta kenar yoksa bir kez sorulur (book.aniAsk); /ani kapat → gölge fikir (muted, mesaj/paper/çıkış yok, karnede sayılır). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
 - İndikatör farkı (TradingView): ÇÖZÜLDÜ — tools/indcheck.mjs 9 hisse birebir (RSI/MACD/ADX/BB/SMA); bilinen fark ATR (basit ↔ Wilder), Stoch RSI %K=1

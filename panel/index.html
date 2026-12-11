@@ -693,6 +693,16 @@ async function intraOf(sym) {
   const row = SCAN?.rows?.find(x => x.s === sym), pc = h.pc ?? (row?.p > 0 && row.c != null ? row.p / (1 + row.c) : null);
   return { d: j.d, pc, pts: h.c.map((c, i) => ({ t: j.t0 + i * j.step, c })).filter(x => x.c > 0) };
 }
+// 1G: seans (5 dk) + seans dışı saatlik kapanışlar (öncesi 05–09 · sonrası 17–20 NY) + anlık seans dışı / gece fiyatı → xs: seans dışı noktalar (gölge)
+async function day1(sym, it) {
+  const S = usState().k, t0 = it.pts[0].t, t1 = it.pts.at(-1).t, nyD = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const e0 = S === "on" ? null : extOf(extFresh(), sym), e = e0?.p > 0 && e0.t > t1 + 60e3 ? e0 : null;   // anlık seans dışı / gece fiyatı (Yahoo/Alpaca, ~10 dk) saatlikten tazedir
+  const hp = await hourOf(sym).catch(() => []), pre = hp.filter(z => z.t < t0 && nyD(z.t) === it.d), post = hp.filter(z => z.t > t1 + 30 * 60e3 && !(e && z.t >= e.t));   // açık saatlik çubuk kapanış saatiyle etiketli → anlıktan sonrası atılır
+  const ses = S === "on" ? liveTail(sym, it.pts) : it.pts, tE = Math.max(t1, ses.at(-1).t), q = [...pre, ...ses, ...post];
+  if (e && e.t > q.at(-1).t + 60e3) q.push({ t: e.t, c: e.p });
+  const xs = q.map(z => z.t < t0 || z.t > tE);
+  return { pts: q, xs: xs.some(Boolean) ? xs : null };
+}
 // SPY/QQQ gamma seviyeleri + beklenen hareket (yalnız bugünkü 1G grafiğinde)
 const idxLevels = (sym, dl) => { const ix = last?.market?.idxp?.[sym]; return ix && dl === "bugün" ? [[ix.putWall, "put duvarı", "#d54d4d"], [ix.flip, "gamma dönüş", "#b7791f"], [ix.callWall, "call duvarı", "#387744"],
   ...(ix.em ? [[ix.S - ix.em, "−beklenen", "#7b4fa0"], [ix.S + ix.em, "+beklenen", "#7b4fa0"]] : [])].filter(z => z[0] > 0) : []; };
@@ -735,9 +745,12 @@ function drawChart(box, head, pts, days, ov = {}) {
   const pr = p.map(x => x.c), lvIn = (ov.levels || []).filter(([y]) => y >= Math.min(...pr) * 0.985 && y <= Math.max(...pr) * 1.015);   // grafiği ezmeyecek yakınlıktaki seviyeler
   const W = 360, H = 200, cs = [...p.map(x => x.c), ...[sp, m50, m200].flatMap(a => (a || []).filter(v => v > 0)), ...(ov.intra && ov.base > 0 ? [ov.base] : []), ...lvIn.map(z => z[0])], lo = Math.min(...cs), hi = Math.max(...cs), X = i => (i / (p.length - 1)) * W, Y = c => H - 8 - ((c - lo) / (hi - lo || 1)) * (H - 20);
   const up = p.at(-1).c >= base, col = up ? "#387744" : "#d54d4d", line = p.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(x.c).toFixed(1)}`).join("");
-  const gid = "gf_" + (box.id || "c");
+  const gid = "gf_" + (box.id || "c"), hs = p.length > 1 ? (X(1) - X(0)) / 2 : 0;
+  let xsR = "";                                                                   // 🌙 seans dışı (öncesi / sonrası / gece) bölgeleri gölgeli
+  if (ov.xs?.length === p.length) for (let i = 0; i < p.length; i++) if (ov.xs[i] && !ov.xs[i - 1]) { let j = i; while (ov.xs[j + 1]) j++;
+    const a = Math.max(0, X(i) - hs), b = Math.min(W, X(j) + hs); xsR += `<rect class="xs" x="${a.toFixed(1)}" y="0" width="${Math.max(1, b - a).toFixed(1)}" height="${H}" fill="currentColor" fill-opacity=".07"/>`; }
   box.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up ? "#9bcd9d" : "#e8a3a3"}" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--bg)" stop-opacity="0"/></linearGradient></defs>
-    <path d="${line}L${W},${H}L0,${H}Z" fill="url(#${gid})"/>${(lvIn || []).map(([y, lab, c]) => `<line x1="0" x2="${W}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" style="stroke:${c}" stroke-opacity=".7" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`).join("")}${ov.intra && ov.base > 0 ? `<line x1="0" x2="${W}" y1="${Y(ov.base).toFixed(1)}" y2="${Y(ov.base).toFixed(1)}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : ""}${[[sp, "var(--spyc)", "4 3"], [m50, "#b7791f", ""], [m200, "#7b4fa0", ""]].filter(z => z[0]).map(([a, c, d]) =>
+    ${xsR}<path d="${line}L${W},${H}L0,${H}Z" fill="url(#${gid})"/>${(lvIn || []).map(([y, lab, c]) => `<line x1="0" x2="${W}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" style="stroke:${c}" stroke-opacity=".7" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`).join("")}${ov.intra && ov.base > 0 ? `<line x1="0" x2="${W}" y1="${Y(ov.base).toFixed(1)}" y2="${Y(ov.base).toFixed(1)}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : ""}${[[sp, "var(--spyc)", "4 3"], [m50, "#b7791f", ""], [m200, "#7b4fa0", ""]].filter(z => z[0]).map(([a, c, d]) =>
       `<path d="${a.map((v, i) => (v > 0 ? `${i && a[i - 1] > 0 ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}` : "")).join("")}" fill="none" style="stroke:${c}" stroke-width="1.5" ${d ? `stroke-dasharray="${d}"` : ""} vector-effect="non-scaling-stroke" opacity=".85"/>`).join("")}
     <path d="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>
     <line id="cx" y1="0" y2="${H}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/><circle id="cd" r="4" fill="${col}" style="display:none"/>
@@ -814,7 +827,8 @@ async function openStock(sym) {
       const it = await intraOf(sym); if (location.hash !== "#/h/" + sym || days !== 1) return;
       if (!it || it.pts.length < 2) { $("#spChart").innerHTML = `<div class="empty" style="height:200px;display:flex;align-items:center;justify-content:center;text-align:center">Gün içi grafik seans içinde gelir (5 dk mumlar, ~10 dk'da bir).</div>`; return; }
       const dl = it.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "bugün" : `son seans ${it.d.slice(8, 10)}.${it.d.slice(5, 7)}`;
-      return drawChart($("#spChart"), $("#spHead"), liveTail(sym, it.pts), 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl) });
+      const dy = await day1(sym, it); if (location.hash !== "#/h/" + sym || days !== 1) return;
+      return drawChart($("#spChart"), $("#spHead"), dy.pts, 1, { intra: true, base: it.pc, dayLab: dl, levels: idxLevels(sym, dl), xs: dy.xs });
     }
     if (HR_RANGE.has(days)) {                                                     // ⏱ 1H / 1A: saatlik mumlar (yoksa günlük)
       const d0 = days, hp = await hourOf(sym); if (location.hash !== "#/h/" + sym || days !== d0) return;
@@ -1237,7 +1251,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v78";
+const SITE_V = "v79";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

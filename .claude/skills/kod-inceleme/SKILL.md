@@ -29,6 +29,7 @@ jsdom yoksa scratchpad'e kur: `npm i --prefix <scratchpad>/jd jsdom@24 --no-audi
 Bot kodu değiştiyse kuru çalıştırmalar (her biri `RUNNER_TEMP=$(mktemp -d)`; çıktıda `TypeError|ReferenceError|is not a function` sıfır olmalı):
 ```bash
 DRY_RUN=1 FORCE=1 node bot/run.mjs
+SYMBOLS=SPY,QQQ,AAPL,MSFT,NVDA,AMZN,TSLA,META DRY_RUN=1 FORCE=1 node bot/run.mjs   # hızlı (~30 sn, küçük evren) — Yahoo yerelde 429 verirse tam evren dakikalarca sürer
 DRY_RUN=1 node bot/idx15.mjs
 DRY_RUN=1 FAST_ONCE=1 node bot/fast.mjs
 DRY_RUN=1 TG_FAKE_CMDS="/durum;/bildirim test;/hisse AAPL;/opsiyon MSTR" node bot/cmd.mjs

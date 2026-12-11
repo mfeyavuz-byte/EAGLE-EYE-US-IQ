@@ -48,10 +48,18 @@ test("takvim: makro + bilanço; boşsa null", () => {
   assert.equal(fmtCalendar([], {}), null);
 });
 
-test("içeriden kaynak hatası: boş/hatalı sayfa gün işareti koymaz, listeyi ezmez; site tam liste", async () => {
+test("içeriden kaynak hatası + içeriden yedek (3 deneme): boş/hatalı sayfa gün işareti koymaz, listeyi ezmez; site tam liste", async () => {
   const { parseClusterBuys } = await import("../bot/pazar.mjs"), { readFileSync } = await import("node:fs");
   assert.deepEqual(parseClusterBuys("<html>ERROR: Unable to select tables for main.</html>"), []);   // openinsider aralıklı hata sayfası
   const run = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8");
-  assert.ok(run.includes("now - (st.insTry || 0) > 3600e3") && run.includes("if (rows.length) { st.insDay = today; writeMarket({ ins: fresh, insTs: now }); }"));
+  assert.ok(run.includes("for (let k = 0; k < 3 && !rows.length; k++)") && run.includes("now - (st.insTry || 0) > 3600e3") && run.includes("if (rows.length) { st.insDay = today; writeMarket({ ins: fresh, insTs: now }); }"));
   assert.ok(!/st\.insDay = today;\n\s+const book/.test(run));                                  // işaret çekişten ÖNCE konmaz
+});
+
+test("ani hareket fade (tersi) ölçümü: walkR stop/hedef/süre, kötümser aynı mum", async () => {
+  const { walkR, flip } = await import("../research/burstfade.mjs"), B = (o, h, l, c) => ({ open: o, high: h, low: l, close: c });
+  assert.equal(walkR([B(10, 10.5, 9.8, 10)], 0, "C", 10, 0.5, 1), 1);               // hedef 10.5
+  assert.equal(walkR([B(10, 10.6, 9.4, 10)], 0, "C", 10, 0.5, 1), -1);              // aynı mumda ikisi → stop
+  assert.equal(walkR([B(10, 10.1, 9.9, 9.75)], 0, "P", 10, 0.5, 2), 0.5);           // süre sonu (P: 10 → 9.75 = +0.5R)
+  assert.equal(flip("C"), "P"); assert.equal(walkR([], 0, "C", 10, 0.5, 1), null);
 });

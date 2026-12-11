@@ -256,3 +256,12 @@ test("opsiyon hacmi: AL → CALL, SAT → PUT; yönde en hacimli alınabilir kon
   assert.match(fmtFlowSig([a], "12:00"), /🟢 A CALL · \d\d\.\d\d 100C ~\$1\.10 · hacim 500\/açık 900 \(call toplam 9\.5K · P\/C 0\.21\) · ⚠️ spread geniş · hisse AL \$99\.12 h110 s95/);
   assert.equal(a.newPos, false); assert.equal(b.newPos, true); assert.ok(a.iv > 0); assert.equal(a.prem, 1.16);
 });
+
+test("paper kapanmış emirler sayfalı: 500'den fazla emirde yeni limit emirler kaybolmaz (dolum kaydı)", async () => {
+  const { closedOrders } = await import("../bot/portfolio.mjs");
+  const all = Array.from({ length: 1203 }, (_, i) => ({ id: "o" + i, submitted_at: new Date(Date.parse("2026-11-01") + i * 60e3).toISOString() })), urls = [];
+  const call = async (m, u) => { urls.push(u); const a = Date.parse(decodeURIComponent(u.match(/after=([^&]+)/)[1])), first = urls.length === 1; return all.filter(o => (first ? Date.parse(o.submitted_at) >= a : Date.parse(o.submitted_at) > a)).slice(0, 500); };
+  const r = await closedOrders("2026-11-01", call);
+  assert.equal(r.length, 1203); assert.equal(urls.length, 3); assert.equal(r.at(-1).id, "o1202");
+  assert.equal(await closedOrders("2026-11-01", async () => null), null);
+});

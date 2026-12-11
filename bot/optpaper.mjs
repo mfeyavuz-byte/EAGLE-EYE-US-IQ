@@ -116,7 +116,7 @@ const P0 = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100
 const OCC = /^[A-Z]{1,6}\d{6}[CP]\d{8}$/;
 export function fillStats(orders) {
   const L = (orders || []).filter(o => o?.side === "buy" && o.type === "limit" && OCC.test(o.symbol || "") && +o.limit_price > 0), f = L.filter(o => +o.filled_qty > 0 && +o.filled_avg_price > 0);
-  return L.length ? { n: L.length, fill: f.length, miss: L.length - f.length, vsLim: f.length ? +(f.reduce((s, o) => s + (+o.filled_avg_price / +o.limit_price - 1), 0) / f.length).toFixed(4) : null } : null;
+  return Array.isArray(orders) ? { n: L.length, fill: f.length, miss: L.length - f.length, vsLim: f.length ? +(f.reduce((s, o) => s + (+o.filled_avg_price / +o.limit_price - 1), 0) / f.length).toFixed(4) : null } : null;
 }
 export const fmtFill = r => (r?.fill?.n ? `🎯 Limit giriş: ${r.fill.n} emir · ${r.fill.fill} doldu · ${r.fill.miss} dolmadı (kovalanmadı)${r.fill.vsLim != null ? ` · dolum limitin ${r.fill.vsLim <= 0 ? "altında" : "üstünde"} ort %${Math.abs(r.fill.vsLim * 100).toFixed(1)}` : ""}` : "");
 

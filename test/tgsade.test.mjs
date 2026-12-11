@@ -83,3 +83,10 @@ test("kart canlı fiyat: grafik son noktası liste/bant fiyatı (1G/1H/1A gecikm
   assert.equal(liveTail("X", pts, { p: 105, t: t0 - 2 * 3600e3 }), pts); assert.equal(liveTail("X", pts, null), pts);   // daha eski / yok → dokunma
   assert.ok(html.includes("liveTail(sym, it.pts)") && html.includes("liveTail(sym, hs)"));
 });
+
+test("1G seans dışı: öncesi/sonrası saatlik + gece fiyatı gölgeli bölgede", async () => {
+  const { readFileSync } = await import("node:fs"), h = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  assert.ok(h.includes("async function day1(sym, it)") && h.includes("xs: dy.xs") && h.includes('class="xs"'));
+  assert.ok(h.includes("pre = hp.filter(z => z.t < t0 && nyD(z.t) === it.d), post = hp.filter(z => z.t > t1 + 30 * 60e3 && !(e && z.t >= e.t))"));
+  assert.ok(h.includes("const xs = q.map(z => z.t < t0 || z.t > tE)"));                      // seans içi canlı son nokta gölgelenmez
+});

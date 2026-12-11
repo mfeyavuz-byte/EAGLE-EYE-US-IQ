@@ -60,6 +60,13 @@ export function pushStatus(P = readPushLocal()) {
 // 📶 TESLİM ÖLÇÜMÜ (#28): her gönderim kimlikli kaydedilir { p: kimlik, t: zaman, c: tür, r: [[cihaz özeti, durum]] } → panel → telefondaki uygulama
 // kendi aldıklarıyla karşılaştırır (bot yalnız "push servisi kabul etti"yi bilir, "telefona ulaştı"yı uygulama bilir). Son 14 gün, en çok 300.
 export const PLOG = { DAYS: 14, MAX: 300 };
+// 📶 haftalık teslim özeti (Telegram'ı bırakma kararı #28): son 7 gün gönderim · cihaz başına teslim (2xx) oranı
+export function pushWeek(log, now = Date.now()) {
+  const L = (log || []).filter(x => now - x.t < 7 * 864e5), r = L.flatMap(x => x.r || []);
+  if (!L.length) return null;
+  const ok = r.filter(([, s]) => s >= 200 && s < 300).length;
+  return `📶 Telefon bildirimi (7 gün): ${L.length} gönderim · ${r.length ? `teslim %${Math.round(ok / r.length * 100)} (${ok}/${r.length})` : "cihaz yok"}${r.length && ok === r.length ? " · Telegram'sız da ulaşıyor" : ""}`;
+}
 export const mergePushLog = (a, b, now = Date.now()) => { const m = new Map();
   for (const x of [...(a || []), ...(b || [])]) if (x?.p && now - x.t < PLOG.DAYS * 864e5) m.set(x.p, x);
   return [...m.values()].sort((x, y) => x.t - y.t).slice(-PLOG.MAX); };

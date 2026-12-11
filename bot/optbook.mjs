@@ -97,11 +97,12 @@ export function learnAdj(st) {
   return { adj: +((st.win - 0.5) + Math.max(-0.5, Math.min(0.5, st.avg))).toFixed(3), pause };
 }
 // Kontrat türü seçimi: aynı kaynağın "· OTM" / "· uzun vade" gölgesi yeterli örnekte ana kontrattan belirgin iyiyse onu seç
-export const VARS = { OTM: " · OTM", uzun: " · uzun vade", ITM: " · ITM" };
+export const VARS = { OTM: " · OTM", uzun: " · uzun vade", ITM: " · ITM", kisa: " · kısa vade" };
+export const VAR_AUTO = ["OTM", "uzun", "ITM"];   // kısa vade (½ vade) yalnız ölçüm gölgesi — kapıdan + onaydan geçmeden ana kontrat olmaz
 export function variantChoice(srcStats, base) {
   const b = srcStats?.[base]; if (!b || b.n < OB.VAR_N) return null;
   let best = null;
-  for (const [k, suf] of Object.entries(VARS)) { const v = srcStats[base + suf]; if (v?.n >= OB.VAR_N && v.avg >= b.avg + OB.VAR_EDGE && (!best || v.avg > best.avg)) best = { k, avg: v.avg }; }
+  for (const [k, suf] of Object.entries(VARS)) { if (!VAR_AUTO.includes(k)) continue; const v = srcStats[base + suf]; if (v?.n >= OB.VAR_N && v.avg >= b.avg + OB.VAR_EDGE && (!best || v.avg > best.avg)) best = { k, avg: v.avg }; }
   return best?.k || null;
 }
 export function fmtOptKarne(s) {
