@@ -47,7 +47,7 @@ test("1G hacim çubukları ve gece seansı: hacim sıkıştırma, gece dilimleri
   nightAdd(C, { AAPL: { p: 201.5, t: tn + 3 * 300e3 + 5e3 }, X: { p: 5, t: tn - 1 } });
   const f = encodeNight(C, tn + 3 * 300e3 + 10e3), hit = Object.values(f).find(x => x.s.AAPL);
   assert.equal(Object.keys(f).length, 32); assert.deepEqual(hit.s.AAPL, [200, 200, 200, 201.5]); assert.equal(hit.tn, tn); assert.equal(hit.dn, "2026-12-11");
-  assert.ok(!Object.values(f).some(x => x.s.MSFT || x.s.X)); assert.equal(INGT.N, 96);
+  assert.ok(!Object.values(f).some(x => x.s.MSFT || x.s.X)); assert.equal(INGT.N, 108);
   assert.match(H, /class="vb"/); assert.match(H, /const ngSer = /); assert.match(H, /ig\?\.dn > it\.d/); assert.match(H, /ig\?\.dn === today \? N\.filter/);
 });
 
@@ -72,4 +72,23 @@ test("ani hareket başlığı ve kotasyon saati: CALL fikri · kanıtsız, son i
   const lt = Date.parse("2026-12-11T15:42:00Z") / 1e3;
   assert.equal(quoteAge(lt, lt * 1e3 + 60e3), "   ⏱ Zincir ~15 dk gecikmeli (son işlem 10:42 NY) · limit emir, göndermeden canlı fiyata bak");
   assert.match(quoteAge(lt, lt * 1e3 + 2 * 3600e3), /1 saatten eski/); assert.doesNotMatch(quoteAge(null), /son işlem/);
+});
+
+import { nightWin } from "../bot/intraday.mjs";
+test("gece/hacim sınırları: 20:00/04:00, yaz/kış geçiş gecesi, boş gece, eksik dilim, aralık dışı", () => {
+  const Z = s => Date.parse(s);
+  // kış (EST, UTC−5): 20:00 NY = 01:00Z ertesi gün
+  assert.deepEqual(nightWin(Z("2026-12-11T01:00:00Z")), { tn: Z("2026-12-11T01:00:00Z"), dn: "2026-12-11" });   // tam 20:00 (10 Aralık akşamı)
+  assert.deepEqual(nightWin(Z("2026-12-11T08:59:00Z")), { tn: Z("2026-12-11T01:00:00Z"), dn: "2026-12-11" });   // 03:59 → aynı gece
+  assert.deepEqual(nightWin(Z("2026-12-11T05:10:00Z")).dn, "2026-12-11");                                      // gece yarısından sonra
+  assert.deepEqual(nightWin(Z("2026-07-15T00:00:00Z")), { tn: Z("2026-07-15T00:00:00Z"), dn: "2026-07-15" });   // yaz (EDT): 20:00 = 00:00Z
+  // kışa geçiş gecesi (1 Kasım 2026): 20:00 EDT → 04:00 EST = 9 saat = 108 dilim, son dilim kaybolmaz
+  const w = nightWin(Z("2026-11-01T08:55:00Z")); assert.equal(w.tn, Z("2026-11-01T00:00:00Z")); assert.equal(w.dn, "2026-11-01");
+  const C = { ...w, s: {} }; nightAdd(C, { A: { p: 10, t: w.tn + 60e3 }, B: { p: 5, t: w.tn + 107 * 300e3 + 1e3 } }); nightAdd(C, { A: { p: 11, t: w.tn + 107 * 300e3 } });
+  assert.equal(C.s.A.length, 108); assert.equal(C.s.B[107], 5);                                                   // 9. saatin son dilimi (eskiden 96 dilimde kayboluyordu)
+  const f = encodeNight(C, w.tn + 9 * 3600e3), a = Object.values(f).find(x => x.s.A).s.A;
+  assert.equal(a.length, 108); assert.equal(a[50], 10); assert.equal(a.at(-1), 11);                       // eksik dilimler önceki fiyatla dolar
+  nightAdd(C, { X: { p: 9, t: w.tn - 1 }, Y: { p: 9, t: w.tn + 108 * 300e3 } }); assert.ok(!C.s.X && !C.s.Y);   // aralık dışı yazılmaz
+  const E = encodeNight({ ...w, s: {} }, w.tn + 3600e3); assert.equal(Object.keys(E).length, 32); assert.ok(Object.values(E).every(x => !Object.keys(x.s).length));   // boş gece: 32 boş dosya
+  assert.deepEqual(volSlots([], 0, 3), [0, 0, 0]); assert.deepEqual(volSlots([{ ts: 900e3, volume: 1e5 }], 0, 3), [0, 0, 0]);   // aralık dışı hacim atılır
 });

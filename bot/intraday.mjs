@@ -3,6 +3,7 @@
 // kapanıştan sonra son kez. Yalnız piyasa verisi. Parça seçimi bot/history.mjs bucketOf ile birebir aynı (site de aynısını kullanır).
 import { ghBlocked, ghFail } from "./ghlimit.mjs";
 import { intradayBars } from "../data/alpaca.mjs";
+import { nyParts, nyTs } from "../data/market.mjs";
 import { bucketOf, HIST_BUCKETS } from "./history.mjs";
 
 export const INTRA = { STEP: 300e3, EVERY_MS: 270e3, CHUNK: 150 };   // seansta ≤5 dk'da bir (bot/intra5.mjs + run.mjs ortak damga)
@@ -52,7 +53,13 @@ export function encodeExtIntra(pre, post, d, t0, t1, now = Date.now()) {
 }
 // 🌙 GECE SEANSI (20:00–04:00 NY, 23/5): Alpaca overnight anlık fiyatı 5 dk'da bir biriktirilir (geçmiş mum yok) → in_XX.json
 // { dn: gecenin bittiği gün, tn: 20:00 başlangıcı, step, s: { SYM: [kapanışlar] } } · boş 5 dk = önceki fiyat (ilk işlemden önce 0)
-export const INGT = { N: 96 };
+export const INGT = { N: 108 };                                                   // 8 saat; kışa geçiş gecesi 9 saat (20:00 EDT → 04:00 EST) → 108 dilim
+// içinde bulunulan (ya da son) gecenin başlangıcı (20:00 NY) ve bittiği gün (04:00'ün tarihi) · 00:00–04:00 arası önceki akşama bağlanır
+export function nightWin(now = Date.now()) {
+  const P = nyParts(new Date(now)), d = P.date;
+  const tn = P.mins >= 1200 ? nyTs(d, 20, 0) : nyTs(nyParts(new Date(nyTs(d, 4, 0) - 12 * 3600e3)).date, 20, 0);
+  return { tn, dn: nyParts(new Date(tn + 9 * 3600e3)).date };
+}
 export function nightAdd(C, snap) { for (const [s, x] of Object.entries(snap || {})) { const i = Math.floor((x.t - C.tn) / INTRA.STEP); if (x.p > 0 && i >= 0 && i < INGT.N) (C.s[s] ||= [])[i] = r(x.p); } return C; }
 export function encodeNight(C, now = Date.now()) {
   const files = {}, F = k => (files[k] ||= { dn: C.dn, tn: C.tn, step: INTRA.STEP, s: {} }), n = Math.max(0, Math.min(INGT.N, Math.floor((now - C.tn) / INTRA.STEP) + 1));

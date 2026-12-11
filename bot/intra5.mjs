@@ -2,7 +2,7 @@
 // · seans: bugünün 5 dk mumları → ii_XX.json (sembol listesi + önceki kapanış run.mjs'in RUNNER_TEMP/eagle_intra.json'undan)
 // · 🌅 açılış öncesi (04:05–09:50) + 🌆 kapanış sonrası (16:05–20:10): 5 dk kapanışları → ie_XX.json (çizgi 04:00'ten kesintisiz, 09:30'da boşluk yok)
 import { readFileSync, writeFileSync } from "node:fs";
-import { intraPublish, pullExt, encodeExtIntra, extIntraWrite, nightAdd, encodeNight, INGT } from "./intraday.mjs";
+import { intraPublish, pullExt, encodeExtIntra, extIntraWrite, nightAdd, encodeNight, INGT, nightWin } from "./intraday.mjs";
 import { extSnap } from "../data/alpaca.mjs";
 import { nyParts, nyTs, sessionOf } from "../data/market.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
@@ -27,7 +27,7 @@ if (preWin || postWin) {
 
 // 🌙 gece seansı (20:00–04:00): overnight anlık fiyat → 5 dk dilim · yeni runner'da gecenin önceki kısmı gist'ten (in_XX) geri yüklenir
 if (S0.k === "gece") {
-  const tn = P.mins >= 1200 ? nyTs(d, 20, 0) : nyTs(nyParts(new Date(t0 - 12 * 3600e3)).date, 20, 0), dn = nyParts(new Date(tn + 9 * 3600e3)).date, t = Date.now();
+  const { tn, dn } = nightWin(now), t = Date.now();
   let C = rd(FN);
   if (C?.tn !== tn) { C = { tn, dn, s: {} };
     const href = await fetch(`https://gist.githubusercontent.com/${process.env.GITHUB_REPOSITORY_OWNER || "mfeyavuz-byte"}/${process.env.PANEL_GIST_ID}/raw/histref.json?t=${t}`).then(x => (x.ok ? x.json() : null)).catch(() => null);

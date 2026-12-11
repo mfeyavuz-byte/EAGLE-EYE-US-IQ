@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-11** — nightWin · INGT.N 108 · 20:00/04:00, yaz/kış, boş gece, eksik dilim testleri
 - **2026-12-11** — earnDay/earnTimeKnown · quoteAge (Yahoo lastTradeDate) · fast başlık
 - **2026-12-11** — chainAlive/chainCovered (Actions geçmişi) · yanlış '46 dk çalışmadı' alarmı
 - **2026-12-11** — pazar fhCluster/fhInsiders · scan.yml FINNHUB_KEY · bot/almap.mjs edgeMap/distAlt → research/vkbf.mjs (yalnız rapor)

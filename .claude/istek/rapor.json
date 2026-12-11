@@ -1035,7 +1035,7 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "0c23b54"
    ],
    "test": [
     "bilanço tarihi NY standardı"
@@ -1050,12 +1050,29 @@
    "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "0c23b54"
    ],
    "test": [
     "ani hareket başlığı ve kotasyon saati"
    ],
    "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 66,
+   "t": "2026-12-11",
+   "ozet": "Gece/hacim sınır testleri + kışa geçiş gecesi 108 dilim (Codex)",
+   "durum": "tamam",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "gece/hacim sınırları"
+   ],
+   "canli": [
+    ""
+   ],
    "eksik": []
   }
  ]
