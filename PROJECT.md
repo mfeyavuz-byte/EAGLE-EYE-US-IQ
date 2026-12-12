@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — embargo/DSR/PBO + deneme defteri · ileriye bakma testi · HY OAS/COT/FOMC-NFP kuralları (ölç→kendiliğinden canlı) · meta-etiket + devre kesici gölge · PEAD/parabolik PUT/haber tepkisi + VIX bitti + sektör lideri (koşullu canlı) · kayıp otopsisi · Kalshi ℹ · Alpaca MCP şablonu · eklenti taraması · site v95
 - **2026-12-12** — #84 VK_AUTO lodx · #85 etfdeep.mjs + bot/vixbw.mjs + haftalık iş
 - **2026-12-12** — #82 ölçümü: 30h altı yarıya in geo 0.99× ↔ al-tut 0.86× · Telegram 'yarıyı geri al' · site v94
 - **2026-12-12** — 30h yarıya in · 40h+−%40 · 2×'te yarı sat · −%50 iz — salt ölçüm
@@ -133,6 +134,7 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - **2026-12-06** — Hız: grafik geçmişi gzip+base64, SW önbelleği (eagle-us-hist), pointerdown ön yükleme; histOf eski taramayı beklemeden çizer.
 - **2026-12-06** — Gizlilik: PANEL_KEY secret'ı varsa açık gist'teki panel/tarama/temel veri şifreli; site anahtarı bir kez sorar; noindex. Secret eklenene kadar yayın düz (kırılma yok).
 - **2026-12-06** — Skill'ler, kancalar (prompt yönlendirici, oturum başı durum, önizleme) ve istek defteri depoya alındı; CLAUDE.local.md → CLAUDE.md; SKILLS.md.
+- **2026-12-12** — #86 (ai-trading-desk önerileri): kapı sağlığı `gate.mjs` embargo/psr/dsr/pbo + `research/trials.mjs` deneme defteri · ileriye bakma testi (test/lookahead) · makro rejim `bot/rejim2.mjs` (HY OAS, COT, FOMC/NFP, Kalshi ℹ satırı) → vkbf kuralları (VK_AUTO, kendiliğinden canlı) · `bot/metalabel.mjs` meta-etiket + devre kesici gölge · `bot/evx.mjs` + research/evx.mjs (PEAD CALL, parabolik PUT, haber tepkisi; koşullu canlı 15:45) · VIX ters yapı BİTTİ + sektör lideri geri çekilmede (koşullu canlı) · `bot/otopsi.mjs` kayıp otopsisi (kanıt karnesi + pazar) · Alpaca MCP şablonu (yalnız okuma) · tools/eklenti-tara.mjs.
 - **2026-12-06** — Sektör görünümü birleşti; Haberler (FT/WSJ/Bloomberg/BBC RSS, yalnız başlık); en iyi opsiyon listesinde Δ ve günlük Θ; Telegram menü düğmesi siteyi açar (Mini App); research/emtia.mjs + emtia-research.yml (ilk ölçüm: yalnız Gümüş geçti); sektör içi değerleme yüzdeliği; hist.yml her iş günü 22:20 UTC.
 - **2026-12-06** — Seans içinde günlük grafik: bugünün noktası eklenir, grafik tarama dosyasını bekler (geçmiş haftalık yazıldığı için son günler eksik kalıyordu), endeks günlüğünde bugün canlı. Üst çubuk: NY saati + piyasa durumu (NYSE tatil/erken kapanış).
 - **2026-12-06** — tools/yayinla.sh + tools/rep.py (BIST'ten): her iş tek komutla doğrulanıp commit'lenir; düşerse commit yok.

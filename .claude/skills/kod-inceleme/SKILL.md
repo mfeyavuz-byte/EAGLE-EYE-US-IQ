@@ -118,6 +118,10 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-11 aniopt uzun ölçüm 30 sn'de çöktü (add is not defined): python ile satır sonuna `// yorum` eklenirken satırın devamı (`, rnd = …, add = …`) yoruma girdi; check.mjs `, ad = ` kalıbını görmüyordu → kalıp genişletildi (yalnız kodlu satırlarda). Kural: otomatik düzenlemede yorumu ayrı satıra yaz; araştırma betiğini push öncesi kuru (sahte anahtar) çalıştır.
 
+- **Var olan dosyanın üstüne yazma** (2026-12-12): yeni modül `bot/macro.mjs` adıyla yazıldı, aynı adlı ESKİ dosya (veri günleri: run/fast/idx15 kullanıyor) silindi → `git checkout` + yeni ad `rejim2.mjs`. Yeni dosya yazmadan önce `ls`/`git ls-files` ile var mı bak.
+- **Canlı ↔ araştırma argüman farkı** (2026-12-12): canlı `vkBarTags(..., vix=null)` çağrılıyordu → korku etiketleri araştırmada ölçülüp canlıda HİÇ çıkmadı. Ortak fonksiyonun canlı çağrısını araştırma çağrısıyla argüman argüman karşılaştır (test/lookahead.test.mjs).
+- **Betikle düzenlemede dosya kesildi** (2026-12-12): python `open(p,'w').write(open(p).read())` → önce 'w' açılıp dosya sıfırlandı. Okuma ve yazmayı ayrı satırda yap; sonra `node --check`.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

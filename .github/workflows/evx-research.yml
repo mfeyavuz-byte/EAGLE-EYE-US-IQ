@@ -1,0 +1,27 @@
+name: Hisse olay sinyalleri ölçümü (PEAD · parabolik PUT · haber tepkisi)
+
+# #86: PEAD CALL · parabolik uzama PUT · haber tepkisi ters (o gün S&P 2017+ dayanak + gerçek opsiyon 2024+) → abd_evx.json (ok → canlı fikir).
+on:
+  schedule:
+    - cron: "0 12 * * 0"
+  workflow_dispatch:
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: |
+          set -o pipefail
+          node research/evx.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

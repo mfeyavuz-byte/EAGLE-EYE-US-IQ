@@ -1,0 +1,15 @@
+{
+  "_not": "#86 Resmî Alpaca MCP (alpacahq/alpaca-mcp-server) — YALNIZ OKUMA + PAPER. 'trading' araç seti bilerek YOK (emir veremez). Kullanmak için: bu dosyayı proje köküne .mcp.json olarak kopyala, anahtarları kabuk ortamına ALPACA_KEY_ID / ALPACA_SECRET_KEY olarak koy (dosyaya YAZMA, depo herkese açık).",
+  "mcpServers": {
+    "alpaca-paper": {
+      "command": "uvx",
+      "args": ["alpaca-mcp-server"],
+      "env": {
+        "ALPACA_API_KEY": "${ALPACA_KEY_ID}",
+        "ALPACA_SECRET_KEY": "${ALPACA_SECRET_KEY}",
+        "ALPACA_PAPER_TRADE": "true",
+        "ALPACA_TOOLSETS": "account,assets,stock-data,options-data,news"
+      }
+    }
+  }
+}

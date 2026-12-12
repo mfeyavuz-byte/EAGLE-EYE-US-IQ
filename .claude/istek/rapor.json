@@ -1361,10 +1361,29 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
-    "bu"
+    "2d4f83a"
    ],
    "test": [
     "VIX ters yapı CALL (#85)"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 86,
+   "t": "2026-12-12",
+   "ozet": "ai-trading-desk önerileri P1–P3 hepsi: kapı sağlığı (embargo, DSR, PBO, deneme defteri), ileriye bakma testi, HY OAS/COT/FOMC-NFP rejim kuralları, devre kesici gölge, meta-etiket, PEAD, parabolik PUT, haber tepkisi, kayıp otopsisi, Kalshi satırı, Alpaca MCP şablonu, eklenti taraması",
+   "durum": "acik",
+   "kabul": 5,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ileriye bakma kesme testi",
+    "#86 olay sinyalleri",
+    "#86 kayıp otopsisi",
+    "#86 meta-etiket",
+    "#86 makro veri"
    ],
    "canli": [],
    "eksik": []

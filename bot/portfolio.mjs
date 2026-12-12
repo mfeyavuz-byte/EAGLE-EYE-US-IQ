@@ -27,6 +27,7 @@ import { loadFiles, READ_FAILED } from "./state.mjs";
 import { ruleOff, gateLive, pending, freshLive, fmtRuleLive, ruleEx, RULE_LBL, ruleBack, fmtRuleBack } from "./kural.mjs";
 import { fmtIxSig } from "./ixsig.mjs";
 import { VK_RULES } from "./video.mjs";
+import { macroLive } from "./rejim2.mjs";
 import { ZS, ZS_ALWAYS, zsBars, zsCtx, zsLive, zsTags, zsSplit, flowKind, decayW, kellyFrac, slippage } from "../options/zerosum.mjs";
 import { addOpt, settleOpt, realExit, optStats, srcGate, variantChoice, VARS, badStop } from "./optbook.mjs";
 
@@ -135,9 +136,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   if (st.vkBf?.dist?.best) VK.DIST_N = st.vkBf.dist.best;                    // dağıtım günü eşiği geriye dönük ölçümden (5/6/7)
   if (st.tbDay !== today) {                                                   // trade portföyü + opsiyon karnesi: günde 1 sonuçlandır
     const rowsOf = async s => dailyCache.get(s) || await fetchDaily(s).catch(() => null);
-    const spyR = await rowsOf("SPY"), vixR = await rowsOf("^VIX"), qqqR = await rowsOf("QQQ");
+    const spyR = await rowsOf("SPY"), vixR = await rowsOf("^VIX"), qqqR = await rowsOf("QQQ"), macR = await macroLive().catch(() => null);
     for (const t of (st.tradeBook || []).filter(x => !x.res)) { const r = await rowsOf(t.sym); if (!r) continue;
-      if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR, vixR, qqqR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
+      if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR, vixR, qqqR, macR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
       if (settleTrade(t, r, today) && t.res && t.res !== "YOK" && t.vt) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); t.ret5 = haTrail(t, r); } }   // gölgeler: kademeli kâr (ret3) · ATR iz süren stop (ret4) — ret2 tradebook'un ölçülen çıkışıdır
     for (const o of (st.optKarne || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
     if (st.rretMig !== 1) { for (const o of st.optKarne || []) if (o.res) { const late = o.rret != null && o.ret !== o.rret && !o.rk;   // 🎯 BİR KEZ: sonraki günün zincirinden yazılmış 'gerçek' değer geçersiz · vadede kapananlar kesin içsel değerle
@@ -215,7 +216,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   const kel = Object.fromEntries(Object.entries(ok.src || {}).map(([k, v]) => [k, kellyFrac(v)]).filter(([, f]) => f != null));
   if (M0.idxp?.SPY && mins >= 15 * 60 + 30) { const L = (st.zsLog ||= []), e = { d: today, gs: M0.idxp.SPY.gs ?? null, gq: M0.idxp.QQQ?.gs ?? null, pc: M0.idxp.SPY.pc ?? null, sk: M0.idxp.SPY.skew ?? null };
     if (L.at(-1)?.d === today) L[L.length - 1] = e; else L.push(e); if (L.length > 400) L.splice(0, L.length - 400); }
-  const vkL = vkSplit(st.tradeBook, 180, Date.now(), st.vkBf?.to || ""), vkK = vkMerge(vkL, st.vkBf), vkRaw0 = vkLive(vkK.split), vkRaw = vkStable(vkRaw0, st.vkBf, st.vkBfPrev), vkPub = { ...vkK, wait: [...vkRaw0].filter(k => !vkRaw.has(k)), rev: vkRev(vkK.split), ...(st.vkBf?.split ? {} : { bfSt: st.vkBfSt || "denenmedi" }), lv: Object.fromEntries(Object.entries(vkL.split).map(([k, s]) => [k, [s.y.n, s.y.avg, s.n.n, s.n.avg]])), live: [...gateLive(vkRaw, st, vkAuto)], pend: vkPendOf(vkRaw), off: [...rOff], ex: ruleEx((st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.vt), Object.keys(VK_RULES), t => t.vt), reg: st.vkReg || null, ts: Date.now() };
+  const vkL = vkSplit(st.tradeBook, 180, Date.now(), st.vkBf?.to || ""), vkK = vkMerge(vkL, st.vkBf), vkRaw0 = vkLive(vkK.split), vkRaw = vkStable(vkRaw0, st.vkBf, st.vkBfPrev), vkPub = { ...vkK, wait: [...vkRaw0].filter(k => !vkRaw.has(k)), rev: vkRev(vkK.split), ...(st.vkBf?.split ? {} : { bfSt: st.vkBfSt || "denenmedi" }), lv: Object.fromEntries(Object.entries(vkL.split).map(([k, s]) => [k, [s.y.n, s.y.avg, s.n.n, s.n.avg]])), live: [...gateLive(vkRaw, st, vkAuto)], pend: vkPendOf(vkRaw), off: [...rOff], ex: ruleEx((st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.vt), Object.keys(VK_RULES), t => t.vt), reg: st.vkReg || null, meta: st.vkBf?.meta?.ok ? { ok: true, keys: st.vkBf.meta.keys, w: st.vkBf.meta.w, b: st.vkBf.meta.b, thr: st.vkBf.meta.thr } : null, cb: st.vkBf?.cb || null, dsr: st.vkBf?.dsr || null, ts: Date.now() };
   // 🔔 CANLIYA ALMA: ilk kez kanıtlanan kural bir kez SORULUR — canlıya yalnız onayınla (/kural KOD ac)
   for (const [k, s] of [...freshLive(st, new Set(zsPend)).map(k => [k, ok.zsb?.[k] || fsplit?.[k]]), ...freshLive(st, new Set(vkPub.pend)).map(k => [k, vkK.split[k]])])
     await sendTG(fmtRuleLive(k, s), { panel: "kural", keep: true, buttons: [[{ text: "✅ Canlıya al", data: `/kural ${k} ac` }, { text: "⛔ Alma", data: `/kural ${k} kapat` }]] }).catch(e => console.error("[Kural]", e?.message || e));

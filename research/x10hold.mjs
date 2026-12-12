@@ -7,6 +7,8 @@ import { loadUniverse } from "../spot/scan.mjs";
 import { X10 } from "../bot/terminal.mjs";
 import { weekly, ltAt } from "../bot/x10.mjs";
 import { TRAIN_FROM } from "./period.mjs";
+import { pbo } from "../bot/gate.mjs";
+import { logTrials } from "./trials.mjs";
 
 export const XH = { COST: 0.005, MCAP_B: 3, DD40: 0.4, TR: 0.5, X2: 2 };
 const sma = (c, i, n) => (i >= n - 1 ? c.slice(i - n + 1, i + 1).reduce((s, x) => s + x, 0) / n : null);
@@ -55,6 +57,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     L.push(`• ${lab} (${A.length})`, row("al-tut", B, A.map(r => r.bdd)));
     for (const [k, p] of Object.entries(POL)) L.push(row(p.lab, A.map(r => r.P[k].rule), A.map(r => r.P[k].dd), B));
   }
+  const PM = [...R].sort((a, b) => a.s.localeCompare(b.s)).map(r => [Math.log(Math.max(r.bh, 1e-6)), ...Object.keys(POL).map(k => Math.log(Math.max(r.P[k].rule, 1e-6)))]);
+  L.push(`📉 PBO (aşırı uyum olasılığı, CSCV 8 blok, hisseler arası, ${Object.keys(POL).length + 1} seçenek): %${Math.round((pbo(PM) ?? 0) * 100)} — %50'ye yakınsa en iyi seçim şanstan farksız`);
+  await logTrials("x10hold", Object.keys(POL).length);
   L.push("Not: batan hisselerin verisi yok → al-tut lehine yanlı; kural yine öndeyse sağlam · küçük hisse nokta-zaman listesi yok (ücretli veri)");
   console.log(L.join("\n") + "\n(yalnız rapor · canlıya geçiş YOK)");
 }

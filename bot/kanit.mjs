@@ -2,7 +2,7 @@
 // Canlı ≥ 30 sonuç olunca: canlı ortalamanın %95 üst sınırı beklentinin altındaysa "⚠ bozuluyor" → mesaj başlığındaki ✅ kanıtlı otomatik "⚠ canlıda zayıflıyor" olur.
 // Beklentiler 2017+ ölçümlerinden (research/rebound, hold, aniprof #74). Beklentisi olmayan (opsiyon gerçek fiyat) yalnız canlı değeri gösterir.
 export const KANIT = {
-  MIN_N: 30, Z: 1.96, FILE_KEY: "kanit", V: 2,   // V: satır/beklenti tanımı sürümü (2 = o gün S&P beklentisi, #81)
+  MIN_N: 30, Z: 1.96, FILE_KEY: "kanit", V: 3,   // V: satır/beklenti tanımı sürümü (2 = o gün S&P beklentisi, #81 · 3 = kayıp otopsisi alanı, #86)
   ROWS: [
     { k: "donus", lab: "🔄 Dönüş CALL · hisse (≤ 10 gün)", book: "tb", m: t => t.src === "Dönüş", E: 0.0039, unit: "%", from: "o gün S&P ölçümü işlem başı (#79)" },
     { k: "tutus", lab: "📈 Momentum lideri · hisse − SPY (1–2 ay)", book: "tb", m: t => String(t.src || "").startsWith("Tutuş"), E: 0.0087, unit: "%", ex: true, from: "o gün S&P ölçümü aylık fazla getiri (#79)" },

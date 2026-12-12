@@ -45,7 +45,9 @@ import { pathToFileURL } from "node:url";
 import { macroEvents, fmtMacroDay } from "./macro.mjs";
 import { IDEA_FILES, fmtIdeaReport } from "./ideabook.mjs";
 import { rankEdge, fmtSectors, weakQuality, SECTOR_ETF } from "./edge.mjs";
-import { newsSentiment, newsTag } from "./news.mjs";
+import { newsSentiment, newsTag, headlineScore } from "./news.mjs";
+import { EVX, peadAt, parabAt, nfailAt, evxOk, fmtEvx } from "./evx.mjs";
+import { otopsi, fmtOto } from "./otopsi.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
 import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips, PAPER_SRC } from "./optpaper.mjs";
 import { tuneAll, fmtTune, TUNE_FILE } from "./tune.mjs";
@@ -119,7 +121,9 @@ async function duyuruRequest(st) {
 import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus, mergePushLog, pushWeek } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
-import { VIXBW, vixBwDue, fmtVixBw } from "./vixbw.mjs";
+import { VIXBW, vixBwDue, vixEndDue, fmtVixBw, SEC, secFeat, secPass, fmtSec } from "./vixbw.mjs";
+import { macroLive, kalshiLine } from "./rejim2.mjs";
+import { metaScore } from "./metalabel.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
 import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, readMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, fhInsiders, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
 // RİSK RADARI (tamamlanmış günler): göstergeler + ölçümde güvenilir çıkanlardan alarm varsa ⚠️
@@ -179,12 +183,13 @@ async function reboundStep(st, today, all) {
 async function vixBwStep(st, today) {
   st.vbwDay = today;
   const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED), res = f === READ_FAILED ? null : f[VIXBW.FILE];
-  if (!res?.ok) return;
+  if (!res?.ok && !res?.okB) return;
   const done = rows => (rows || []).filter(r => nyParts(new Date(r.ts)).date < today);
   const vx = done(await fetchDaily("^VIX").catch(() => [])), v3r = done(await fetchDaily("^VIX3M").catch(() => []));
   if (vx.length < 50) return;
   const m3 = new Map(v3r.map(r => [nyParts(new Date(r.ts)).date, r.close])), c = vx.map(r => r.close), v3 = vx.map(r => m3.get(nyParts(new Date(r.ts)).date) ?? null), n = c.length - 1;
-  if (!vixBwDue(vixConds(c, v3, n).includes("BACKWARD"), vixConds(c, v3, n - 1).includes("BACKWARD"), st.vbwSent, today, res)) return;
+  const bw = vixConds(c, v3, n).includes("BACKWARD"), bw0 = vixConds(c, v3, n - 1).includes("BACKWARD"), end = vixEndDue(bw, bw0, res);
+  if (!end && !vixBwDue(bw, bw0, st.vbwSent, today, res)) return;
   const r = await riskFreeRate().catch(() => 0.04), list = [];
   for (const sym of VIXBW.SYMS) {
     const d = done(await fetchDaily(sym).catch(() => [])); if (d.length < 20) continue;
@@ -192,20 +197,62 @@ async function vixBwStep(st, today) {
     const o = await pickOpt(st, "VIX ters yapı", sym, "C", r, 20, 45, 30, today);
     list.push({ sym, S, stop: +(S - VIXBW.STOP_ATR * atr).toFixed(2), contract: o.txt, opt: o });
   }
-  if (list.length && await sendTG(fmtVixBw(c[n], v3[n], list, res), { panel: "fikir" })) {
+  if (list.length && await sendTG(fmtVixBw(c[n], v3[n], list, res, end), { panel: "fikir" })) {
     st.vbwSent = today;
-    for (const x of list) await oi(st, { src: "VIX ters yapı", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: "VIX ters yapı (panik bölgesi) → endeks CALL", score: 1.2, d: today }, x.opt);
+    for (const x of list) await oi(st, { src: "VIX ters yapı", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: end ? "VIX ters yapı bitti → endeks CALL" : "VIX ters yapı (panik bölgesi) → endeks CALL", score: 1.2, d: today }, x.opt);
   }
+}
+// 📰 HİSSE OLAY SİNYALLERİ (#86): PEAD CALL · parabolik PUT · haber tepkisi ters — yalnız research/evx.mjs kararı ok olan tür · günde bir 15:45 NY (ölçüm: o günün kapanışı)
+async function evxStep(st, today, all) {
+  st.evxDay = today;
+  const f = await loadFiles([EVX.FILE]).catch(() => READ_FAILED); if (f === READ_FAILED) return;
+  const res = f[EVX.FILE], on = ["pead", "parab", "nfail"].filter(k => evxOk(res, k)); if (!on.length) return;
+  const isToday = b => b && nyParts(new Date(b.ts)).date === today, spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []), sj = spy.length - 1;
+  const spyD = isToday(spy[sj]) ? spy[sj].close / spy[sj - 1].close - 1 : null, out = { pead: [], parab: [], nfail: [] }, movers = [];
+  const atr = (r, i) => { let s = 0; for (let k = i - 13; k <= i; k++) s += Math.max(r[k].high - r[k].low, Math.abs(r[k].high - r[k - 1].close), Math.abs(r[k].low - r[k - 1].close)); return s / 14; };
+  for (const a of all || []) { if (!a || !(a.dollarVol >= CFG.MIN_DVOL) || a.price < 10) continue;
+    const r = dailyCache.get(a.sym), i = r ? r.length - 1 : -1; if (i < 210 || !isToday(r[i])) continue;
+    if (on.includes("pead") && peadAt(r, i)) out.pead.push({ sym: a.sym, dir: "C", S: r[i].close, stop: +(r[i].close - 2 * atr(r, i)).toFixed(2), dv: a.dollarVol });
+    if (on.includes("parab") && parabAt(r, i)) out.parab.push({ sym: a.sym, dir: "P", S: r[i].close, stop: +(r[i].close + 2 * atr(r, i)).toFixed(2), dv: a.dollarVol });
+    if (on.includes("nfail") && spyD != null) { const rel = r[i].close / r[i - 1].close - 1 - spyD; if (Math.abs(rel) >= EVX.NF_R) movers.push({ a, r, i, rel }); } }
+  for (const m of movers.sort((x, y) => Math.abs(y.rel) - Math.abs(x.rel)).slice(0, 25)) {                    // tepki günü başlıkları: dün 16:00 NY sonrası + bugün
+    const since = Date.parse(`${today}T00:00:00Z`) - 12 * 3600e3, hs = (await news(m.a.sym, 20).catch(() => [])).filter(h => Date.parse(h.t) >= since && nyParts(new Date(h.t)).date <= today);
+    const sc = hs.map(h => headlineScore(h.headline)).filter(Boolean); if (!sc.length) continue;
+    const dir = nfailAt(m.rel, sc.reduce((s, x) => s + x, 0) / sc.length); if (!dir) continue;
+    const S = m.r[m.i].close, A = atr(m.r, m.i); out.nfail.push({ sym: m.a.sym, dir, S, stop: +(dir === "C" ? S - 2 * A : S + 2 * A).toFixed(2), dv: m.a.dollarVol, why: `${dir === "P" ? "olumlu" : "olumsuz"} habere ${m.rel >= 0 ? "+" : "−"}%${Math.abs(m.rel * 100).toFixed(1)}` }); }
+  const r0 = await riskFreeRate().catch(() => 0.04), C = EVX.CFG;
+  for (const k of on) { const list = out[k].sort((x, y) => y.dv - x.dv).slice(0, EVX.MAX); if (!list.length) continue;
+    for (const x of list) { const o = await pickOpt(st, `Olay ${k}`, x.sym, x.dir, r0, C[k].lo, C[k].hi, C[k].t, today); x.contract = o.txt; x.opt = o; }
+    if (await sendTG(fmtEvx(k, list, res), { panel: "fikir" }))
+      for (const x of list) await oi(st, { src: `Olay ${k}`, hz: "swing", sym: x.sym, dir: x.dir, contract: x.contract, S: x.S, target: null, stop: x.stop, why: { pead: "olay boşluğu sonrası sürüklenme", parab: "parabolik uzama kırılıyor", nfail: x.why }[k], score: 1.1, d: today }, x.opt); }
+  console.log(`[Olay] ${on.map(k => `${k} ${out[k].length}`).join(" · ")}`);
+}
+// 🏆 SEKTÖR LİDERİ GERİ ÇEKİLMEDE (#86): ayın ilk işlem günü 15:45 NY (ölçüm: o günün kapanışı → ertesi açılış) · yalnız etfdeep sec.ok iken
+async function secStep(st, today) {
+  const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED); if (f === READ_FAILED) return;
+  st.secM = today.slice(0, 7); const sec = f[VIXBW.FILE]?.sec; if (!sec?.ok) return;
+  const D = {}; for (const s of [...SEC.SYMS, "SPY", "^VIX", "^VIX3M"]) D[s] = (await fetchDaily(s).catch(() => [])).filter(b => b.close > 0);
+  const dOf = b => nyParts(new Date(b.ts)).date, spy = D.SPY, j = spy.length - 1, vx = D["^VIX"].at(-1)?.close ?? null, v3 = D["^VIX3M"].at(-1)?.close ?? null;
+  if (!(j > 0 && dOf(spy[j]) === today && dOf(spy[j - 1]).slice(0, 7) !== today.slice(0, 7))) return;   // yalnız ayın İLK işlem günü (ölçümle aynı)
+  const lead = SEC.SYMS.map(s => { const r = D[s], i = r.length - 1; return i > SEC.LB && dOf(r[i]) === today ? [s, r[i].close / r[i - SEC.LB].close - 1, i] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, SEC.K);
+  const r0 = await riskFreeRate().catch(() => 0.04), list = [];
+  for (const [s, , i] of lead) { const r = D[s], ft = secFeat(r, i, spy, dOf(spy[j]) === today ? j : -1, vx, vx != null && v3 != null ? vx >= v3 : null); if (!secPass(ft, sec)) continue;
+    const atr = r.slice(-14).reduce((a, b, k) => { const pc = r[r.length - 15 + k].close; return a + Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc)); }, 0) / 14, S = r[i].close;
+    const o = await pickOpt(st, "Sektör lideri", s, "C", r0, 35, 60, 45, today); list.push({ sym: s, S, stop: +(S - 2 * atr).toFixed(2), contract: o.txt, opt: o }); }
+  console.log(`[Sektör lideri] ilk 3: ${lead.map(x => x[0]).join(" ")} · süzgeçten geçen ${list.length}`);
+  if (list.length && await sendTG(fmtSec(list, sec), { panel: "fikir" }))
+    for (const x of list) await oi(st, { src: "Sektör lideri", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: "sektör lideri geri çekilmede", score: 1.2, d: today }, x.opt);
 }
 // ✅ KANIT KARNESİ (#79): günde bir hesap (site + başlık düşürme) · pazar günü haftalık Telegram özeti (karne)
 async function kanitStep(st, today, wd) {
   if (st.kanit?.d !== today || st.kanit?.v !== KANIT.V) {                    // V: beklenti/tanım değişince aynı gün yeniden hesap
     const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
     const E = {};                                                            // beklenti: o gün S&P ölçümü (haftalık ölçüm bugünün evreniyle → iyimser, kullanılmaz)
-    st.kanit = { d: today, v: KANIT.V, rows: kanitRows(st, CUR_FAST, new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), E) };
+    st.kanit = { d: today, v: KANIT.V, rows: kanitRows(st, CUR_FAST, new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), E),
+      oto: await otopsi(st.optKarne, async s => dailyCache.get(s) || fetchDaily(s), spy).catch(() => null) };   // 🔬 #86 kayıp otopsisi
     writeMarket({ kanit: st.kanit });
   }
-  if (wd === "Sun" && st.kanitW !== weekKey(today)) { const txt = fmtKanit(st.kanit.rows); if (!txt || await sendTG(txt, { panel: "karne" })) st.kanitW = weekKey(today); }
+  if (wd === "Sun" && st.kanitW !== weekKey(today)) { const txt = [fmtKanit(st.kanit.rows), fmtOto(st.kanit.oto)].filter(Boolean).join("\n\n") || null; if (!txt || await sendTG(txt, { panel: "karne" })) st.kanitW = weekKey(today); }
 }
 // 1–2 AY TUTUŞ (haftada 1, haftanın ilk işlem günü 15:30–15:50 NY): yalnız research/hold.mjs testi geçtiyse (abd_hold.json use)
 async function holdStep(st, today) {
@@ -978,7 +1025,7 @@ async function morningStep(st, ctx) {
     fg: fgNow?.fg ?? null,
   });
   const macro = fmtMacroDay(await macroEvents().catch(() => []), today);   // CPI / istihdam / FOMC günü uyarısı
-  const vl = await vixLine(today).catch(() => null), rl = await radarLine(today).catch(() => null);
+  const vl = await vixLine(today).catch(() => null), rl = await radarLine(today).catch(() => null), kl = await kalshiLine().catch(() => null);   // 🗓 #86 Kalshi ℹ
   const thf = await loadFiles([THEME_FILE]).catch(() => READ_FAILED), thCfg = thf === READ_FAILED ? null : thf[THEME_FILE];
   const thRows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, (await fetchDaily(e).catch(() => [])).filter(r => nyParts(new Date(r.ts)).date < today)])));
   const th = fmtThemes(themeTable(thRows), thCfg), cal = wd === "Mon" && st.cal?.d ? fmtCalendar(st.cal.ev, st.cal.earn) : null;
@@ -990,7 +1037,7 @@ async function morningStep(st, ctx) {
   const extra = [ext.length ? `${sessionOf().lab}: ${ext.join(" · ")}` : null,
     favL,
     er.length ? `💼 Bugün bilanço: ${er.map(x => x.sym + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")} (↑ açılış öncesi · ↓ kapanış sonrası)` : null].filter(Boolean).join("\n") || null;
-  if (await sendTG([text, extra, vl, rl, th, macro, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
+  if (await sendTG([text, extra, vl, kl, rl, th, macro, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
     st.morning.day = today;
     st.morning.book.push(...calls);
     st.om ||= initOptModel(today);
@@ -1391,6 +1438,8 @@ export async function main() {
   if ((FS("donus") || (st.rebDay !== today && mins >= 930 && mins < 950)) && isOn(st.prefs, "donus")) {
     await reboundStep(st, today, all).catch(e => console.error("[Dönüş]", e?.message || e));
   }
+  if (st.evxDay !== today && mins >= 945) await evxStep(st, today, all).catch(e => console.error("[Olay]", e?.message || e));   // #86 · 15:45 NY
+  if (st.secM !== today.slice(0, 7) && mins >= 945) await secStep(st, today).catch(e => console.error("[Sektör lideri]", e?.message || e));   // #86 · ayın ilk işlem günü 15:45 NY
   if (st.vbwDay !== today && mins >= 575) await vixBwStep(st, today).catch(e => console.error("[VIX ters yapı]", e?.message || e));   // #85 · 09:35 NY, günde bir
 
   // --- 1–2 AY TUTUŞ LİSTESİ (haftada 1) ---
@@ -1435,9 +1484,10 @@ export async function main() {
       if (t) s.edgeTag = s.edgeTag ? `${s.edgeTag} · ${t}` : t;
     }
     { const M = readMarket(), live = new Set(M.vk?.live || []) /* yayındaki canlı = kanıt + onay */, earn = {}; for (const [d, l] of Object.entries(M.cal?.earn || {})) for (const x of l || []) if (x?.sym && !(earn[x.sym] <= d)) earn[x.sym] = d;
-      if (live.size) for (const s of fresh.filter(z => z.signal === "AL")) {       // 🎬 yalnız karnede kanıtlanmış video kuralları not düşer (fikir silinmez)
-        const t = { sym: s.sym, d: today, entry: s.price }, tags = [...vkEntryTags(t, { book: st.tradeBook, earn, rs: readRS(), ordersDown: M.orders?.down }), ...vkBarTags(t, dailyCache.get(s.sym) || [], dailyCache.get("SPY") || [], null, dailyCache.get("QQQ") || null)];
-        const n = vkNote(tags, live); if (n) s.vkN = n; } }
+      const vixL = live.size || M.vk?.meta?.ok ? await fetchDaily("^VIX").catch(() => null) : null, macL = live.size || M.vk?.meta?.ok ? await macroLive().catch(() => null) : null;   // canlı etiketler ölçümle aynı veriyle (#86)
+      if (live.size || M.vk?.meta?.ok) for (const s of fresh.filter(z => z.signal === "AL")) {       // 🎬 yalnız karnede kanıtlanmış video kuralları not düşer (fikir silinmez)
+        const t = { sym: s.sym, d: today, entry: s.price }, tags = [...vkEntryTags(t, { book: st.tradeBook, earn, rs: readRS(), ordersDown: M.orders?.down }), ...vkBarTags(t, dailyCache.get(s.sym) || [], dailyCache.get("SPY") || [], vixL, dailyCache.get("QQQ") || null, macL)];
+        const mv = M.vk?.meta, n = [vkNote(tags, live), mv?.ok && metaScore(mv, { vt: tags, conf: s.confidence ?? s.conf }) >= mv.thr ? "🧠 meta-etiket üst yarı (kanıtlı)" : ""].filter(Boolean).join(" · "); if (n) s.vkN = n; } }
     for (const s of fresh) { const w = secWarn(s, UNI.meta?.[s.sym]?.sec); if (w) s.vkN = s.vkN ? `${s.vkN} · ${w}` : w; }   // ⚠ kenar haritası: 3 dönem SPY'ın gerisinde (kullanıcı: yalnız uyarı)
     const al = fresh.filter(s => s.signal === "AL"), sat = fresh.filter(s => s.signal === "SAT");
     let m = `🇺🇸 HİSSE SİNYALLERİ · SPY 60g ${sgn(spy.ret60)}%\n`;

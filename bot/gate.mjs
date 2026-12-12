@@ -65,3 +65,37 @@ export function pairBoot(pairs, R = GATE.R, seed = 7, blk = 7) {
   return { d: +(xs.reduce((s, x) => s + x.a - x.b, 0) / xs.length).toFixed(4), lo: +ms[Math.floor(0.025 * R)].toFixed(4), hi: +ms[Math.min(R - 1, Math.floor(0.975 * R))].toFixed(4), p: +(le / R).toFixed(3) };
 }
 export const pbTxt = (pb, p) => (pb ? ` · fark ${p(pb.d)} [%95: ${p(pb.lo)} … ${p(pb.hi)}] ${pb.lo > 0 ? "✅ anlamlı" : pb.hi < 0 ? "❌ anlamlı kötü" : "ℹ şans payında"}` : "");
+
+// ── ÖLÇÜM SAĞLIĞI (#86, ml4t/López de Prado) ──
+// Embargo: eğitim/test sınırından sonraki H gün atılır (sınırın iki yanına taşan örtüşen ufuklu işlemler sızıntı yapar). t = ms ya da "YYYY-MM-DD".
+export const embargo = (rows, split, Hd, tOf = r => r.t ?? r.d) => { const s = Date.parse(split), e = s + Hd * 1.45 * 864e5;   // H işlem günü ≈ 1.45 H takvim günü
+  return rows.filter(r => { const t = typeof tOf(r) === "number" ? tOf(r) : Date.parse(tOf(r)); return !(t >= s && t < e); }); };
+const ncdf = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+const ninv = p => { let lo = -10, hi = 10; for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (ncdf(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+// Olasılıksal Sharpe (PSR): gözlenen SR'nin sr0'dan büyük olma olasılığı (çarpıklık + basıklık düzeltmeli) · xs = işlem/dönem getirileri
+export function psr(xs, sr0 = 0) {
+  const n = xs.length; if (n < 10) return null;
+  const m = xs.reduce((s, x) => s + x, 0) / n, sd = Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / (n - 1)); if (!(sd > 1e-12 * Math.max(1, Math.abs(m)))) return null;
+  const sr = m / sd, g3 = xs.reduce((s, x) => s + ((x - m) / sd) ** 3, 0) / n, g4 = xs.reduce((s, x) => s + ((x - m) / sd) ** 4, 0) / n;
+  return ncdf((sr - sr0) * Math.sqrt(n - 1) / Math.sqrt(Math.max(1e-9, 1 - g3 * sr + (g4 - 1) / 4 * sr * sr)));
+}
+// Deflated Sharpe (DSR): N deneme arasından seçilmenin beklenen en iyi SR'si (sr0) aşılmalı · srVar = denemelerin SR varyansı
+export function dsr(xs, trials, srVar) {
+  if (!(trials >= 1) || !(srVar >= 0)) return null;
+  const g = 0.5772156649, sr0 = trials < 2 ? 0 : Math.sqrt(srVar) * ((1 - g) * ninv(1 - 1 / trials) + g * ninv(1 - 1 / (trials * Math.E)));
+  return psr(xs, sr0);
+}
+// PBO (CSCV): M = gözlem bloğu × strateji performans matrisi. S eşit bloğa böl, her C(S, S/2) bölünmede eğitimde en iyi stratejinin
+// testteki sırası medyanın altındaysa aşırı uyum. PBO = bu olasılık (≥ 0.5 → seçim şanstan farksız).
+export function pbo(M, S = 8) {
+  const T = M.length, N = M[0]?.length || 0; if (N < 2 || T < S) return null;
+  const B = Array.from({ length: S }, (_, k) => M.slice(Math.floor(k * T / S), Math.floor((k + 1) * T / S)));
+  const mean = rows => Array.from({ length: N }, (_, j) => rows.reduce((s, r) => s + r[j], 0) / rows.length);
+  let bad = 0, tot = 0;
+  const rec = (start, pick) => { if (pick.length === S / 2) {
+      const tr = mean(pick.flatMap(k => B[k])), te = mean(B.filter((_, k) => !pick.includes(k)).flat()), best = tr.indexOf(Math.max(...tr));
+      const rank = te.filter(v => v < te[best]).length / (N - 1); tot++; if (rank < 0.5) bad++; return; }
+    for (let k = start; k < S; k++) rec(k + 1, [...pick, k]); };
+  rec(0, []);
+  return tot ? +(bad / tot).toFixed(3) : null;
+}

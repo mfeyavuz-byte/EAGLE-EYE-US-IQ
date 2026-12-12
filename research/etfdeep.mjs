@@ -8,11 +8,12 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { alpacaEnabled } from "../data/alpaca.mjs";
 import { series } from "../bot/rebstudy.mjs";
 import { vixConds } from "../bot/vix.mjs";
-import { gate, circOf, rng, bhKeys } from "../bot/gate.mjs";
+import { gate, circOf, rng, bhKeys, embargo } from "../bot/gate.mjs";
 import { trade } from "./optreal.mjs";
 import { EO, monthLeaders } from "./etfopt.mjs";
 import { saveFiles } from "../bot/state.mjs";
-import { VIXBW } from "../bot/vixbw.mjs";
+import { VIXBW, SEC, secFeat, secPass } from "../bot/vixbw.mjs";
+import { logTrials } from "./trials.mjs";
 
 export const ED = { FROM: "2008-01-01", SPLIT: "2017-01-01", H: 10, MH: 21, P: 0.05, BIG: 0.2, CTL_P: 0.12,
   CFGS: { kısa: { lo: 10, hi: 25, t: 18, H: 5 }, taban: EO.CFG, uzun: { lo: 35, hi: 60, t: 45, H: 21 } } };
@@ -28,8 +29,8 @@ export function cmp(tagged, ctl, days = 15, seed = 17) {
 }
 const line = (k, r) => `${r.ok ? "✅" : "·"} ${k}: ${r.n} · ort ${pc(r.y)} · medyan ${pc(r.med)} · kazanan %${Math.round(r.win * 100)} ↔ kontrol ${pc(r.c)} · plasebo ${pc(r.pl ?? 0)} · p ${r.p ?? "?"} · 3 dönem ${r.d.map(z => (z == null ? "?" : z ? "✓" : "✗")).join("")}`;
 // A kararı (önceden yazılı)
-export const bwDecide = (spot, opt) => {
-  const s = spot.her.ok || spot.olay.ok, o = opt.taban && opt.taban.y > 0 && opt.taban.y > opt.taban.c, k = Object.values(opt).filter(r => r && r.y > r.c).length >= 2;
+export const bwDecide = (spot, opt, keys = ["her", "olay"]) => {
+  const bh = new Set(bhKeys(Object.entries(spot).map(([k, r]) => [k, r?.p ?? 1]))), s = keys.some(k => spot[k]?.ok && bh.has(k)), o = opt.taban && opt.taban.y > 0 && opt.taban.y > opt.taban.c, k = Object.values(opt).filter(r => r && r.y > r.c).length >= 2;
   return { ok: s && o && k, why: `dayanak ${s ? "✓" : "✗"} · opsiyon taban ${o ? "✓" : "✗"} · vadelerin ≥ 2'si ${k ? "✓" : "✗"}` };
 };
 
@@ -54,46 +55,50 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const [a, b] of [["2008-01-01", "2013-01-01"], ["2013-01-01", "2020-01-01"], ["2020-01-01", "2099"]]) { const f = z => day(z.t) >= a && day(z.t) < b, y = T.her.filter(f), c = C.filter(f);
     L.push(`   ${a.slice(0, 4)}–${b === "2099" ? "bugün" : +b.slice(0, 4) - 1}: ters yapı ${y.length} gün ort ${pc(am(y.map(z => z.v)))} ↔ diğer ${pc(am(c.map(z => z.v)))}`); }
   // A2 opsiyon
-  const opt = {}, OT = {};
-  for (const [nm, cfg] of Object.entries(ED.CFGS)) { const y = [], c = [];
+  const opt = {}, OT = {}, optB = {};
+  for (const [nm, cfg] of Object.entries(ED.CFGS)) { const y = [], c = [], yb = [];
     for (const s of EO.IDX) { const x = D[s]; if (!x) continue;
       for (let i = 210; i < x.rows.length - 2; i++) { const d = day(x.rows[i].ts); if (d < EO.FROM || d > last) continue;
         const k = vAt.get(d), b = bwAt(k), st = stop(x, i); if (!st) continue;
         if (b) { const t = await trade(s, x.rows, i, "C", st, null, cfg); if (t) y.push(t); }
+        else if (bwAt(k != null ? k - 1 : null)) { const t = await trade(s, x.rows, i, "C", st, null, cfg); if (t) yb.push(t); }   // ters yapı bitti günü
         else if (rnd() < ED.CTL_P) { const t = await trade(s, x.rows, i, "C", st, null, cfg); if (t) c.push(t); } } }
-    opt[nm] = y.length >= 10 ? cmp(y, c, 30) : null; OT[nm] = y; }
+    opt[nm] = y.length >= 10 ? cmp(y, c, 30) : null; optB[nm] = yb.length >= 10 ? cmp(yb, c, 30) : null; OT[nm] = y; }
   L.push("2) Gerçek opsiyon (ters yapı günü CALL ↔ rastgele gün CALL):", ...Object.entries(opt).map(([k, r]) => (r ? line(`${k} vade (~${ED.CFGS[k].t} gün, ≤ ${ED.CFGS[k].H} gün tut)`, r) : `· ${k}: az işlem`)));
-  const D0 = bwDecide(spot, opt);
-  L.push(`➜ KARAR: ${D0.ok ? "✅ GEÇTİ → canlıda ters yapı günü endeks CALL fikri" : "⏸ geçmedi → canlı değil (haftalık yeniden ölçülür)"} (${D0.why})`);
-  const out = { d: day(Date.now()), v: VIXBW.V, ok: D0.ok, why: D0.why, spot, opt, cfg: ED.CFGS.taban };
+  const D0 = bwDecide(spot, opt), D1 = bwDecide(spot, optB, ["bitti"]);
+  L.push(`➜ KARAR (dayanakta 3 varyant BH ile): ${D0.ok ? "✅ GEÇTİ → canlıda ters yapı günü endeks CALL fikri" : "⏸ geçmedi → canlı değil (haftalık yeniden ölçülür)"} (${D0.why})`);
+  L.push("2b) Ters yapı BİTTİ günü CALL (#86, ayrı aday):", ...Object.entries(optB).map(([k, r]) => (r ? line(`${k} vade`, r) : `· ${k}: az işlem`)),
+    `➜ KARAR (bitti): ${D1.ok ? "✅ GEÇTİ → canlıda ters yapı bitince endeks CALL fikri" : "⏸ geçmedi"} (${D1.why})`);
+  const out = { d: day(Date.now()), v: VIXBW.V, ok: D0.ok, why: D0.why, okB: D1.ok, whyB: D1.why, spot, opt, optB, cfg: ED.CFGS.taban };
   // B) sektör lideri büyük vuruş
-  const ix = s => D[s], spy = ix("SPY"), F = (s, i) => { const x = ix(s), r = x.rows, c = r[i].close, sm = (n, k = i) => (k >= n - 1 ? r.slice(k - n + 1, k + 1).reduce((a, b) => a + b.close, 0) / n : null);
-    const j = spy.at.get(day(r[i].ts)), sr = spy.rows, k = vAt.get(day(r[i].ts));
-    return { "21 gün getiri yüksek": r[i - 21] ? c / r[i - 21].close - 1 : null, "126 gün getiri yüksek": c / r[i - 126].close - 1,
-      "52h tepeye yakın": c / Math.max(...r.slice(Math.max(0, i - 251), i + 1).map(b => b.close)) - 1,
-      "SPY'a göre 63 gün güçlü": j >= 63 && r[i - 63] ? c / r[i - 63].close - sr[j].close / sr[j - 63].close : null,
-      "oynaklık (ATR%) yüksek": x.S.atr(i) ? x.S.atr(i) / c : null, "50g ort. üstünde uzaklık": sm(50) ? c / sm(50) - 1 : null,
-      "SPY 200g üstü": j >= 199 ? (sr[j].close > sr.slice(j - 199, j + 1).reduce((a, b) => a + b.close, 0) / 200 ? 1 : 0) : null,
-      "VIX yüksek": k != null ? vc[k] : null, "VIX ters yapı": k != null ? (bwAt(k) ? 1 : 0) : null };
-  };
+  const spy = D.SPY, F = (s, i) => { const r = D[s].rows, j = spy.at.get(day(r[i].ts)) ?? -1, k = vAt.get(day(r[i].ts)); return secFeat(r, i, spy.rows, j, k != null ? vc[k] : null, k != null ? bwAt(k) : null); };
   const M = monthLeaders(D, EO.SEC, 3, ED.FROM).map(([s, i]) => ({ s, i, t: D[s].rows[i].ts, d: day(D[s].rows[i].ts), v: fwd(D[s].rows, i, ED.MH), f: F(s, i) })).filter(z => z.v != null);
-  const tr = M.filter(z => z.d < ED.SPLIT), te = M.filter(z => z.d >= ED.SPLIT), cut = [...tr.map(z => z.v)].sort((a, b) => b - a)[Math.floor(tr.length * ED.BIG)];
+  const tr = M.filter(z => z.d < ED.SPLIT), te = embargo(M.filter(z => z.d >= ED.SPLIT), ED.SPLIT, ED.MH, z => z.d), cut = [...tr.map(z => z.v)].sort((a, b) => b - a)[Math.floor(tr.length * ED.BIG)];
   L.push("", `🏆 Sektör lideri (aylık ilk 3, ${ED.MH} gün dayanak) · ${M.length} işlem · eğitim ${tr.length} (< ${ED.SPLIT}) → son test ${te.length} · büyük vuruş = eğitimde en iyi %${ED.BIG * 100} (≥ ${pc(cut)})`,
     `   tümü: eğitim ort ${pc(am(tr.map(z => z.v)))} · test ort ${pc(am(te.map(z => z.v)))} · test büyük vuruş oranı %${Math.round(te.filter(z => z.v >= cut).length / te.length * 100)}`);
-  const P = [], R = [], pick = {};
+  const P = [], R = [], pick = {}, TH = {};
   for (const k of Object.keys(M[0]?.f || {})) { const ok = z => z.f[k] != null, a = tr.filter(ok), m = md(a.map(z => z.f[k]));
-    const hi = z => z.f[k] > m || (m === 0 && z.f[k] === 1), up = am(a.filter(hi).map(z => z.v)) >= am(a.filter(z => !hi(z)).map(z => z.v));
+    bin = a.every(z => z.f[k] === 0 || z.f[k] === 1), hi = z => (bin ? z.f[k] === 1 : z.f[k] > m), up = am(a.filter(hi).map(z => z.v)) >= am(a.filter(z => !hi(z)).map(z => z.v));
     const sel = z => ok(z) && (up ? hi(z) : !hi(z)); pick[k] = sel;
     const y = te.filter(sel), n = te.filter(z => ok(z) && !sel(z)), r = cmp(y, n, 30, 29), bh = z => (z.length ? Math.round(z.filter(q => q.v >= cut).length / z.length * 100) : 0);
+    TH[k] = { m: +m.toFixed(4), up, bin };
     P.push([k, r.p ?? 1]); R.push([k, r, `${up ? "" : "DEĞİL: "}${k} (eşik ${+m.toFixed(3)}) · test ${y.length} ort ${pc(r.y)} · büyük vuruş %${bh(y)} ↔ diğer ${n.length} ort ${pc(r.c)} · büyük vuruş %${bh(n)} · p ${r.p ?? "?"} · 3 dönem ${r.d.map(z => (z == null ? "?" : z ? "✓" : "✗")).join("")}`]); }
   const B = new Set(bhKeys(P));
+  const okK = R.filter(([k, r]) => r.ok && B.has(k)).map(([k]) => k); let SECR = { ok: false, keys: okK, why: "kanıtlı özellik yok" };
+  if (okK.length) { const th = Object.fromEntries(okK.map(k => [k, TH[k]])), all = z => secPass(z.f, { ok: true, keys: okK, th }), y = te.filter(all), n = te.filter(z => !all(z)), r = cmp(y, n, 30, 31);
+    SECR = { ok: false, keys: okK, th, spot: r, all }; L.push(`➜ Birleşik süzgeç (${okK.join(" + ")}): test ${y.length} ort ${pc(r.y)} · büyük vuruş %${Math.round(y.filter(q => q.v >= cut).length / Math.max(1, y.length) * 100)} ↔ diğer ${n.length} ort ${pc(r.c)} · p ${r.p ?? "?"} · 3 dönem ${r.d.map(z => (z == null ? "?" : z ? "✓" : "✗")).join("")}`); }
   for (const [k, r, txt] of R) L.push(`${r.ok && B.has(k) ? "✅" : r.ok ? "◐" : "·"} ${txt}`);
   // opsiyon 2024+: seçilen özellik tarafı ↔ diğer (tanımlayıcı) + en büyük 8 vuruşun özellikleri
   const OM = []; for (const [s, i] of monthLeaders(D, EO.SEC)) { const x = D[s], st = stop(x, i); if (!st) continue; const t = await trade(s, x.rows, i, "C", st, null, EO.MCFG); if (t) OM.push({ ...t, f: F(s, i) }); }
   if (OM.length) { L.push(`   Opsiyon ${EO.FROM}+ (${OM.length} işlem, ort ${pc(am(OM.map(z => z.v)))} · medyan ${pc(md(OM.map(z => z.v)))}) — seçilen taraf ↔ diğer:`);
     for (const [k, r] of R) if (r.ok) { const y = OM.filter(pick[k]), n = OM.filter(z => z.f[k] != null && !pick[k](z)); L.push(`   ${k}: ${y.length} ort ${pc(am(y.map(z => z.v)))} medyan ${pc(md(y.map(z => z.v)))} ↔ ${n.length} ort ${pc(am(n.map(z => z.v)))}`); }
     L.push("   En büyük 8 opsiyon vuruşu:", ...[...OM].sort((a, b) => b.v - a.v).slice(0, 8).map(z => `   ${z.d} ${z.sym} ${pc(z.v)} · 21g ${pc(z.f["21 gün getiri yüksek"] ?? 0)} · 52h tepe ${pc(z.f["52h tepeye yakın"])} · ATR% ${((z.f["oynaklık (ATR%) yüksek"] ?? 0) * 100).toFixed(1)} · VIX ${(z.f["VIX yüksek"] ?? 0).toFixed(0)}${z.f["VIX ters yapı"] ? " ters" : ""} · SPY200 ${z.f["SPY 200g üstü"] ? "üstü" : "altı"}`)); }
+  if (SECR.all) { const oy = OM.filter(SECR.all), on = OM.filter(z => !SECR.all(z)); SECR.opt = { n: oy.length, y: +am(oy.map(z => z.v)).toFixed(4), c: +am(on.map(z => z.v)).toFixed(4), med: +md(oy.map(z => z.v)).toFixed(4) };
+    SECR.ok = !!SECR.spot.ok && oy.length >= 10 && SECR.opt.y > 0 && SECR.opt.y > SECR.opt.c;   // ÖNCEDEN yazılı: dayanak testi kapı + opsiyon süzülmüş taraf kârlı ve diğerinden iyi
+    L.push(`➜ KARAR (sektör lideri geri çekilmede): ${SECR.ok ? "✅ GEÇTİ → canlıda aylık CALL fikri" : "⏸ geçmedi"} · opsiyon süzülmüş ${oy.length} ort ${pc(SECR.opt.y)} medyan ${pc(SECR.opt.med)} ↔ diğer ${on.length} ${pc(SECR.opt.c)}`); }
+  delete SECR.all; out.sec = SECR;
   L.push("✅ = son testte kapı + BH · ◐ = tek başına anlamlı, BH'de kaldı · B bölümü yalnız rapor (canlı değişmez)");
   console.log(L.join("\n"));
+  await logTrials("etfdeep", 3 + 6 + 9 + 1);
   const ok = await saveFiles({ [VIXBW.FILE]: out }); console.log(ok ? "Gist'e yazıldı." : "❌ Gist'e yazılamadı."); if (!ok) process.exit(1);
 }
