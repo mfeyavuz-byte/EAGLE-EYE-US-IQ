@@ -48,6 +48,7 @@ import { rankEdge, fmtSectors, weakQuality, SECTOR_ETF } from "./edge.mjs";
 import { newsSentiment, newsTag, headlineScore } from "./news.mjs";
 import { EVX, peadAt, parabAt, nfailAt, evxOk, fmtEvx } from "./evx.mjs";
 import { otopsi, fmtOto } from "./otopsi.mjs";
+import { kararRows, fmtKarar, KARAR_FILES } from "./karar.mjs";
 import { KON, CELLS as KON_CELLS, konChoose } from "./kontrat.mjs";
 import { logRets, garch11, garchVol, effBets, fmtBets, RISK, fmtRisk } from "./quant.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
@@ -251,10 +252,11 @@ async function kanitStep(st, today, wd) {
     const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
     const E = {};                                                            // beklenti: o gün S&P ölçümü (haftalık ölçüm bugünün evreniyle → iyimser, kullanılmaz)
     st.kanit = { d: today, v: KANIT.V, rows: kanitRows(st, CUR_FAST, new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), E),
-      oto: await otopsi(st.optKarne, async s => dailyCache.get(s) || fetchDaily(s), spy).catch(() => null) };   // 🔬 #86 kayıp otopsisi
+      oto: await otopsi(st.optKarne, async s => dailyCache.get(s) || fetchDaily(s), spy).catch(() => null),   // 🔬 #86 kayıp otopsisi
+      karar: await loadFiles(KARAR_FILES).then(f => (f === READ_FAILED ? null : kararRows(Object.fromEntries(Object.entries(f).map(([k, v]) => [k.replace(".", "_"), v])), readMarket()))).catch(() => null) };   // 🧾 #88 karar panosu
     writeMarket({ kanit: st.kanit });
   }
-  if (wd === "Sun" && st.kanitW !== weekKey(today)) { const txt = [fmtKanit(st.kanit.rows), fmtOto(st.kanit.oto)].filter(Boolean).join("\n\n") || null; if (!txt || await sendTG(txt, { panel: "karne" })) st.kanitW = weekKey(today); }
+  if (wd === "Sun" && st.kanitW !== weekKey(today)) { const txt = [fmtKanit(st.kanit.rows), fmtOto(st.kanit.oto), fmtKarar(st.kanit.karar)].filter(Boolean).join("\n\n") || null; if (!txt || await sendTG(txt, { panel: "karne" })) st.kanitW = weekKey(today); }
 }
 // 1–2 AY TUTUŞ (haftada 1, haftanın ilk işlem günü 15:30–15:50 NY): yalnız research/hold.mjs testi geçtiyse (abd_hold.json use)
 async function holdStep(st, today) {

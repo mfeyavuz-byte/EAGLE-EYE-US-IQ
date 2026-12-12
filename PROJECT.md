@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — parabolik PUT 2010+ ~3000 hisse (önceden yazılı karar) · haber sembol×yıl + 429 geri çekilme · FF5+MOM: momentum lideri alfa t 1.76 (faktör kaynaklı) · karar panosu site = pazar Telegram · Yahoo zincir 3 dk bellek (EV seçici canlı)
 - **2026-12-12** — qtmath seviyeleri JS'e taşındı (numpy yok, referans testli) · kontrat ölçümü gerçek opsiyonla, kanıtlanırsa canlı · HMM eğitim etiketi · paper ES gölgesi · etkin bağımsız bahis satırı · kanıt karnesi şans eşiği + kazanma ± · etfdeep düzeltmesi · devre kesici gölgesi bileşik · site v96
 - **2026-12-12** — embargo/DSR/PBO + deneme defteri · ileriye bakma testi · HY OAS/COT/FOMC-NFP kuralları (ölç→kendiliğinden canlı) · meta-etiket + devre kesici gölge · PEAD/parabolik PUT/haber tepkisi + VIX bitti + sektör lideri (koşullu canlı) · kayıp otopsisi · Kalshi ℹ · Alpaca MCP şablonu · eklenti taraması · site v95
 - **2026-12-12** — #84 VK_AUTO lodx · #85 etfdeep.mjs + bot/vixbw.mjs + haftalık iş
@@ -148,3 +149,4 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - Dağıtım günü rejimi: eşik 5/6/7 → son 1 yılın %71/%59/%44 günü temkin; geriye dönük seçim 6 (takip günü silmesi etkisiz). Olumsuz kural yalnız karne + onayla canlı.
 - Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); TERSİ de kenar yok (research/burstfade.mjs, 12-11: −0.13R ↔ rastgele +0.10R); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). 12-08: 30 sonuçta kenar yoksa bir kez sorulur (book.aniAsk); /ani kapat → gölge fikir (muted, mesaj/paper/çıkış yok, karnede sayılır). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
 - İndikatör farkı (TradingView): ÇÖZÜLDÜ — tools/indcheck.mjs 9 hisse birebir (RSI/MACD/ADX/BB/SMA); bilinen fark ATR (basit ↔ Wilder), Stoch RSI %K=1
+- 2026-12-12 #88: parabolik PUT geniş evren (2010+, ~3000 hisse, önceden yazılı karar) + opsiyon likit 400 · haber verisi sembol×yıl parça + 429 geri çekilme (2016+) · Fama-French 5+MOM alfa (bot/ff.mjs, hold araştırması) · tek karar panosu (bot/karar.mjs → kanıt karnesi + pazar Telegram) · qtmath çapraz kontrolü (tools/qt, yalnız elle iş akışı) · Yahoo zinciri 3 dk bellek (EV seçici 9 hücre)

@@ -161,7 +161,13 @@ const mapOpt = o => ({
 });
 
 // Dönüş: { quote:{price, divYield, earningsTs, marketCap}, expirations:[unix sn], exp, calls, puts } | null
+// #88: kısa ömürlü bellek (aynı fikirde kontrat seçici 9 hücreyi tartar → aynı zincir tekrar tekrar indirilmesin) · 3 dk · yalnız başarılı yanıt
+const OC = new Map(), OC_TTL = 180e3;
 export async function optionChain(sym, expiration = null) {
+  const key = `${sym}|${expiration || ""}`, hit = OC.get(key); if (hit && Date.now() - hit.t < OC_TTL) return hit.v;
+  const v = await optionChain0(sym, expiration); if (v) { OC.set(key, { t: Date.now(), v }); if (OC.size > 400) OC.delete(OC.keys().next().value); } return v;
+}
+async function optionChain0(sym, expiration) {
   const j = await yget(`https://query1.finance.yahoo.com/v7/finance/options/${encodeURIComponent(toYahoo(sym))}${expiration ? "?date=" + expiration : ""}`, { auth: true });
   const r = j?.optionChain?.result?.[0];
   if (!r || !r.quote) return null;

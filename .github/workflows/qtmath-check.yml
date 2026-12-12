@@ -1,0 +1,27 @@
+name: qtmath çapraz kontrolü (yalnız elle)
+
+# #88: kapı/risk formüllerimiz (DSR, PSR, GARCH, Ledoit-Wolf, PCA, HMM, Kelly, OLS) bağımsız Python kütüphanesiyle (51bodila/quant-trading-math) aynı girdide karşılaştırılır.
+# Canlı bota ve haftalık araştırmalara Python bağımlılığı eklenmez; yalnız formül değişince elle koşulur.
+on:
+  workflow_dispatch:
+
+jobs:
+  cross:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: qtmath kur
+        run: pip install --quiet "git+https://github.com/51bodila/quant-trading-math"
+      - name: Karşılaştır
+        run: |
+          set -o pipefail
+          node tools/qt/cross.mjs > v.json
+          python -I tools/qt/cross.py v.json | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

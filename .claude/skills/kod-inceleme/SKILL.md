@@ -122,6 +122,9 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - **Canlı ↔ araştırma argüman farkı** (2026-12-12): canlı `vkBarTags(..., vix=null)` çağrılıyordu → korku etiketleri araştırmada ölçülüp canlıda HİÇ çıkmadı. Ortak fonksiyonun canlı çağrısını araştırma çağrısıyla argüman argüman karşılaştır (test/lookahead.test.mjs).
 - **Betikle düzenlemede dosya kesildi** (2026-12-12): python `open(p,'w').write(open(p).read())` → önce 'w' açılıp dosya sıfırlandı. Okuma ve yazmayı ayrı satırda yap; sonra `node --check`.
 
+- 2026-12-12 Haber ölçümü 450 başlıkta kaldı: tek istekte çok sembol + sayfa tavanı + 429'da null → döngü sessizce kırıldı. Kural: sayfalı veri çekişinde geri çekilip yeniden dene + parça (sembol×yıl) + çekilen adedi yazdır; sınırsız yeniden deneme yok (art arda 3 hatada kapanır).
+- 2026-12-12 Canlıya geçen seçici çağrı sayısını katladı (EV: fikir başına 9 zincir) → yeni çok-adaylı seçicide aynı veriyi kısa süreli belleğe al.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

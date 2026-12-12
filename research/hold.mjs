@@ -10,6 +10,7 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { HOLD, HOLD_FILE, HOLD_LABEL, holdUniverse, indicators, holdPick, pickList } from "../bot/hold.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
+import { loadFF, ffAlpha, fmtFF } from "../bot/ff.mjs";
 import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const U = loadUniverse(), NU = +(process.env.HOLD_N || HOLD.N_UNI), syms = holdUniverse(U, 1000);
@@ -45,7 +46,7 @@ for (let t = 260; t + HOLD.H2 < spy.length; t += HOLD.H) {
   const avg = a => a.reduce((p, q) => p + q, 0) / a.length, b21 = avg(all21), b42 = avg(all42);
   for (const v of HOLD.VARIANTS) {
     const top = pickList(cands[v], HOLD.TOP);
-    if (top.length >= 3) rows[v].push({ d, ex: avg(top.map(x => x.f21)) - b21, ex42: avg(top.map(x => x.f42)) - b42, raw: avg(top.map(x => x.f21)), n: top.length });
+    if (top.length >= 3) rows[v].push({ d, t, b21, ex: avg(top.map(x => x.f21)) - b21, ex42: avg(top.map(x => x.f42)) - b42, raw: avg(top.map(x => x.f21)), n: top.length });
   }
 }
 const stat = xs => { const n = xs.length, m = n ? xs.reduce((a, x) => a + x.ex, 0) / n : 0, sd = n > 1 ? Math.sqrt(xs.reduce((a, x) => a + (x.ex - m) ** 2, 0) / (n - 1)) : 0;
@@ -64,5 +65,11 @@ console.log(best ? `SEÇİLEN (eğitimde en iyi): ${HOLD_LABEL[best]} → testte
 console.log(["ÖZET", `🧪 1–2 ay tutuş testi (o günün en likit ${NU} hissesi, ${rows.S2.length} ay; son %40 hiç görülmeden sınandı)`,
   best ? `${use ? "✅" : "❌"} ${HOLD_LABEL[best]}: test ayda piyasadan ${p(te.ex)} fazla · ayların %${Math.round(te.win * 100)}'inde geçti${use ? " → canlıda, her hafta liste" : " → yeterli değil, liste gönderilmeyecek"}`
     : "❌ Veri yetersiz → liste gönderilmeyecek."].join("\n"));
+  // 📐 #88 Fama-French 5 faktör + momentum: seçilen varyantın 21 günlük ham getirisi ve kıyas evreni (eşit ağırlık) — alfa faktörlerden mi?
+let ffR = null;
+{ const FFD = await loadFF().catch(e => (console.log("FF verisi yok:", e.message), null)), xs = rows[best] || [];
+  if (FFD && xs.length) { const ser = k => xs.map(r => ({ i0: r.t, i1: r.t + HOLD.H, r: k === "s" ? r.raw : r.b21 }));
+    ffR = { s: ffAlpha(FFD, dates, ser("s")), b: ffAlpha(FFD, dates, ser("b")), to: [...FFD.keys()].at(-1) };
+    console.log(`📐 Fama-French (5 faktör + momentum, veri ${ffR.to}'e kadar):\n  ${fmtFF(HOLD_LABEL[best], ffR.s)}\n  ${fmtFF("Kıyas evreni (eşit ağırlık)", ffR.b)}`); } }
 if (gistEnabled() && process.env.HOLD_SAVE !== "0" && best)
-  console.log((await saveFiles({ [HOLD_FILE]: { d: new Date().toISOString().slice(0, 10), use, variant: best, test: { ex: +te.ex.toFixed(4), t: +te.t.toFixed(2), win: +te.win.toFixed(3), n: te.n, ex42: +te.ex42.toFixed(4) } } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");
+  console.log((await saveFiles({ [HOLD_FILE]: { d: new Date().toISOString().slice(0, 10), use, variant: best, ff: ffR, test: { ex: +te.ex.toFixed(4), t: +te.t.toFixed(2), win: +te.win.toFixed(3), n: te.n, ex42: +te.ex42.toFixed(4) } } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");

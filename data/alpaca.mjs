@@ -113,12 +113,14 @@ export async function news(symbol, limit = 5) {
 }
 
 // HABER ARŞİVİ (araştırma): [{ t, headline, symbols }] — sayfalı, en çok maxPages × 50 başlık
+const NEWS_FAIL = { n: 0 };
 export async function newsRange(symbols, startIso, endIso, maxPages = 400) {
   const out = [];
   if (!alpacaEnabled()) return out;
   let token = null, pages = 0;
   do {
-    const j = await getJSON(`https://data.alpaca.markets/v1beta1/news?symbols=${encodeURIComponent(symbols.join(","))}&start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}&limit=50&sort=asc${token ? "&page_token=" + encodeURIComponent(token) : ""}`, 20000);
+    let j = null; for (let a = 0; a < (NEWS_FAIL.n < 3 ? 4 : 1) && !j; a++) { if (a) await new Promise(r => setTimeout(r, 3000 * a)); j = await getJSON(`https://data.alpaca.markets/v1beta1/news?symbols=${encodeURIComponent(symbols.join(","))}&start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}&limit=50&sort=asc${token ? "&page_token=" + encodeURIComponent(token) : ""}`, 20000); }   // #88: 429/ağ hatasında geri çekilip yeniden dene (450 başlıkta kesiliyordu)
+    NEWS_FAIL.n = j ? 0 : NEWS_FAIL.n + 1;   // art arda 3 tam başarısızlık → kalıcı hata say, yeniden deneme kapanır (saatlerce bekleme yok)
     if (!j) break;
     for (const n of j.news || []) if (n.headline) out.push({ t: n.created_at, headline: String(n.headline).trim(), symbols: n.symbols || [] });
     token = j.next_page_token;

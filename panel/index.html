@@ -436,6 +436,7 @@ function render(p) {
   const OTOL = { bosluk: "boşlukla stop", piyasa: "piyasa ters", dar: "stop dar (sonra döndü)", yon: "yanlış yön", zaman: "zaman/oynaklık (theta, IV)" }, KNX = MK.kanit, knF = (x, u) => (x == null ? "—" : u === "R" ? `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}R` : `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(2)}`),   // ✅ kanıt karnesi (#79, Telegram pazar özeti ile aynı)
     knHtml = KNX?.rows?.length ? `<h2>✅ Kanıt karnesi <span class="fc">${esc(KNX.d || "")}</span></h2><div class="card">` + KNX.rows.map(r => `<div class="row" style="grid-template-columns:auto 1fr auto"><span>${esc(r.v)}</span><span>${esc(r.lab)}<br><span class="t">beklenti ${r.E == null ? esc(r.from) : esc(knF(r.E, r.unit)) + " · " + esc(r.from)}${r.lk ? ` · şans eşiği ${r.lk.ok ? "✓" : "✗"} (t ${r.lk.t})` : ""}${r.wp ? ` · kazanma %${Math.round(r.wp.m * 100)} ±${Math.round(r.wp.sd * 100)}` : ""}</span></span><span class="sym">${esc(knF(r.m, r.unit))}<br><span class="t">${r.nn ? r.nn[0] + "/" + r.nn[1] : r.n} sonuç</span></span></div>`).join("") +
       `<div class="t" style="margin:6px 0 0"><span>⏳ az sonuç (≥ 30'da karar) · ✓ tutuyor · ▲ beklentinin üstünde · ⚠ bozuluyor → mesajdaki ✅ kalkar</span></div>` +
+      (KNX.karar?.length ? `<div class="t" style="margin:10px 0 2px"><span><b style="color:var(--tx)">🧾 Karar panosu</b> (ölç → kanıtlanırsa canlı)</span></div>` + KNX.karar.map(x => `<div class="t" style="margin:2px 0 0"><span>${esc(x.s)} ${esc(x.lab)}: ${esc(x.why)}${x.d ? " · " + esc(x.d) : ""}</span></div>`).join("") : "") +
       (KNX.oto?.n ? `<div class="t" style="margin:8px 0 0"><span>🔬 Kayıp otopsisi (son ${KNX.oto.n} opsiyon kaybı): ${KNX.oto.cls.map(c => esc(OTOL[c.k] || c.k) + " %" + Math.round(c.n / KNX.oto.n * 100)).join(" · ")}</span></div>` : "") + `</div>` : "";
   const RBX = MK.reb, rbL = RBX ? rebTxt(RBX) : [], rebHtml = rbL.length ? `<details class="fold"><summary><h2>🔄 Dönüş ölçümü <span class="fc">${esc(RBX.d || "")}</span></h2></summary><div class="card">` + rbL.slice(1).map(l => `<div class="t" style="margin:2px 0 0"><span>${esc(l)}</span></div>`).join("") + `<div class="t" style="margin:6px 0 0"><span>${esc(rbL[0])}</span></div></div></details>` : "";
   $("#backtest").innerHTML = healthHtml + knHtml + leagueHtml + zsHtml + vkHtml + suHtml + rebHtml + block(feed, "kural", "Canlıya Geçen Kurallar") + recentHtml + pfHtml + `<h2>Gün içi fikir karnesi</h2>` + (p.karne ? `<div class="card"><div class="txt">${esc(p.karne)}</div></div>` : `<div class="empty">Henüz yok.</div>`) +
@@ -1320,7 +1321,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v96";
+const SITE_V = "v97";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
