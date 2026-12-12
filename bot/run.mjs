@@ -27,7 +27,7 @@ import { league, fmtLeague } from "./league.mjs";
 import { PED_FILE } from "../research/ped.mjs";
 import { SETUPS_FILE, setupTeOk, setupsSum } from "./setuplive.mjs";
 import { REB_FILE } from "./rebstudy.mjs";
-import { kanitRows, fmtKanit, kanitTag, rebOk, measTag } from "./kanit.mjs";
+import { kanitRows, fmtKanit, kanitTag, rebOk, measTag, KANIT } from "./kanit.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState } from "./ai.mjs";
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
@@ -176,10 +176,10 @@ async function reboundStep(st, today, all) {
 }
 // ✅ KANIT KARNESİ (#79): günde bir hesap (site + başlık düşürme) · pazar günü haftalık Telegram özeti (karne)
 async function kanitStep(st, today, wd) {
-  if (st.kanit?.d !== today) {
+  if (st.kanit?.d !== today || st.kanit?.v !== KANIT.V) {                    // V: beklenti/tanım değişince aynı gün yeniden hesap
     const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
     const E = {};                                                            // beklenti: o gün S&P ölçümü (haftalık ölçüm bugünün evreniyle → iyimser, kullanılmaz)
-    st.kanit = { d: today, rows: kanitRows(st, CUR_FAST, new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), E) };
+    st.kanit = { d: today, v: KANIT.V, rows: kanitRows(st, CUR_FAST, new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), E) };
     writeMarket({ kanit: st.kanit });
   }
   if (wd === "Sun" && st.kanitW !== weekKey(today)) { const txt = fmtKanit(st.kanit.rows); if (!txt || await sendTG(txt, { panel: "karne" })) st.kanitW = weekKey(today); }
