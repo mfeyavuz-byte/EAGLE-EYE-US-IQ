@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { garch11, garchVol, lwCorr, eigSym, effBets, fmtBets, varEs, hmmFit, hmmFilter, hmmObs, winPost, kellyLo, luck, portRisk } from "../bot/quant.mjs";
+import { garch11, garchVol, lwCorr, eigSym, effBets, fmtBets, varEs, hmmFit, hmmFilter, hmmObs, winPost, luck, portRisk } from "../bot/quant.mjs";
 import { KON, CELLS, BASE, kTarget, evOf, evPick, ivRule, distQ, konDecide, konChoose } from "../bot/kontrat.mjs";
 import { cbShadow } from "../bot/metalabel.mjs";
 import { macroTags } from "../bot/rejim2.mjs";
@@ -39,7 +39,6 @@ test("#87 HMM: yalnız eğitimde öğrenir, ileri filtre stres dönemini yakalar
 });
 test("#87 Bayes kazanma + Kelly alt sınırı + şans eşiği", () => {
   const p = winPost(12, 30); assert.ok(p.lo < p.m && p.m < 0.42); assert.equal(winPost(0, 0), null);
-  assert.equal(kellyLo(winPost(3, 30), 1, -1), 0); assert.ok(kellyLo(winPost(25, 30), 2, -1) <= 0.05); assert.equal(kellyLo(null, 1, -1), null);
   const L = luck(Array.from({ length: 200 }, () => 0.2 + g() * 0.5), 30), N = luck(Array.from({ length: 60 }, () => g() * 0.5), 30);
   assert.equal(L.ok, true); assert.equal(N.ok, false); assert.equal(luck([1, 2], 30), null); assert.equal(N.fw, 0.79);
   assert.match(lkTxt({ lk: L, wp: winPost(120, 200) }), /şans eşiği ✓ aşıldı.*kazanma %60/);

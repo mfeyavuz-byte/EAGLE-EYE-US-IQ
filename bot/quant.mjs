@@ -44,13 +44,15 @@ export function eigSym(A0) {
   return A.map((r, i) => r[i]).sort((a, b) => b - a);
 }
 // etkin bağımsız bahis = (Σλ)² / Σλ² · pc1 = en büyük özdeğerin payı · rows: { sym: kapanışlar } (aynı tarihler), dirs: { sym: ±1 }
-export const RISK = { LB: 60, PC1: 0.7, MIN: 3 };
+export const RISK = { LB: 60, PC1: 0.7, MIN: 3, COND: 1e6 };   // COND (#90): korelasyon matrisi koşul sayısı tavanı — üstü sayısal olarak güvenilmez → satır yok
 export function effBets(closes, dirs = {}) {
   const syms = Object.keys(closes).filter(s => closes[s]?.length > RISK.LB); if (syms.length < 2) return null;
   const R = syms.map(s => logRets(closes[s].slice(-RISK.LB - 1)).map(v => v * (dirs[s] ?? 1))), T = Math.min(...R.map(r => r.length));
-  const X = Array.from({ length: T }, (_, t) => R.map(r => r[r.length - T + t])), L = lwCorr(X); if (!L) return null;
-  const ev = eigSym(L.C).map(v => Math.max(0, v)), s1 = sum(ev), s2 = sum(ev.map(v => v * v));
-  return { n: syms.length, eff: +(s1 * s1 / s2).toFixed(2), pc1: +(ev[0] / s1).toFixed(3), k: L.k };
+  const X = Array.from({ length: T }, (_, t) => R.map(r => r[r.length - T + t])); if (T < 20 || X.some(r => r.some(v => !Number.isFinite(v)))) return null;   // bozuk fiyat (≤ 0) → log NaN
+  const L = lwCorr(X); if (!L) return null;
+  const ev = eigSym(L.C).map(v => Math.max(0, v)).sort((a, b) => b - a), s1 = sum(ev), s2 = sum(ev.map(v => v * v)), cond = ev[0] / Math.max(ev.at(-1), 1e-300);
+  if (!(s1 > 0 && s2 > 0) || !Number.isFinite(cond) || cond > RISK.COND) return null;
+  return { n: syms.length, eff: +(s1 * s1 / s2).toFixed(2), pc1: +(ev[0] / s1).toFixed(3), k: L.k, cond: +cond.toFixed(1) };
 }
 export const fmtBets = b => (b && b.n >= RISK.MIN ? `🧩 ${b.n} fikir ≈ ${b.eff.toFixed(1)} bağımsız bahis${b.pc1 >= RISK.PC1 ? ` · ⚠ tek risk: ilk bileşen %${Math.round(b.pc1 * 100)} (aynı yöne kilitli, boyutu böl)` : ""}` : null);
 
@@ -100,7 +102,7 @@ export function winPost(w, n, a0 = 0.5, b0 = 0.5) {
   if (!(n >= 1)) return null; const a = a0 + w, b = b0 + n - w, m = a / (a + b), sd = Math.sqrt(a * b / ((a + b) ** 2 * (a + b + 1)));
   return { m: +m.toFixed(3), sd: +sd.toFixed(3), lo: +Math.max(0, m - 0.674 * sd).toFixed(3) };
 }
-export const kellyLo = (post, aw, al, frac = 0.25, cap = 0.05) => { if (!post || !(aw > 0) || !(Math.abs(al) > 0)) return null; const b = aw / Math.abs(al), f = post.lo - (1 - post.lo) / b; return +Math.max(0, Math.min(cap, f * frac)).toFixed(3); };
+// (Kelly alt sınırı tek kaynakta: options/zerosum.mjs kellyFrac — winPost alt çeyreği · #90 ölü kellyLo kaldırıldı)
 
 // ── şans eşiği: t-değeri · N denemenin beklenen en iyi Sharpe'ı (işlem başı) · srVar yoksa 1/n (sıfır kenar altında SR'nin varyansı)
 export function luck(xs, trials) {

@@ -7,7 +7,12 @@
 //   İPTAL    bölgenin ALTINA 2 kapanış (sahte kırılım) → ölçümde PUT fikri
 // Stop ATR ile (sabit % değil: 5$'lık ve 500$'lık hisse aynı kural) · hedef: ölçülen hareket (taban yüksekliği) ve 2R
 export const BR = { LOOK: 250, TOL: 0.5, MIN_TOUCH: 2, MIN_AGE: 5, OVER: 0.015, RVOL: 1.5, W: 10, RT: 0.5, CONS_N: 5, CONS_ATR: 1.5, STOP_ATR: 0.5, FIB_ATR: 0.5, MA_ATR: 1 };
-export const FIBS = [0.382, 0.5, 0.618, 0.786];
+export const FIBS = [0.382, 0.5, 0.618, 0.786], FIB_EXT = [1.272, 1.618];
+// #90 Fib uzatma hedefleri: taban dibi (bölgenin ilk dokunuşundan kırılıma) → kırılım sonrası en yüksek tepe (k'ye kadar) bacağının 1.272 / 1.618 katı
+export function fibExt(rows, br, k) { let L = Infinity, H = -Infinity; for (let j = br.z.i0; j <= br.b; j++) L = Math.min(L, rows[j].low);
+  for (let j = br.b; j <= Math.min(k, rows.length - 1); j++) H = Math.max(H, rows[j].high); return H > L ? FIB_EXT.map(f => +(L + f * (H - L)).toFixed(2)) : null; }
+// R:R = (ölçülen hareket hedefi − giriş) / (giriş − stop) · yalnız girişi olan olaylarda (onay / konsolidasyon)
+export const brRR = (entry, stop, tg) => (entry > stop && tg > entry ? +((tg - entry) / (entry - stop)).toFixed(1) : null);
 
 // i. gün bilinen yatay direnç bölgeleri: [{ lo, hi, n, i0, i1 }] (yalnız teyitli tepeler, henüz yukarı kapanılmamış)
 export function zonesAt(rows, P, i) {
@@ -71,12 +76,13 @@ export function brCompact(rows, P, ma = {}) {
   const e = s.ev === "ONAY" ? "O" : s.ev === "KONSOL" ? "C" : s.ev === "IPTAL" ? "X" : s.rt ? "R" : "K";
   if (["O", "C", "X"].includes(e) && s.k < n) return null;                       // olay yalnız gerçekleştiği gün (bayat sinyal yok)
   const r2 = v => (v == null ? null : +v.toFixed(2)), cf = e === "O" ? confluence(rows, P, s, s, ma) : null;
-  return { e, lo: r2(s.z.lo), hi: r2(s.z.hi), n: s.z.n, tg: r2(s.tgt), st: r2(s.stop ?? null), d: n - s.b, ...(cf ? { cf } : {}), rv: s.rv };
+  const rr = ["O", "C"].includes(e) ? brRR(s.entry, s.stop, s.tgt) : null;
+  return { e, lo: r2(s.z.lo), hi: r2(s.z.hi), n: s.z.n, tg: r2(s.tgt), st: r2(s.stop ?? null), d: n - s.b, ...(cf ? { cf } : {}), rv: s.rv, ...(e !== "X" && s.fx ? { fx: s.fx } : {}), ...(rr != null ? { rr } : {}) };
 }
-export const fmtBr = b => (!b ? null : `🧱 Kırılım yapısı: direnç $${b.lo}–$${b.hi} (${b.n} dokunuş) · ${BR_LABEL[b.e]}${b.e !== "X" && b.tg ? ` · ölçülen hareket hedefi $${b.tg}` : ""}${b.st ? ` · stop $${b.st}` : ""}${b.cf ? ` · kesişim ${b.cf}/3` : ""}`);
+export const fmtBr = b => (!b ? null : `🧱 Kırılım yapısı: direnç $${b.lo}–$${b.hi} (${b.n} dokunuş) · ${BR_LABEL[b.e]}${b.e !== "X" && b.tg ? ` · ölçülen hareket hedefi $${b.tg}` : ""}${b.st ? ` · stop $${b.st}` : ""}${b.cf ? ` · kesişim ${b.cf}/3` : ""}${b.fx ? ` · Fib uzatma $${b.fx[0]} / $${b.fx[1]}` : ""}${b.rr != null ? ` · R:R ${b.rr}${b.rr >= 3 ? " ✓" : " (< 3)"}` : ""}`);
 // canlı: son mumda durum (BEKLE/ONAY/…) — en yakın kırılım son W gün içindeyse
 export function brState(rows, P) {
   const n = rows.length - 1;
-  for (let b = n; b >= Math.max(3, n - BR.W); b--) { const br = breakoutAt(rows, P, b); if (br) { const fu = followUp(rows, P, br, n); return { ...br, ...fu, tgt: mmTarget(rows, br) }; } }
+  for (let b = n; b >= Math.max(3, n - BR.W); b--) { const br = breakoutAt(rows, P, b); if (br) { const fu = followUp(rows, P, br, n); return { ...br, ...fu, tgt: mmTarget(rows, br), fx: fibExt(rows, br, fu.k ?? n) }; } }
   return null;
 }

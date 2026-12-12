@@ -1416,12 +1416,41 @@
    "durum": "acik",
    "kabul": 5,
    "commits": [
-    "3a8d035",
-    "bu"
+    "d117135",
+    "3a8d035"
    ],
    "test": [
     "#88 Fama-French",
     "#88 karar panosu"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 89,
+   "t": "2026-12-12",
+   "ozet": "Gemini 4 paket denetimi (kod değişikliği yok): day trade+5 indikatör, swing+uzama koruması, kırılım-retest, qtmath",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [],
+   "test": [],
+   "canli": [],
+   "eksik": [
+    "commit",
+    "doğrulama yolu"
+   ]
+  },
+  {
+   "id": 90,
+   "t": "2026-12-12",
+   "ozet": "Denetim aksiyonları 1–5: kellyLo ölü kod · kırılım Fib 1.272/1.618 + R:R≥3 · EMA9 + negatif RSI uyumsuzluk etiketi · swing stop min(LOD) gölge · etkin bahis koşul sayısı",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "#90"
    ],
    "canli": [],
    "eksik": []

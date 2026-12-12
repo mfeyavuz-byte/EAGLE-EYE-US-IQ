@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — Gemini 4 paket denetiminin 1–5 maddeleri; yeni etiketler ve gölge çıkış ölçüme girer (canlıya yalnız kapı + BH ile)
 - **2026-12-12** — qtmath işlevleri level01–10 alt modüllerinde; ilk koşu AttributeError ile düştü
 - **2026-12-12** — parabolik PUT 2010+ ~3000 hisse (önceden yazılı karar) · haber sembol×yıl + 429 geri çekilme · FF5+MOM: momentum lideri alfa t 1.76 (faktör kaynaklı) · karar panosu site = pazar Telegram · Yahoo zincir 3 dk bellek (EV seçici canlı)
 - **2026-12-12** — qtmath seviyeleri JS'e taşındı (numpy yok, referans testli) · kontrat ölçümü gerçek opsiyonla, kanıtlanırsa canlı · HMM eğitim etiketi · paper ES gölgesi · etkin bağımsız bahis satırı · kanıt karnesi şans eşiği + kazanma ± · etfdeep düzeltmesi · devre kesici gölgesi bileşik · site v96
@@ -151,3 +152,4 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - Emtia→hisse kuralı ölçülmedi (yalnız bilgi). Ani hareket: geniş stop gürültüyü çözdü ama 30 dk'da hedef yok (kenar yok, research/burst.mjs); TERSİ de kenar yok (research/burstfade.mjs, 12-11: −0.13R ↔ rastgele +0.10R); karne birleşik veriyle — açık soru canlı giriş fiyatı (dS ölçülüyor). 12-08: 30 sonuçta kenar yoksa bir kez sorulur (book.aniAsk); /ani kapat → gölge fikir (muted, mesaj/paper/çıkış yok, karnede sayılır). Geriye dönük eğitim ölçümü canlıya yüklenmiyordu (kök push sonrası vk.bfSt ile).
 - İndikatör farkı (TradingView): ÇÖZÜLDÜ — tools/indcheck.mjs 9 hisse birebir (RSI/MACD/ADX/BB/SMA); bilinen fark ATR (basit ↔ Wilder), Stoch RSI %K=1
 - 2026-12-12 #88: parabolik PUT geniş evren (2010+, ~3000 hisse, önceden yazılı karar) + opsiyon likit 400 · haber verisi sembol×yıl parça + 429 geri çekilme (2016+) · Fama-French 5+MOM alfa (bot/ff.mjs, hold araştırması) · tek karar panosu (bot/karar.mjs → kanıt karnesi + pazar Telegram) · qtmath çapraz kontrolü (tools/qt, yalnız elle iş akışı) · Yahoo zinciri 3 dk bellek (EV seçici 9 hücre)
+- 2026-12-12 #90 denetim aksiyonları: kellyLo kaldırıldı (Kelly tek kaynak kellyFrac) · kırılım Fib uzatma 1.272/1.618 + R:R (brCompact/fmtBr/site, brk.mjs hedef karşılaştırması) · ema9 tam dizilim + rsineg (VK_NEG) etiketleri (VKBF_V 14) · gölge çıkış ls = min(giriş, önceki gün dibi) · effBets koşul sayısı ≤ 1e6 + bozuk veri koruması

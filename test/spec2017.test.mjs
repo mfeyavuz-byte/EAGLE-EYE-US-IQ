@@ -12,7 +12,7 @@ test("2017 eğitim dönemi: tüm araştırma betikleri period.mjs'e bağlı", ()
 test("2017 spec etiketleri: MACD kesişim, EMA200 altı/dizilim, RSI uyumsuzluk, başabaş + HA iz", () => {
   for (const k of ["macd", "alt200", "emadiz", "rsidiv"]) assert.ok(VK_RULES[k], k); assert.ok(VK_NEG.has("alt200") && !VK_NEG.has("macd"));
   const up = mk(Array.from({ length: 260 }, (_, i) => 100 + i * 0.5)), dn = mk(Array.from({ length: 260 }, (_, i) => 300 - i * 0.5));
-  assert.deepEqual(maStack(up, 259), { below: false, stack: true }); assert.equal(maStack(dn, 259).below, true); assert.equal(maStack(up, 100), null);
+  assert.deepEqual(maStack(up, 259), { below: false, stack: true, full: true }); assert.equal(maStack(dn, 259).below, true); assert.equal(maStack(up, 100), null);
   const v = mk([...Array.from({ length: 80 }, (_, i) => 200 - i), ...Array.from({ length: 6 }, (_, i) => 121 + i * 3)]);   // düşüşten dönüş → MACD yukarı kesişim
   assert.equal([80, 81, 82, 83, 84, 85].some(i => macdUp(v, i)), true); assert.equal(macdUp(dn, 259), false);
   // uyumsuzluk: sert düşüşle dip (RSI çok düşük) → toparlanma → yavaş daha düşük dip (RSI daha yüksek)

@@ -8,7 +8,7 @@ import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { holdUniverse } from "../bot/hold.mjs";
 import { prep, taSignals, taOutcome } from "../bot/ta.mjs";
-import { breakoutAt, followUp, mmTarget, confluence, BR } from "../bot/breakout.mjs";
+import { breakoutAt, followUp, mmTarget, confluence, fibExt, BR } from "../bot/breakout.mjs";
 import { gate, rng, bhKeys } from "../bot/gate.mjs";
 import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
@@ -46,7 +46,8 @@ for (const [s, x] of Object.entries(D)) {
     const Rk = Math.abs(S - stop); if (!(Rk > 0) || dir * (S - stop) <= 0) return;
     const ex = dir * (r[k + H].close / S - 1 - base.get(t)), r2 = taOutcome(r, k, { S, stop, target: S + dir * 2 * Rk, dir: dir > 0 ? "C" : "P" }, H);
     const rmm = mm != null && dir * (mm - S) > 0 ? taOutcome(r, k, { S, stop, target: mm, dir: dir > 0 ? "C" : "P" }, H) : null, rr = mm != null ? dir * (mm - S) / Rk : null;
-    add(key, { t: Date.parse(dates[t]), d: dates[t], v: ex, r2, rmm, rr, ...extra });
+    const fxR = extra.fx ? extra.fx.map(T => (dir * (T - S) > 0 ? taOutcome(r, k, { S, stop, target: T, dir: dir > 0 ? "C" : "P" }, H) : null)) : null;   // #90 Fib uzatma hedefiyle sonuç
+    add(key, { t: Date.parse(dates[t]), d: dates[t], v: ex, r2, rmm, rr, ...extra, fxR });
   };
   let skip = -1;
   for (let j = 262; j < r.length - H - 1; j++) {
@@ -64,8 +65,8 @@ for (const [s, x] of Object.entries(D)) {
     nBr++; skip = j + BR.W;
     const fu = followUp(r, P, br), mm = mmTarget(r, br); evN[fu.ev] = (evN[fu.ev] || 0) + 1;
     rec("A kırılım günü al", j, 1, r[j].close, br.z.lo - BR.STOP_ATR * br.a, mm, { ev: fu.ev });
-    if (fu.ev === "ONAY") rec("B retest + onay al", fu.k, 1, fu.entry, fu.stop, mm, { cf: confluence(r, P, br, fu, MA) });
-    if (fu.ev === "KONSOL") rec("C konsolidasyon kırılımı al", fu.k, 1, fu.entry, fu.stop, mm);
+    if (fu.ev === "ONAY") rec("B retest + onay al", fu.k, 1, fu.entry, fu.stop, mm, { cf: confluence(r, P, br, fu, MA), fx: fibExt(r, br, fu.k) });
+    if (fu.ev === "KONSOL") rec("C konsolidasyon kırılımı al", fu.k, 1, fu.entry, fu.stop, mm, { fx: fibExt(r, br, fu.k) });
     if (fu.ev === "IPTAL") rec("D sahte kırılım → PUT", fu.k, -1, fu.entry, fu.stop, null);
   }
 }
@@ -96,5 +97,9 @@ if (B.length) { const ds = B.map(q => q.d).sort(), t1 = ds[Math.floor(ds.length 
 // 1:3 süzgeci (ölçülen hareket ≥ 3R)
 for (const k of ["A kırılım günü al", "B retest + onay al", "C konsolidasyon kırılımı al"]) { const a = (R[k] || []).filter(q => q.rr != null), f = a.filter(q => q.rr >= 3);
   if (a.length) console.log(`1:3 süzgeci ${k.slice(0, 1)}: ${f.length}/${a.length} kalır (%${Math.round(f.length / a.length * 100)}) · 20g fazla ${pc(am(f.map(q => q.v)))} ↔ tümü ${pc(am(a.map(q => q.v)))} · ölçülen hareket ${rf(am(f.filter(q => q.rmm != null).map(q => q.rmm)))}`); }
+// #90 hedef karşılaştırması (aynı işlemler): 2R · ölçülen hareket · Fib 1.272 · Fib 1.618 — ortalama R ve hedefe ulaşma
+for (const k of ["B retest + onay al", "C konsolidasyon kırılımı al"]) { const a = (R[k] || []).filter(q => q.fxR?.[0] != null && q.fxR?.[1] != null && q.rmm != null); if (!a.length) continue;
+  const hr = xs => Math.round(xs.filter(v => v > 0).length / xs.length * 100), col = f => { const xs = a.map(f); return `${rf(am(xs))} (kazanan %${hr(xs)})`; };
+  console.log(`Hedef seçimi ${k.slice(0, 1)} (${a.length} işlem, ${H} gün): 2R ${col(q => q.r2)} · ölçülen hareket ${col(q => q.rmm)} · Fib 1.272 ${col(q => q.fxR[0])} · Fib 1.618 ${col(q => q.fxR[1])}`); }
 console.log(`(${res.length} varyant, BH %10 · ✅ = kapı geçti, onay gerekir · canlıya geçiş YOK)`);
 process.exit(nBr ? 0 : 1);

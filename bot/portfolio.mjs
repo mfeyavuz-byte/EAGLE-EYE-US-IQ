@@ -161,7 +161,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
     if (st.rretMig !== 1) { for (const o of st.optKarne || []) if (o.res) { const late = o.rret != null && o.ret !== o.rret && !o.rk;   // 🎯 BİR KEZ: sonraki günün zincirinden yazılmış 'gerçek' değer geçersiz · vadede kapananlar kesin içsel değerle
         if (late) { o.rret = null; o.pc = 1; } const g = o.rret == null && o.Sx > 0 && o.end ? realExit({ ...o, mk: null }, o.res, o.end >= o.exp ? o.exp : o.end, o.Sx) : null; if (g) { o.rret = g.r; o.rk = g.k; } }
       st.rretMig = 1; }
-    let nx = 0; for (const t of (st.tradeBook || []).filter(x => x.res && x.res !== "YOK" && x.vt && x.dir !== "P" && x.sx === undefined)) {   // gölge çıkışlar (25 iş günü dolunca bir kez)
+    let nx = 0; for (const t of (st.tradeBook || []).filter(x => x.res && x.res !== "YOK" && x.vt && x.dir !== "P" && (x.sx === undefined || (x.sx && !("ls" in x.sx))))) {   // #90: eski kayıtlara yeni gölge (ls) bir kez eklenir   // gölge çıkışlar (25 iş günü dolunca bir kez)
       if (++nx > 60) break; const r = await rowsOf(t.sym); if (!r) continue; const s = shadowExits(t, r); if (s) t.sx = s; }
     for (const e of (st.elen || []).filter(x => !x.res)) { const r = await rowsOf(e.sym); if (r) settleTrade(e, r, today); }   // elenen fikirler: sonradan ne yaptı
     st.tbDay = today;
