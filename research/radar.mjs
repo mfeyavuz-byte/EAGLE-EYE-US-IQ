@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // RİSK RADARI ÖLÇÜMÜ — olay: SPY'ın sonraki 20 işlem gününde kapanıştan ≥ %7 düşmesi. Her gösterge ve alarm sayısı için
-// P(olay | alarm) / taban oran (lift) + sonraki 20 günlük ortalama getiri. İki yarı ayrı (2010–2017 / 2018+) → tutarlılık.
+// P(olay | alarm) / taban oran (lift) + sonraki 20 günlük ortalama getiri. İki yarı ayrı (2017–2021 / 2022+, period.mjs) → tutarlılık.
 // "İşe yarıyor": bir alarm sayısı eşiğinde İKİ yarıda da lift ≥ 1.5 ve en az 40 gün → canlıda uyarı; yoksa radar yalnız bilgi.
 import { fetchHistory } from "../data/yahoo.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt } from "../bot/radar.mjs";
@@ -20,7 +20,7 @@ for (let i = 40; i < dates.length - H; i++) {
 }
 const st = a => ({ n: a.length, p: a.length ? a.filter(r => r.ev).length / a.length : 0, r: a.length ? a.reduce((q, r) => q + r.r20, 0) / a.length : 0 });
 const base = st(rows), pc = x => `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(1)}`;
-console.log(`SONUÇ — RİSK RADARI (${dates[40]} → ${dates.at(-H - 1)}; olay: 20 günde SPY ≥ %${Math.round(DD * 100)} düşüş · taban %${(base.p * 100).toFixed(1)}, 20g ort ${pc(base.r)})`);
+console.log(`SONUÇ — RİSK RADARI (${dates.find(d => d >= TRAIN_FROM)} → ${dates.at(-H - 1)}; olay: 20 günde SPY ≥ %${Math.round(DD * 100)} düşüş · taban %${(base.p * 100).toFixed(1)}, 20g ort ${pc(base.r)})`);
 const keys = [...new Set(rows.flatMap(r => r.a))];
 // Gösterge bazında: İKİ yarıda da lift ≥ 1.5 ve her yarıda ≥ 40 alarm günü → "güvenilir uyarı göstergesi"
 const B0 = st(rows.filter(r => r.half === 0)).p, B1 = st(rows.filter(r => r.half === 1)).p, ind = {};
@@ -41,7 +41,7 @@ for (const k of ["0", "1", "2", "3"]) {
   if (ok && useful == null) useful = +k;
   console.log(`${k === "3" ? "3+" : k} alarm: ${String(all.n).padStart(4)} gün · olay %${(all.p * 100).toFixed(1)} · 1. yarı ×${(h0.p / b0 || 0).toFixed(2)} · 2. yarı ×${(h1.p / b1 || 0).toFixed(2)} · 20g ort ${pc(all.r)}${ok ? " ← işe yarıyor" : ""}`);
 }
-console.log(["ÖZET", `🧪 Risk radarı testi (2010 sonrası; olay = 20 günde SPY ≥ %7 düşüş, normalde %${(base.p * 100).toFixed(0)})`,
+console.log(["ÖZET", `🧪 Risk radarı testi (2017 sonrası; olay = 20 günde SPY ≥ %7 düşüş, normalde %${(base.p * 100).toFixed(0)})`,
   useK.length ? `✅ Güvenilir uyarı göstergeleri: ${useK.map(k => `${k} (düşüş riski ×${ind[k].lift})`).join(", ")} → alarm verince sabah mesajında ⚠️` : "ℹ Hiçbir gösterge iki dönemde de tutarlı değil → radar yalnız bilgi",
   `ℹ Alarmlı günlerden sonra 20 günlük ortalama getiri normalden ${byCount["3"].r20 > base.r ? "YÜKSEK" : "düşük"} (panikte satmak genelde kötü)`].join("\n"));
 if (gistEnabled() && process.env.RADAR_SAVE !== "0")

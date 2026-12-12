@@ -733,7 +733,8 @@ export function brBook(st, rows, today, mins) {
   st.brD = today; return n;
 }
 // ⚠ Hisse AL kenar haritası (12-11, 6330 fikir): üç dönemde de SPY'ın gerisinde kalan sektör → fikir kalır, uyarı eklenir (kullanıcı kararı: dışlama yok)
-export const SEC_WARN = { Utilities: "⚠ Kamu hizmetleri: Hisse AL'de 3 dönemde de SPY'ın gerisinde (ort −%5.6)" };
+// 12-12 (#75) 2017+ yeniden eğitim: Kamu hizmetleri +%0.4 (dönem −++) → 2 yıllık "3 dönem geride" bulgusu tutmadı, uyarı kaldırıldı · yalnız ⛔ (BH + aralık + 3 dönem) sektör buraya girer
+export const SEC_WARN = {};
 export const secWarn = (s, sec) => (s?.signal === "AL" && SEC_WARN[sec]) || null;
 export const sizeFor = s => (s.signal === "AL" && s.stopLoss && s.price > s.stopLoss)
   ? +Math.min(MAX_POS, RISK_SPOT / ((s.price - s.stopLoss) / s.price)).toFixed(3) : null;

@@ -21,7 +21,7 @@ test("ani hareket yakın vade + kamu hizmetleri uyarısı (kullanıcı kararlar�
   const F = readFileSync(new URL("../bot/fast.mjs", import.meta.url), "utf8"), I = readFileSync(new URL("../bot/idx15.mjs", import.meta.url), "utf8");
   assert.equal(FAST.MIN_DTE, 0); assert.match(F, /const allow0 = ETFS\.has\(sym\) && \(toCloseMin \?\? 960 - mins\) > 90/); assert.match(F, /minDte: FAST\.MIN_DTE/);
   assert.match(I, /const ex = minD \? exps\.find\(x => x\.d >= minD\)/);
-  assert.match(secWarn({ signal: "AL" }, "Utilities"), /Kamu hizmetleri/); assert.equal(secWarn({ signal: "SAT" }, "Utilities"), null); assert.equal(secWarn({ signal: "AL" }, "Energy"), null);
+  assert.equal(secWarn({ signal: "AL" }, "Utilities"), null);   // 2017+ eğitimde tutmadı (#75) assert.equal(secWarn({ signal: "SAT" }, "Utilities"), null); assert.equal(secWarn({ signal: "AL" }, "Energy"), null);
 });
 
 import { exitsOf } from "../research/aniprof.mjs";
