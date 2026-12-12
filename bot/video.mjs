@@ -11,7 +11,7 @@ import { gate, gateOk, circOf, GATE, trialNote, pairBoot, pbTxt, bhSet, pTxt } f
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
   RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3,
   QQ_CHOP: 4, QQ_CHOP_W: 20, LOD_X: 0.5, DRY: 0.7, POP: 1.5, SW_T1: 0.05, SW_T2: 0.11 };   // 🧭 #80 swing/zirve koruma (Gemini promptu, 2 video) — önce ölç
-export const VKBF_V = 12;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
+export const VKBF_V = 13;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
@@ -22,11 +22,12 @@ export const VK_RULES = {
   rr3: "R:R ≥ 3 (hedef / stop mesafesi)", verim: "Verimlilik oranı ≥ 0,3 (20 gün, Kaufman)",
   macd: "MACD 12/26/9 yukarı kesişim (≤ 3 gün)", alt200: "Fiyat EMA200 altında", emadiz: "EMA 50 > 100 > 200 dizilimi", rsidiv: "RSI pozitif uyumsuzluk (≤ 5 gün)",
   qqqbull: "QQQ boğa (EMA 8/21/50 üstü)", qqqayi: "QQQ ayı (EMA 21 ve 50 altı)", qqqchop: "QQQ testere (20 günde ≥ 4 EMA21 kesişimi)",   // 🧭 #80
+  hmmayi: "HMM rejimi: stres (yüksek oynaklık durumu, olasılık ≥ %60)", hmmyatay: "HMM rejimi: geçiş / oynak (olasılık ≥ %60)", hmmboga: "HMM rejimi: sakin (düşük oynaklık, olasılık ≥ %60)",
   hyw: "Kredi spreadi açılıyor (HY OAS 20 günde ≥ +0,5)", hydus: "Kredi spreadi daralıyor (HY OAS 20 günde ≤ −0,3)", hyyuk: "Kredi stresi (HY OAS ≥ %5)", cotkisa: "Kaldıraçlı fonlar S&P vadelide aşırı kısa (3 yılın en alt %10, karşıt)", cotuzun: "Kaldıraçlı fonlar S&P vadelide aşırı uzun (3 yılın en üst %10)", veri: "Büyük veri günü (FOMC kararı / istihdam)", lodx: "Gün dibinden ≥ 0,5 ATR yukarıda (geç giriş)", kuruma: "Geri çekilmede hacim kuruması", patlama: "Kırılımda hacim patlaması",   // 📐 çoklu piyasa spesifikasyonu (12-12) — önce ölç   // BIST'ten (RR3 + SKOR_ER) — önce ölç
 };
 // ⚡ OTOMATİK CANLI (kullanıcı 12-12, #84: "geçince direkt ekle bana sorma"): kapı + BH + iki ölçüm tutarlılığı geçince onay sorulmaz, ℹ notu kendiliğinden açılır
-export const VK_AUTO = new Set(["lodx", "hyw", "hydus", "hyyuk", "cotkisa", "cotuzun", "veri"]);   // #86: yeni makro kuralları da (kullanıcı 12-12 "ölç ve en iyi şekilde ekle")
-export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay", "alt200", "qqqayi", "qqqchop", "lodx", "hyw", "hyyuk", "cotuzun", "veri"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
+export const VK_AUTO = new Set(["lodx", "hyw", "hydus", "hyyuk", "cotkisa", "cotuzun", "veri", "hmmayi", "hmmyatay", "hmmboga"]);   // #86: yeni makro kuralları da (kullanıcı 12-12 "ölç ve en iyi şekilde ekle")
+export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay", "alt200", "qqqayi", "qqqchop", "lodx", "hyw", "hyyuk", "cotuzun", "veri", "hmmayi", "hmmyatay"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);
 const dayOf = ts => new Date(ts).toISOString().slice(0, 10);

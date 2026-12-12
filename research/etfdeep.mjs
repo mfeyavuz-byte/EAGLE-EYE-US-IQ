@@ -77,7 +77,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   L.push("", `🏆 Sektör lideri (aylık ilk 3, ${ED.MH} gün dayanak) · ${M.length} işlem · eğitim ${tr.length} (< ${ED.SPLIT}) → son test ${te.length} · büyük vuruş = eğitimde en iyi %${ED.BIG * 100} (≥ ${pc(cut)})`,
     `   tümü: eğitim ort ${pc(am(tr.map(z => z.v)))} · test ort ${pc(am(te.map(z => z.v)))} · test büyük vuruş oranı %${Math.round(te.filter(z => z.v >= cut).length / te.length * 100)}`);
   const P = [], R = [], pick = {}, TH = {};
-  for (const k of Object.keys(M[0]?.f || {})) { const ok = z => z.f[k] != null, a = tr.filter(ok), m = md(a.map(z => z.f[k]));
+  for (const k of Object.keys(M[0]?.f || {})) { const ok = z => z.f[k] != null, a = tr.filter(ok), m = md(a.map(z => z.f[k])),
     bin = a.every(z => z.f[k] === 0 || z.f[k] === 1), hi = z => (bin ? z.f[k] === 1 : z.f[k] > m), up = am(a.filter(hi).map(z => z.v)) >= am(a.filter(z => !hi(z)).map(z => z.v));
     const sel = z => ok(z) && (up ? hi(z) : !hi(z)); pick[k] = sel;
     const y = te.filter(sel), n = te.filter(z => ok(z) && !sel(z)), r = cmp(y, n, 30, 29), bh = z => (z.length ? Math.round(z.filter(q => q.v >= cut).length / z.length * 100) : 0);

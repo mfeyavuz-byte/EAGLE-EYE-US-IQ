@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — qtmath seviyeleri JS'e taşındı (numpy yok, referans testli) · kontrat ölçümü gerçek opsiyonla, kanıtlanırsa canlı · HMM eğitim etiketi · paper ES gölgesi · etkin bağımsız bahis satırı · kanıt karnesi şans eşiği + kazanma ± · etfdeep düzeltmesi · devre kesici gölgesi bileşik · site v96
 - **2026-12-12** — embargo/DSR/PBO + deneme defteri · ileriye bakma testi · HY OAS/COT/FOMC-NFP kuralları (ölç→kendiliğinden canlı) · meta-etiket + devre kesici gölge · PEAD/parabolik PUT/haber tepkisi + VIX bitti + sektör lideri (koşullu canlı) · kayıp otopsisi · Kalshi ℹ · Alpaca MCP şablonu · eklenti taraması · site v95
 - **2026-12-12** — #84 VK_AUTO lodx · #85 etfdeep.mjs + bot/vixbw.mjs + haftalık iş
 - **2026-12-12** — #82 ölçümü: 30h altı yarıya in geo 0.99× ↔ al-tut 0.86× · Telegram 'yarıyı geri al' · site v94

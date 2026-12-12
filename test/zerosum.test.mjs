@@ -30,7 +30,7 @@ test("♟ 4-7 gamma rejimi, bilanço medyanı, hacim türü, kalabalık + zincir
 });
 
 test("♟ 8-12 Kelly, pin, aşınma, açılış penceresi, haber kovalamaca", () => {
-  assert.equal(Z.kellyFrac({ n: 30, win: 0.55, aw: 0.6, al: -0.4 }), 0.05);  // f*=0.25 → ¼ = 0.0625 → tavan %5
+  assert.equal(Z.kellyFrac({ n: 30, win: 0.55, aw: 0.6, al: -0.4 }), 0.044);  // #87 Bayes alt çeyrek p 0.506 → f 0.177 → ¼ = 0.044 (ham p ile 0.0625 → tavan %5 idi)
   assert.equal(Z.kellyFrac({ n: 30, win: 0.3, aw: 0.5, al: -0.5 }), 0); assert.equal(Z.kellyFrac({ n: 5, win: 0.9, aw: 1, al: -1 }), null);
   assert.ok(Z.pinRisk({ S: 600.5, pinK: 600, pinDte: 1 })); assert.ok(!Z.pinRisk({ S: 600.5, pinK: 600, pinDte: 5 })); assert.ok(!Z.pinRisk({ S: 620, pinK: 600, pinDte: 0 }));
   const res = [...Array(10)].map((_, i) => ({ ts: i, v: 0.3 })).concat([...Array(10)].map((_, i) => ({ ts: 10 + i, v: 0.05 })));

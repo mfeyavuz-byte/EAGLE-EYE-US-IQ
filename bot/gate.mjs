@@ -70,8 +70,8 @@ export const pbTxt = (pb, p) => (pb ? ` · fark ${p(pb.d)} [%95: ${p(pb.lo)} …
 // Embargo: eğitim/test sınırından sonraki H gün atılır (sınırın iki yanına taşan örtüşen ufuklu işlemler sızıntı yapar). t = ms ya da "YYYY-MM-DD".
 export const embargo = (rows, split, Hd, tOf = r => r.t ?? r.d) => { const s = Date.parse(split), e = s + Hd * 1.45 * 864e5;   // H işlem günü ≈ 1.45 H takvim günü
   return rows.filter(r => { const t = typeof tOf(r) === "number" ? tOf(r) : Date.parse(tOf(r)); return !(t >= s && t < e); }); };
-const ncdf = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
-const ninv = p => { let lo = -10, hi = 10; for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (ncdf(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+export const ncdf = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+export const ninv = p => { let lo = -10, hi = 10; for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (ncdf(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
 // Olasılıksal Sharpe (PSR): gözlenen SR'nin sr0'dan büyük olma olasılığı (çarpıklık + basıklık düzeltmeli) · xs = işlem/dönem getirileri
 export function psr(xs, sr0 = 0) {
   const n = xs.length; if (n < 10) return null;

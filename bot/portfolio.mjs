@@ -10,6 +10,8 @@ import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
 import { aimRebalance, aimPaperPerf } from "./aimpaper.mjs";
 import { fetchHistory } from "../data/yahoo.mjs";
+import { logRets, portRisk } from "./quant.mjs";
+import { impliedVol } from "../options/bs.mjs";
 import { holdUniverse, weekKey } from "./hold.mjs";
 import { shiftDays } from "./model.mjs";
 import { isOn } from "./prefs.mjs";
@@ -95,6 +97,21 @@ async function regime(st) {                                                 // r
   return st.reg.off;
 }
 
+// 🧯 #87 paper kuyruk riski (gölge, günde bir): Alpaca paper pozisyonları · beta 120g · opsiyon IV'si anlık fiyattan
+async function paperRisk(st, pos, equity, today) {
+  if (st.esD === today && st.esN === (pos || []).length) return st.paperRisk;   // günde bir · pozisyon sayısı değişince yeniden
+  const spy = (await fetchHistory("SPY", new Date(Date.now() - 6.2 * 365 * 864e5).toISOString().slice(0, 10)).catch(() => [])).filter(b => b.close > 0), spyR = logRets(spy.map(b => b.close));
+  const sm = new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), P = [];
+  for (const p of pos || []) { const m = String(p.symbol).match(/^([A-Z.]{1,6})(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/), u = m ? m[1] : p.symbol, px = +p.current_price, qty = +p.qty; if (!(px > 0) || !qty) continue;
+    const r = (await fetchDaily(u).catch(() => [])).filter(b => b.close > 0).slice(-121), xs = [], ys = [];
+    for (let i = 1; i < r.length; i++) { const d0 = new Date(r[i - 1].ts).toISOString().slice(0, 10), d1 = new Date(r[i].ts).toISOString().slice(0, 10); if (sm.has(d0) && sm.has(d1)) { xs.push(Math.log(sm.get(d1) / sm.get(d0))); ys.push(Math.log(r[i].close / r[i - 1].close)); } }
+    const mx = xs.reduce((s, v) => s + v, 0) / (xs.length || 1), my = ys.reduce((s, v) => s + v, 0) / (ys.length || 1), cv = xs.reduce((s, v, i) => s + (v - mx) * (ys[i] - my), 0), vx = xs.reduce((s, v) => s + (v - mx) ** 2, 0), beta = xs.length >= 60 && vx > 0 ? cv / vx : 1;
+    if (!m) { P.push({ qty, px, beta }); continue; }
+    const S = r.at(-1)?.close, K = +m[6] / 1000, exp = `20${m[2]}-${m[3]}-${m[4]}`, Ty = Math.max(0, (Date.parse(exp + "T20:00:00Z") - Date.now()) / 31536e6), iv = S > 0 ? impliedVol(m[5], px, S, K, Ty, 0.04, 0) : null;
+    if (S > 0 && iv > 0) P.push({ qty, px: S, beta, opt: { dir: m[5], K, Ty, iv } }); }
+  const k = portRisk(P, spyR, equity); if (k) { k.days = spyR.length; const o = (st.esOver ||= { n: 0 }); if (k.over && o.last !== today) { o.n++; o.last = today; } k.od = o.n; }
+  st.esD = today; st.esN = (pos || []).length; st.paperRisk = k; return k;
+}
 export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, open = false) {
   // st.optBook botun ESKİ opsiyon karnesidir (options/book.mjs) — yeni opsiyon karnesi st.optKarne'de; yanlışlıkla oraya girmiş kayıt varsa taşınır
   if (!st.migStop) {                                                          // yanlış taraftaki stop'la anında kapanan kayıtlar → geçersiz (istatistik dışı)
@@ -199,7 +216,8 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
       const mu = (st.paperMu ||= { n: 0, ok: 0 });                                // ⚙️ dolum kayması: her Hisse AL paper pozisyonu bir kez
       for (const p of pos || []) { const q = st.paper?.pos?.[p.symbol]; if (q && q.mu == null) { q.mu = mechOk(q.px, +p.avg_entry_price) ? 1 : 0; mu.n++; mu.ok += q.mu; } }
       paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity, m: st.paperM || null, mu, tier: (st.paperTier = tierOf(st)), led: st.paperL || null, attr: st.paperL ? attrOf(st.paperL, st.optRec) : null, mc: st.paperL ? Object.fromEntries(Object.entries(st.paperL).filter(([, g]) => g.cum?.length).map(([k, g]) => [k, g.cum])) : null, rec: st.optRec || null, bk: st.paperBk || null,
-        pos: (pos || []).slice(0, 30).map(p => ({ sym: p.symbol, avg: +p.avg_entry_price, px: +p.current_price, plp: +p.unrealized_plpc, opt: p.asset_class === "us_option" })) };
+        pos: (pos || []).slice(0, 30).map(p => ({ sym: p.symbol, avg: +p.avg_entry_price, px: +p.current_price, plp: +p.unrealized_plpc, opt: p.asset_class === "us_option" })),
+        risk: await paperRisk(st, pos, +acc.equity, today).catch(() => null) };
       if (st.paperWk?.wk !== weekKey(today)) st.paperWk = { wk: weekKey(today), eq: paper.equity };
     }
   }

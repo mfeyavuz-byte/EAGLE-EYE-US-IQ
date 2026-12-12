@@ -48,6 +48,8 @@ import { rankEdge, fmtSectors, weakQuality, SECTOR_ETF } from "./edge.mjs";
 import { newsSentiment, newsTag, headlineScore } from "./news.mjs";
 import { EVX, peadAt, parabAt, nfailAt, evxOk, fmtEvx } from "./evx.mjs";
 import { otopsi, fmtOto } from "./otopsi.mjs";
+import { KON, CELLS as KON_CELLS, konChoose } from "./kontrat.mjs";
+import { logRets, garch11, garchVol, effBets, fmtBets, RISK, fmtRisk } from "./quant.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
 import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips, PAPER_SRC } from "./optpaper.mjs";
 import { tuneAll, fmtTune, TUNE_FILE } from "./tune.mjs";
@@ -197,7 +199,7 @@ async function vixBwStep(st, today) {
     const o = await pickOpt(st, "VIX ters yapı", sym, "C", r, 20, 45, 30, today);
     list.push({ sym, S, stop: +(S - VIXBW.STOP_ATR * atr).toFixed(2), contract: o.txt, opt: o });
   }
-  if (list.length && await sendTG(fmtVixBw(c[n], v3[n], list, res, end), { panel: "fikir" })) {
+  if (list.length && await sendTG([fmtVixBw(c[n], v3[n], list, res, end), await betsLine(list.map(x => ({ sym: x.sym, dir: "C" }))).catch(() => null)].filter(Boolean).join("\n"), { panel: "fikir" })) {
     st.vbwSent = today;
     for (const x of list) await oi(st, { src: "VIX ters yapı", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: end ? "VIX ters yapı bitti → endeks CALL" : "VIX ters yapı (panik bölgesi) → endeks CALL", score: 1.2, d: today }, x.opt);
   }
@@ -223,7 +225,7 @@ async function evxStep(st, today, all) {
   const r0 = await riskFreeRate().catch(() => 0.04), C = EVX.CFG;
   for (const k of on) { const list = out[k].sort((x, y) => y.dv - x.dv).slice(0, EVX.MAX); if (!list.length) continue;
     for (const x of list) { const o = await pickOpt(st, `Olay ${k}`, x.sym, x.dir, r0, C[k].lo, C[k].hi, C[k].t, today); x.contract = o.txt; x.opt = o; }
-    if (await sendTG(fmtEvx(k, list, res), { panel: "fikir" }))
+    if (await sendTG([fmtEvx(k, list, res), await betsLine(list).catch(() => null)].filter(Boolean).join("\n"), { panel: "fikir" }))
       for (const x of list) await oi(st, { src: `Olay ${k}`, hz: "swing", sym: x.sym, dir: x.dir, contract: x.contract, S: x.S, target: null, stop: x.stop, why: { pead: "olay boşluğu sonrası sürüklenme", parab: "parabolik uzama kırılıyor", nfail: x.why }[k], score: 1.1, d: today }, x.opt); }
   console.log(`[Olay] ${on.map(k => `${k} ${out[k].length}`).join(" · ")}`);
 }
@@ -240,7 +242,7 @@ async function secStep(st, today) {
     const atr = r.slice(-14).reduce((a, b, k) => { const pc = r[r.length - 15 + k].close; return a + Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc)); }, 0) / 14, S = r[i].close;
     const o = await pickOpt(st, "Sektör lideri", s, "C", r0, 35, 60, 45, today); list.push({ sym: s, S, stop: +(S - 2 * atr).toFixed(2), contract: o.txt, opt: o }); }
   console.log(`[Sektör lideri] ilk 3: ${lead.map(x => x[0]).join(" ")} · süzgeçten geçen ${list.length}`);
-  if (list.length && await sendTG(fmtSec(list, sec), { panel: "fikir" }))
+  if (list.length && await sendTG([fmtSec(list, sec), await betsLine(list.map(x => ({ sym: x.sym, dir: "C" }))).catch(() => null)].filter(Boolean).join("\n"), { panel: "fikir" }))
     for (const x of list) await oi(st, { src: "Sektör lideri", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: "sektör lideri geri çekilmede", score: 1.2, d: today }, x.opt);
 }
 // ✅ KANIT KARNESİ (#79): günde bir hesap (site + başlık düşürme) · pazar günü haftalık Telegram özeti (karne)
@@ -306,9 +308,33 @@ async function optTxt(sym, dir, r, lo, hi, tgt, today = nyDate(), delta = 0.5) {
 }
 // Opsiyon fikrinin kontratı: ana (ATM, verilen vade) · karne daha iyisini gösterdiyse OTM (delta 0.3) ya da uzun vade (2×).
 // alt(k): diğer türler (gölge ölçüm için) · base: ana kontrat (tür değiştiyse)
+// 🧩 #87 etkin bağımsız bahis: fikirlerin 60g log getirileri (yön işaretli) → Ledoit-Wolf korelasyon → özdeğer · ≥ 3 fikirde satır
+async function betsLine(list) {
+  const M = {}; for (const x of list || []) { if (M[x.sym]) continue; const r = dailyCache.get(x.sym) || await fetchDaily(x.sym).catch(() => null); if (r?.length > RISK.LB + 1) M[x.sym] = new Map(r.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])); }
+  const ks = Object.keys(M); if (ks.length < RISK.MIN) return null;
+  const ds = [...M[ks[0]].keys()].filter(d => ks.every(k => M[k].has(d))).slice(-(RISK.LB + 1)); if (ds.length < RISK.LB) return null;
+  const dirs = Object.fromEntries((list || []).map(x => [x.sym, x.dir === "P" || x.dir === -1 ? -1 : 1]));
+  return fmtBets(effBets(Object.fromEntries(ks.map(k => [k, ds.map(d => M[k].get(d))])), dirs));
+}
+let KONF = { d: null, f: null };
+async function konFile(today) { if (KONF.d !== today) { const f = await loadFiles([KON.FILE]).catch(() => READ_FAILED); if (f !== READ_FAILED) KONF = { d: today, f: f[KON.FILE] || null }; } return KONF.f; }
+async function konCell(K, sym, dir, r, lo, hi, tgt, today, src, base) {
+  const rows = dailyCache.get(sym) || await fetchDaily(sym).catch(() => []), done = rows.filter(b => nyParts(new Date(b.ts)).date < today), c = done.map(b => b.close);
+  if (c.length < 260) return null; const lr = logRets(c.slice(-21)), m = lr.reduce((s, x) => s + x, 0) / lr.length, sigD = Math.sqrt(lr.reduce((s, x) => s + (x - m) ** 2, 0) / lr.length);
+  const gv = garchVol(garch11(logRets(c.slice(-751))), Math.max(5, Math.round(tgt / 2))), ivg = base?.iv > 0 && gv > 0 ? base.iv / gv : 0, cands = [];
+  if (K.use === "ev") for (const cell of KON_CELLS) { const [t, mm] = cell.split("·"), tm = KON.TM[t];
+    const v = cell === "taban·ATM" ? base : await optTxt(sym, dir, r, Math.max(2, Math.round(lo * tm)), Math.max(5, Math.round(hi * tm)), Math.max(4, Math.round(tgt * tm)), today, KON.DELTA[mm]).catch(() => null);
+    if (v?.prem > 0) cands.push({ cell, K: v.K, exp: v.exp, iv: v.iv, prem: v.prem }); }
+  const fam = src === "Dönüş" ? "reb" : /kırılım/i.test(src) ? "fb" : "all";
+  return konChoose(K, { dir, S: c.at(-1), sigD, ivg, cands, src: fam, today, r });
+}
 async function pickOpt(st, src, sym, dir, r, lo, hi, tgt, today) {
   const alt = k => (k === "OTM" ? optTxt(sym, dir, r, lo, hi, tgt, today, 0.3) : k === "ITM" ? optTxt(sym, dir, r, lo, hi, tgt, today, ZS.ITM_DELTA) : k === "kisa" ? optTxt(sym, dir, r, Math.max(2, Math.round(lo / 2)), Math.max(5, Math.round(hi / 2)), Math.max(4, Math.round(tgt / 2)), today, 0.5) : optTxt(sym, dir, r, lo * 2, hi * 2, tgt * 2, today, 0.5));
   const base = await optTxt(sym, dir, r, lo, hi, tgt, today);
+  // 🎯 #87 kontrat seçimi kanıtlandıysa (research/kontrat.mjs → abd_kontrat.json use) ana kontratı o yöntem seçer; taban " · ana" gölgesinde ölçülmeye devam eder
+  const K = await konFile(today), cell = K?.use ? await konCell(K, sym, dir, r, lo, hi, tgt, today, src, base).catch(() => null) : null;
+  if (cell && cell !== "taban·ATM") { const [t, m] = cell.split("·"), tm = KON.TM[t], v = await optTxt(sym, dir, r, Math.max(2, Math.round(lo * tm)), Math.max(5, Math.round(hi * tm)), Math.max(4, Math.round(tgt * tm)), today, KON.DELTA[m]).catch(() => null);
+    if (v?.txt) return { ...v, txt: `${v.txt} · 🎯 ${cell.replace("taban", "1×").replace("yarim", "½×").replace("cift", "2×")} (kanıtlı seçim)`, var: "kon", base, alt, soon: v.soon }; }
   // ♟ pahalı oynaklık (IV/HV ≥ 1.4) ve kural karnede canlıysa → daha derin ITM (vega payı küçük); değilse karnenin seçtiği tür
   const k = vrpHigh(base?.ivhv) && zsLiveOf(readMarket()).has("vrp") ? "ITM" : st.optVar?.[src];
   if (k) { const v = await alt(k).catch(() => null); if (v?.txt) return { ...v, var: k, base, alt, soon: v.soon }; }
@@ -1223,6 +1249,7 @@ async function handleCommands(st, ivStore, ctx) {
         await (async () => { if (!alpacaEnabled()) return "🔑 Alpaca anahtarı: ❌ tanımlı değil (GitHub → Settings → Secrets → ALPACA_KEY_ID + ALPACA_SECRET_KEY)";
           const acc = await paperAccount().catch(() => null);
           return `🔑 Alpaca anahtarı: ✅ tanımlı · paper hesap: ${acc ? `✅ okundu (sanal bakiye $${Math.round(+acc.equity).toLocaleString("en-US")})` : `⚠️ okunamadı (${String(paperState.lastErr || "?").slice(0, 60)})`} · otomatik paper işlem: ${paperEnabled() ? "açık" : "kapalı (PAPER_TRADE=1 değil)"}`; })(),
+        ...[fmtRisk(readMarket().paper?.risk)].filter(Boolean),   // 🧯 #87 paper kuyruk riski (gölge) — site paper kartı ile aynı
         `🧠 Yapay zekâ: ${!aiEnabled() ? "❌ ANTHROPIC_API_KEY tanımlı değil (yorum ve Model 10 seçimi nicel)" : `✅ anahtar var${aiState.lastOk ? ` · son başarı ${fmtTR(new Date(aiState.lastOk))}` : ""}${aiState.lastErr ? ` · ⚠️ son hata: ${aiState.lastErr}` : ""}`}${st.aim ? ` · Model 10: ${st.aim.by === "ai" ? "yapay zekâ seçimi" : `nicel${st.aim.aiErr ? ` (${st.aim.aiErr})` : ""}`}` : ""}`,
         "Kaynaklar: hisse canlı fiyat = Alpaca IEX · günlük mumlar = Alpaca SIP (15 dk gecikmeli; yoksa Yahoo) · opsiyon zinciri = Yahoo (~15 dk gecikmeli) · haber = Alpaca/Benzinga · Investing.com kullanılmaz.",
         (ps => `🔔 Telefon bildirimi: ${ps?.n ? `${ps.n} cihaz${ps.last ? ` · son gönderim ${fmtTR(new Date(ps.last.ts))} TR ${ps.last.res.map(x => (x.st >= 200 && x.st < 300 ? "✅" : `⚠️ ${x.st || "ağ"}${x.why ? " " + x.why : ""}`)).join(" ")}` : " · henüz gönderim yok"}` : "kayıtlı cihaz yok (sitede Backtest → 🔔 Bildirimleri aç → kodu /bildirim KOD)"}${process.env.NTFY_TOPIC ? " · ntfy açık" : ""}`)(pushStatus()),
@@ -1493,6 +1520,7 @@ export async function main() {
     let m = `🇺🇸 HİSSE SİNYALLERİ · SPY 60g ${sgn(spy.ret60)}%\n`;
     // Kesme YOK: liste zaten günlük kotayla sınırlı; uzun mesaj sendTG'de satır sınırından parçalanır.
     if (al.length) m += `\nAL (${al.length})\n` + al.map(fmtSignal).join("\n") + "\n";
+    { const bl = al.length >= RISK.MIN ? await betsLine(al.map(s => ({ sym: s.sym, dir: "C" }))).catch(() => null) : null; if (bl) m += bl + "\n"; }
     if (sat.length) m += `\nSAT (${sat.length})\n` + sat.map(fmtSignal).join("\n") + "\n";
     if (analyzed === 0) m += "\n⚠️ Hiçbir sembol analiz edilemedi — veri kaynağı sorunu olabilir.\n";
     if (held) m += `\n+${held} sinyal daha: /sinyaller\n`;

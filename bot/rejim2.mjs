@@ -6,6 +6,17 @@
 export const MAC = { OAS_ID: "BAMLH0A0HYM2", OAS_W: 20, OAS_UP: 0.5, OAS_DN: -0.3, OAS_HI: 5, COT_CODE: "13874A", COT_LAG: 3, COT_N: 156, COT_LO: 0.1, COT_HI: 0.9 };
 const UA = { "User-Agent": "Mozilla/5.0 (EagleEye research)" };
 const get = async (u, j = false) => { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error(`${r.status} ${u.slice(0, 60)}`); return j ? r.json() : r.text(); };
+import { fetchHistory } from "../data/yahoo.mjs";
+import { hmmObs, hmmFit, hmmFilter } from "./quant.mjs";
+// 🎲 HMM rejimi (#87): SPY [log getiri, log 10g oynaklık] · 3 durum · model YALNIZ 1994–2006'da öğrenilir (tüm ölçüm 2007+ → örneklem dışı) · ileri filtre
+//   etiket gün d için d'den ÖNCEKİ son kapanışın olasılığı ≥ HMM_P
+export const HMM = { FROM: "1993-02-01", FIT_TO: "2006-12-31", P: 0.6 };
+export async function hmmSeries() {
+  const r = (await fetchHistory("SPY", HMM.FROM).catch(() => [])).filter(b => b.close > 0); if (r.length < 3500) return [];
+  const ds = r.map(b => new Date(b.ts).toISOString().slice(0, 10)), O = hmmObs(r.map(b => b.close)), od = ds.slice(11);   // hmmObs: 1 getiri + 10 pencere kaydırır
+  const nFit = od.filter(d => d <= HMM.FIT_TO).length, M = hmmFit(O.slice(0, nFit)); if (!M) return [];
+  return hmmFilter(M, O).map((p, i) => ({ d: od[i], ...p }));
+}
 const addD = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 
 export const parseFredCsv = t => String(t || "").split("\n").slice(1).map(l => l.trim().split(",")).filter(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(+v) && v !== "").map(([d, v]) => ({ d, v: +v }));
@@ -50,12 +61,14 @@ export function macroTags(mac, d) {
   if (cot.length >= 52) { const v = cot.at(-1).v, r = cot.filter(x => x.v < v).length / (cot.length - 1);
     if (r <= MAC.COT_LO) out.push("cotkisa"); if (r >= MAC.COT_HI) out.push("cotuzun"); }
   if (mac?.ev?.has?.(d)) out.push("veri");
+  const hm = mac?.hmm?.length ? (() => { let lo = 0, hi = mac.hmm.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (mac.hmm[m].d < d) { k = m; lo = m + 1; } else hi = m - 1; } return k >= 0 ? mac.hmm[k] : null; })() : null;
+  if (hm) { if (hm.bear >= HMM.P) out.push("hmmayi"); else if (hm.chop >= HMM.P) out.push("hmmyatay"); else if (hm.bull >= HMM.P) out.push("hmmboga"); }
   return out;
 }
 // Araştırma + canlı yükleyici (kaynak düşerse o alan boş, etiket üretmez)
 export async function loadMacro(from = "2007-01-01", to = new Date().toISOString().slice(0, 10)) {
-  const [oas, cot, fomc] = await Promise.all([fredSeries(MAC.OAS_ID, from).catch(() => []), cotSeries(MAC.COT_CODE, from).catch(() => []), fomcDates(+from.slice(0, 4)).catch(() => [])]);
-  return { oas, cot, fomc, ev: new Set([...fomc, ...nfpDates(from, to)]), st: { oas: oas.length, cot: cot.length, fomc: fomc.length } };
+  const [oas, cot, fomc, hmm] = await Promise.all([fredSeries(MAC.OAS_ID, from).catch(() => []), cotSeries(MAC.COT_CODE, from).catch(() => []), fomcDates(+from.slice(0, 4)).catch(() => []), hmmSeries().catch(() => [])]);
+  return { oas, cot, fomc, hmm, ev: new Set([...fomc, ...nfpDates(from, to)]), st: { oas: oas.length, cot: cot.length, fomc: fomc.length, hmm: hmm.length } };
 }
 // Kalshi ℹ satırı: en yakın Fed kararı (tutma/indirim/artırım olasılıkları) + resesyon
 const pr = m => { const v = m?.last_price_dollars != null ? +m.last_price_dollars * 100 : m?.last_price ?? (m?.yes_bid != null && m?.yes_ask != null ? (m.yes_bid + m.yes_ask) / 2 : null); return Number.isFinite(v) ? Math.round(v) : null; };

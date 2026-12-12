@@ -1376,7 +1376,7 @@
    "durum": "acik",
    "kabul": 5,
    "commits": [
-    "bu"
+    "4b4e349"
    ],
    "test": [
     "ileriye bakma kesme testi",
@@ -1384,6 +1384,27 @@
     "#86 kayıp otopsisi",
     "#86 meta-etiket",
     "#86 makro veri"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 87,
+   "t": "2026-12-12",
+   "ozet": "Kontrat seçimi EV motoru + IV/GARCH ölçümü; HMM rejim; portföy ES gölgesi; kanıt karnesi şans eşiği; etkin bağımsız bahis (PCA); Bayes kazanma olasılığı → Kelly alt sınırı",
+   "durum": "acik",
+   "kabul": 6,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "#87 GARCH",
+    "#87 Ledoit-Wolf",
+    "#87 VaR/ES",
+    "#87 HMM",
+    "#87 Bayes",
+    "#87 kontrat",
+    "#87 devre kesici"
    ],
    "canli": [],
    "eksik": []

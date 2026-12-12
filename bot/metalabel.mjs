@@ -28,21 +28,21 @@ export function metaSplit(done, keys, split) {
   const top = keys.map((k, j) => [k, fit.w[j]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6);
   return { ok, ...M, thr: +thr.toFixed(4), split, ntr: tr.length, nte: te.length, y: +(y ?? 0).toFixed(4), n: +(n ?? 0).toFixed(4), ny: rows.filter(r => r.tag).length, pl: g.pl, p: g.p, d: g.d, t3: g.t3, top };
 }
-// Devre kesici gölgesi: işlemler giriş tarihine göre · her işlem hesabın SIZE'ı · kapanış günü hesap getirisi = Σ ağırlık × SIZE × getiri
+// Devre kesici gölgesi (#87 düzeltme: bileşik hesap, ileriye bakmadan): giriş günü d'de yalnız d'den ÖNCE kapanmış işlemler bilinir.
+//   seri = ardışık kayıp (kapanış sırasıyla) ≥ N → sonraki K giriş yarı boyut · kapanış günü hesap getirisi ≤ DAY → ertesi gün giriş yok
+//   gün getirisi = Σ ağırlık × SIZE × getiri / max(1, kapanan × SIZE) (hesap 1/SIZE eşit yuva; aynı gün çok kapanış → ortalama) · eq bileşik
 export const CB = { N: 4, K: 10, W: 0.5, SIZE: 0.1, DAY: -0.03 };
 export function cbShadow(trades, o = CB) {
-  const T = [...trades].filter(x => x.ret != null && x.end).sort((a, b) => a.d.localeCompare(b.d) || a.end.localeCompare(b.end));
-  const run = useCb => { let streak = 0, half = 0, eq = 0, pk = 0, dd = 0; const day = new Map(), block = new Set(), wOf = new Map();
-    for (const x of T) {
-      if (useCb && block.has(x.d)) { wOf.set(x, 0); continue; }
-      const w = useCb && half > 0 ? o.W : 1; if (half > 0) half--; wOf.set(x, w);
-      streak = x.ret > 0 ? 0 : streak + 1; if (useCb && streak >= o.N) { half = o.K; streak = 0; }
-      day.set(x.end, (day.get(x.end) || 0) + w * o.SIZE * x.ret);
-      if (useCb && day.get(x.end) <= o.DAY) { const nx = new Date(Date.parse(x.end) + 864e5).toISOString().slice(0, 10); block.add(nx); }
-    }
-    for (const [, v] of [...day].sort((a, b) => a[0].localeCompare(b[0]))) { eq += v; pk = Math.max(pk, eq); dd = Math.min(dd, eq - pk); }
-    const taken = [...wOf.values()].filter(w => w > 0).length;
-    return { tot: +eq.toFixed(4), dd: +dd.toFixed(4), n: taken, skip: T.length - taken, mar: dd < 0 ? +(eq / -dd).toFixed(2) : null };
+  const T = [...trades].filter(x => Number.isFinite(x.ret) && x.end && x.d).sort((a, b) => a.d.localeCompare(b.d));
+  const run = useCb => { const E = T.map(x => ({ x, w: null })), byEnd = [...E].sort((a, b) => a.x.end.localeCompare(b.x.end)); let k = 0, streak = 0, half = 0; const block = new Set(), dayR = new Map();
+    const close = d => { while (k < byEnd.length && byEnd[k].x.end < d) { const e = byEnd[k++]; if (!(e.w > 0)) continue; streak = e.x.ret > 0 ? 0 : streak + 1; if (useCb && streak >= o.N) { half = o.K; streak = 0; }
+      const a = dayR.get(e.x.end) || { s: 0, n: 0 }; a.s += e.w * o.SIZE * e.x.ret; a.n++; dayR.set(e.x.end, a);
+      if (useCb && byEnd[k]?.x.end !== e.x.end && a.s / Math.max(1, a.n * o.SIZE) <= o.DAY) block.add(new Date(Date.parse(e.x.end) + 864e5).toISOString().slice(0, 10)); } };
+    for (const e of E) { close(e.x.d); if (useCb && block.has(e.x.d)) { e.w = 0; continue; } e.w = useCb && half > 0 ? o.W : 1; if (half > 0) half--; }
+    close("9999"); let eq = 1, pk = 1, dd = 0;
+    for (const [, a] of [...dayR].sort((p, q) => p[0].localeCompare(q[0]))) { eq *= Math.max(0, 1 + a.s / Math.max(1, a.n * o.SIZE)); pk = Math.max(pk, eq); dd = Math.min(dd, eq / pk - 1); }
+    const taken = E.filter(e => e.w > 0).length;
+    return { tot: +(eq - 1).toFixed(4), dd: +dd.toFixed(4), n: taken, skip: T.length - taken, mar: dd < 0 ? +((eq - 1) / -dd).toFixed(2) : null };
   };
   return { base: run(false), cb: run(true), n: T.length };
 }

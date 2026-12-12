@@ -50,4 +50,4 @@ test("kanıt karnesi paper: tüm karne kaynakları sanal hesaba alır (kullanıc
   for (const s of ["Dönüş", "Tutuş", "Formasyon EW2", "Hisse AL", "Sahte kırılım"]) assert.equal(paperOkSrc(s), true);
 });
 
-test("kanıt karnesi sürümü: beklenti değişince aynı gün yeniden hesaplanır", () => { assert.equal(KANIT.V, 3); assert.equal(KANIT.ROWS.find(r => r.k === "donus").E, 0.0039); });
+test("kanıt karnesi sürümü: beklenti değişince aynı gün yeniden hesaplanır", () => { assert.equal(KANIT.V, 4); assert.equal(KANIT.ROWS.find(r => r.k === "donus").E, 0.0039); });

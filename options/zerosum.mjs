@@ -17,6 +17,7 @@
 // ve sıralamada geri iter ("temkinli ol ama kaldırma"). Yalnız spread kuralı kesintidir → baştan canlı ve fikri eler.
 // YALNIZ ALIM: hiçbir kural opsiyon satışı / yazma / spread kurma önermez.
 
+import { winPost } from "../bot/quant.mjs";
 import { gate, gateOk, circOf, GATE, trialNote, bhSet, pTxt } from "../bot/gate.mjs";
 export const ZS = {
   VRP_HI: 1.4, ITM_DELTA: 0.7,
@@ -113,7 +114,7 @@ export function chainStats(ch, S, now = Date.now()) {
 // 8 · kesirli Kelly: f* = p − (1 − p) / b (b = ort. kazanç / ort. kayıp) × ¼, en çok %5 · az örnekte null
 export function kellyFrac({ n = 0, win = null, aw = null, al = null } = {}) {
   if (n < ZS.KELLY_MIN_N || num(win) == null || !(aw > 0) || !(Math.abs(al) > 0)) return null;
-  const b = aw / Math.abs(al), f = win - (1 - win) / b;
+  const p = winPost(Math.round(win * n), n)?.lo ?? win, b = aw / Math.abs(al), f = p - (1 - p) / b;   // #87 Bayes: ham isabet değil, Beta sonrası ALT çeyrek (az örnekte şişmez)
   return +Math.max(0, Math.min(ZS.KELLY_MAX, f * ZS.KELLY_F)).toFixed(3);
 }
 
