@@ -44,6 +44,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|mcp__plugin_context-mode_context-mode__ctx_(execute|execute_file|batch|batch_execute)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dis-kod.mjs\"",
+            "timeout": 5
+          }
+        ]
       }
     ]
   }
