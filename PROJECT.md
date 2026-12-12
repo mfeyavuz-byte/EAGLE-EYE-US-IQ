@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-13** — karar panosu + test raporları market'te
 - **2026-12-12** — araştırma gist'i site gist'inden farklı → rapor 404 idi; kanitStep saatte bir market.btr
 - **2026-12-12** — kullanıcı: test mesajları Telegram'a gelmesin, Backtest'e mutlaka yazılsın · 21 araştırma iş akışı · hata alarmı Telegram'da kalır
 - **2026-12-12** — eski çıktı örtüşen binlerce işlemi %10'ar sayıp +%114 milyar basıyordu; ağırlık = min(%10, 1/açık işlem)

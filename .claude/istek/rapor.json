@@ -1,5 +1,5 @@
 {
- "d": "2026-12-12",
+ "d": "2026-12-13",
  "items": [
   {
    "id": 1,
@@ -1413,11 +1413,12 @@
    "id": 88,
    "t": "2026-12-12",
    "ozet": "Parabolik PUT geniş ölçüm · haber verisi onarımı + yeniden ölçüm · kontrat sonucu · Fama-French alfa · tek karar panosu · qtmath yerel çapraz kontrol",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 5,
    "commits": [
     "d117135",
-    "3a8d035"
+    "3a8d035",
+    "bu"
    ],
    "test": [
     "#88 Fama-French",
@@ -1460,11 +1461,11 @@
    "id": 91,
    "t": "2026-12-12",
    "ozet": "Araştırma/test sonuç mesajları Telegram'a gitmesin, yalnız sitede Backtest'e yazılsın",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "088c76d",
-    "bu"
+    "531a597",
+    "088c76d"
    ],
    "test": [
     "#91"
