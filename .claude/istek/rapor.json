@@ -1269,11 +1269,26 @@
    "durum": "acik",
    "kabul": 5,
    "commits": [
-    "a165a0e",
-    "bu"
+    "0628eec",
+    "a165a0e"
    ],
    "test": [
     "kanıt karnesi"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 80,
+   "t": "2026-12-12",
+   "ozet": "Swing/zirve koruma promptu (Gemini, 2 video): çelişen/paralel/yeni ayrımı + yenileri ölç (QQQ EMA kapısı, ATR50 katı, ADR, hacim kuruma/patlama, %25+%25 BE + EMA8/21 iz)",
+   "durum": "acik",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "swing zirve"
    ],
    "canli": [],
    "eksik": []

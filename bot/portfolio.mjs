@@ -136,9 +136,9 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   if (st.vkBf?.dist?.best) VK.DIST_N = st.vkBf.dist.best;                    // dağıtım günü eşiği geriye dönük ölçümden (5/6/7)
   if (st.tbDay !== today) {                                                   // trade portföyü + opsiyon karnesi: günde 1 sonuçlandır
     const rowsOf = async s => dailyCache.get(s) || await fetchDaily(s).catch(() => null);
-    const spyR = await rowsOf("SPY"), vixR = await rowsOf("^VIX");
+    const spyR = await rowsOf("SPY"), vixR = await rowsOf("^VIX"), qqqR = await rowsOf("QQQ");
     for (const t of (st.tradeBook || []).filter(x => !x.res)) { const r = await rowsOf(t.sym); if (!r) continue;
-      if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR, vixR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
+      if (t.vt && !t.vb && upTo(r, t.d) >= 0) { t.vt = [...new Set([...t.vt, ...vkBarTags(t, r, spyR, vixR, qqqR)])]; t.vb = 1; }     // girişin kapanışına kadarki veriyle (ileriye bakmaz)
       if (settleTrade(t, r, today) && t.res && t.res !== "YOK" && t.vt) { t.ret3 = scaleOut(t, r); t.ret4 = trailOut(t, r); t.ret5 = haTrail(t, r); } }   // gölgeler: kademeli kâr (ret3) · ATR iz süren stop (ret4) — ret2 tradebook'un ölçülen çıkışıdır
     for (const o of (st.optKarne || []).filter(x => !x.res)) { const r = await rowsOf(o.sym); if (r) settleOpt(o, r, today); }
     if (st.rretMig !== 1) { for (const o of st.optKarne || []) if (o.res) { const late = o.rret != null && o.ret !== o.rret && !o.rk;   // 🎯 BİR KEZ: sonraki günün zincirinden yazılmış 'gerçek' değer geçersiz · vadede kapananlar kesin içsel değerle

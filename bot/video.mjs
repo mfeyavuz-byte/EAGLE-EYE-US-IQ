@@ -8,8 +8,9 @@ import { tmpdir } from "node:os";
 import { gate, gateOk, circOf, GATE, trialNote, pairBoot, pbTxt, bhSet, pTxt } from "./gate.mjs";
 
 export const VK = { EXT_ATR: 7, RELOCK_D: 5, GAP: -0.05, GAP_D: 3, EARN_BD: 2, DIST_W: 25, DIST_N: 5, DIST_MIN: -0.002, FTD: 0.0125,
-  RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3 };
-export const VKBF_V = 10;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
+  RS_MIN: 80, SEC_TOP: 3, TRAIL_ATR: 3, PX: 3, MCAP_B: 0.3, ADR: 0.02, VOL10: 5e5, LIVE_N: 20, LIVE_GAP: 0.005, RR: 3, ER_N: 20, ER_MIN: 0.3,
+  QQ_CHOP: 4, QQ_CHOP_W: 20, LOD_X: 0.5, DRY: 0.7, POP: 1.5, SW_T1: 0.05, SW_T2: 0.11 };   // 🧭 #80 swing/zirve koruma (Gemini promptu, 2 video) — önce ölç
+export const VKBF_V = 11;   // geriye dönük sonuç biçimi: 2 = pl/t3 · 3 = eşli bootstrap + rr3/verim · 4 = dönem detayı (d) (eskiyse checksetups yeniden koşturur, canlı saatte bir yeniler)
 export const VK_RULES = {
   uzama: "Uzama (50g ort. + 7 ATR)", yenigiris: "Stop sonrası yeniden giriş (5 gün)", gapdown: "Sert gap down sonrası 3 gün",
   bilonce: "Bilançoya ≤ 2 iş günü", dagitim: "Dağıtım günü rejimi (25 günde ≥ 5)", pmi: "Yeni siparişler düşüşte",
@@ -18,9 +19,11 @@ export const VK_RULES = {
   onay2: "Kırılım 2 kapanışla onaylı (20g tepe)", stoch20: "Yavaş Stokastik 20 üstüne döndü (destekte)",
   yatay: "Yatay piyasa (SMA200 eğimi < %1 / 20 gün)", korku: "Korku dönüşü (VIX zirvesinden −%15)",
   rr3: "R:R ≥ 3 (hedef / stop mesafesi)", verim: "Verimlilik oranı ≥ 0,3 (20 gün, Kaufman)",
-  macd: "MACD 12/26/9 yukarı kesişim (≤ 3 gün)", alt200: "Fiyat EMA200 altında", emadiz: "EMA 50 > 100 > 200 dizilimi", rsidiv: "RSI pozitif uyumsuzluk (≤ 5 gün)",   // 📐 çoklu piyasa spesifikasyonu (12-12) — önce ölç   // BIST'ten (RR3 + SKOR_ER) — önce ölç
+  macd: "MACD 12/26/9 yukarı kesişim (≤ 3 gün)", alt200: "Fiyat EMA200 altında", emadiz: "EMA 50 > 100 > 200 dizilimi", rsidiv: "RSI pozitif uyumsuzluk (≤ 5 gün)",
+  qqqbull: "QQQ boğa (EMA 8/21/50 üstü)", qqqayi: "QQQ ayı (EMA 21 ve 50 altı)", qqqchop: "QQQ testere (20 günde ≥ 4 EMA21 kesişimi)",   // 🧭 #80
+  lodx: "Gün dibinden ≥ 0,5 ATR yukarıda (geç giriş)", kuruma: "Geri çekilmede hacim kuruması", patlama: "Kırılımda hacim patlaması",   // 📐 çoklu piyasa spesifikasyonu (12-12) — önce ölç   // BIST'ten (RR3 + SKOR_ER) — önce ölç
 };
-export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay", "alt200"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
+export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay", "alt200", "qqqayi", "qqqchop", "lodx"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);
 const dayOf = ts => new Date(ts).toISOString().slice(0, 10);
@@ -103,7 +106,7 @@ export function fearTurn(v, i) {
 }
 // GÖLGE ÇIKIŞLAR (25 iş günü ufkunda, giriş stopu aynı): r3 hedef 3R · gs giriş günü yukarı boşluksa stop = o günün dibi ·
 // mh +1R görüldükten sonra MACD histogramı pozitif tepeden 2 gün üst üste düşerse kapanışta çık. Ufuk dolmadıysa null.
-export const SX = { H: 25, KEYS: ["r3", "gs", "mh"] };
+export const SX = { H: 25, KEYS: ["r3", "gs", "mh", "sw8", "sw21"] };   // sw8/sw21 (#80): +%5'te %25 sat + stop girişe · +%11'de %25 daha · kalan EMA8 / EMA21 altı GÜNLÜK KAPANIŞTA
 export function shadowExits(t, rows) {
   if (t.dir === "P" || !(t.entry > 0) || !(t.stop > 0) || t.stop >= t.entry) return null;
   const i0 = upTo(rows, t.d), jH = i0 + SX.H; if (i0 < 35 || jH >= rows.length) return null;
@@ -113,7 +116,14 @@ export function shadowExits(t, rows) {
     return rows[jH].close / E - 1; };
   const c = rows.slice(0, jH + 1).map(b => b.close), e12 = emaArr(c, 12), e26 = emaArr(c, 26), ln = e12.map((x, k) => x - e26[k]), sg = emaArr(ln, 9), h = ln.map((x, k) => x - sg[k]);
   const g = rows[i0].open > rows[i0 - 1].high ? rows[i0].low : null; let up = false;
-  return { r3: f(run(t.stop, E + 3 * R)), gs: g != null && g > t.stop && g < E ? f(run(g, tg)) : null,
+  const sw = n => { const e = emaArr(c, n); let left = 1, got = 0, st = t.stop, k = 0;   // kademeli: %25 + %25 + iz
+    for (let j = i0 + 1; j <= jH && left > 0; j++) { const b = rows[j];
+      if (b.low <= st) { got += left * (Math.min(b.open, st) / E - 1); left = 0; break; }
+      if (k === 0 && b.high >= E * (1 + VK.SW_T1)) { got += 0.25 * VK.SW_T1; left -= 0.25; st = E; k = 1; }
+      if (k === 1 && b.high >= E * (1 + VK.SW_T2)) { got += 0.25 * VK.SW_T2; left -= 0.25; k = 2; }
+      if (b.close < e[j]) { got += left * (b.close / E - 1); left = 0; } }
+    return left > 0 ? got + left * (rows[jH].close / E - 1) : got; };
+  return { sw8: f(sw(8)), sw21: f(sw(21)), r3: f(run(t.stop, E + 3 * R)), gs: g != null && g > t.stop && g < E ? f(run(g, tg)) : null,
     mh: f(run(t.stop, tg, j => { if (rows[j].high >= E + R) up = true; return up && h[j] < h[j - 1] && h[j - 1] < h[j - 2] && h[j - 2] > 0; })) };
 }
 // GÜVEN KALİBRASYONU (Sosnoff büyük sayılar): motor güveni dilimlere → gerçekleşen isabet / ortalama · güven arttıkça sonuç iyileşmiyorsa puan yanıltıyor
@@ -267,7 +277,7 @@ export function vkEntryTags(t, ctx = {}) {
   return out;
 }
 // Mum etiketleri (girişin kapanışına kadar olan veriyle — ileriye bakmaz)
-export function vkBarTags(t, rows, spy, vix = null) {
+export function vkBarTags(t, rows, spy, vix = null, qqq = null) {
   if (t.dir === "P") return [];
   const i = upTo(rows, t.d); if (i < 60) return [];
   const out = [];
@@ -285,8 +295,32 @@ export function vkBarTags(t, rows, spy, vix = null) {
   if (macdUp(rows, i)) out.push("macd");
   { const m = maStack(rows, i); if (m?.below) out.push("alt200"); if (m?.stack) out.push("emadiz"); }
   if (rsiDiv(rows, i)) out.push("rsidiv");
+  if (qqq?.length) { const g = mktGate(qqq, upTo(qqq, t.d)); if (g) out.push({ bull: "qqqbull", bear: "qqqayi", chop: "qqqchop" }[g]); }
+  if (lodFar(rows, i)) out.push("lodx");
+  if (volDry(rows, i)) out.push("kuruma");
+  if (volPop(rows, i)) out.push("patlama");
   return out;
 }
+// 🧭 #80 SWING / ZİRVE KORUMA (günlük mum, yalnız i'ye kadar veri)
+// Piyasa kapısı (QQQ): son 20 günde EMA21 ≥ 4 kez kesildiyse testere · kapanış EMA 8/21/50 üstü boğa · EMA 21 ve 50 altı ayı · arası null
+export function mktGate(q, i) {
+  if (!q?.length || i < 60) return null;
+  const c = q.slice(Math.max(0, i - 300), i + 1).map(b => b.close), n = c.length - 1, e8 = emaArr(c, 8), e21 = emaArr(c, 21), e50 = emaArr(c, 50);
+  let x = 0; for (let j = n - VK.QQ_CHOP_W + 1; j <= n; j++) if ((c[j] > e21[j]) !== (c[j - 1] > e21[j - 1])) x++;
+  if (x >= VK.QQ_CHOP) return "chop";
+  if (c[n] > e8[n] && c[n] > e21[n] && c[n] > e50[n]) return "bull";
+  if (c[n] < e21[n] && c[n] < e50[n]) return "bear";
+  return null;
+}
+// LOD uzaklığı: kapanış gün dibinden ≥ 0,5 ATR14 yukarıda → hareketin çoğu olmuş (geç giriş)
+export function lodFar(r, i) { if (i < 15) return false; const a = atrArr(r.slice(Math.max(0, i - 60), i + 1), 14).at(-1); return a > 0 && (r[i].close - r[i].low) / a >= VK.LOD_X; }
+const vAvg = (r, a, b) => { let s = 0, n = 0; for (let k = Math.max(0, a); k <= b; k++) { s += r[k].volume || 0; n++; } return n ? s / n : 0; };
+// hacim kuruması: kırılım öncesi 5 gün ortalama hacmi 50 gün ortalamasının %70'i altında ve fiyat 20 gün tepesinin altında (geri çekilme)
+export function volDry(r, i) { if (i < 60) return false; const v5 = vAvg(r, i - 5, i - 1), v50 = vAvg(r, i - 55, i - 6), hh = Math.max(...r.slice(i - 20, i).map(b => b.high));
+  return v50 > 0 && v5 < VK.DRY * v50 && r[i - 1].close < hh; }
+// hacim patlaması: bugünkü hacim dünün ≥ 1,5 katı ve 50 gün ortalamasının üstünde + kapanış önceki 10 gün tepesinin üstünde (kırılım)
+export function volPop(r, i) { if (i < 55) return false; const v = r[i].volume || 0, hh = Math.max(...r.slice(i - 10, i).map(b => b.high));
+  return v >= VK.POP * (r[i - 1].volume || Infinity) && v > vAvg(r, i - 50, i - 1) && r[i].close > hh; }
 // 📐 SPEC (12-12) — günlük mumda, yalnız i'ye kadar veri
 const rsiOf = (c, n = 14) => { const o = new Array(c.length).fill(null); let g = 0, l = 0;
   for (let k = 1; k < c.length; k++) { const d = c[k] - c[k - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
@@ -411,7 +445,7 @@ export function fmtVkKarne(K, live = new Set(), M = null) {
   K?.tr ? `🪜 ATR iz süren stop (3 ATR, gölge): ${K.tr.n} fikir · mevcut çıkış ${p(K.tr.base)} ↔ iz süren ${p(K.tr.alt)}${pbTxt(K.tr.pb, p)}` : null,
   ...[["bf", "geriye dönük"], ["lv", "canlı"]].map(([k, l]) => { const a = M?.calib?.[k]?.filter(x => x.n); return a?.length ? `🎚️ Güven kalibrasyonu (${l}): ${a.map(x => `${x.lo}–${Math.min(100, x.hi - 1)} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" | ")}` : null; }),
   M?.elen?.by && Object.keys(M.elen.by).length ? `📓 Elenen opsiyon fikirleri (dayanak yönünde, 90 gün): ${Object.entries(M.elen.by).map(([k, x]) => `${k} ${x.n} · %${Math.round(x.win * 100)} · ${p(x.avg)}`).join(" · ")}` : null,
-  ...[["r3", "🎯 3R hedef"], ["gs", "🕳️ Gap dibi stop"], ["mh", "📉 MACD zayıflama çıkışı"]].map(([k, l]) => (K?.sx?.[k] ? `${l} (gölge): ${K.sx[k].n} fikir · mevcut ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}${pbTxt(K.sx[k].pb, p)}` : null)),
+  ...[["r3", "🎯 3R hedef"], ["gs", "🕳️ Gap dibi stop"], ["mh", "📉 MACD zayıflama çıkışı"], ["sw8", "🪜 %25+%25 başabaş + EMA8 izi"], ["sw21", "🪜 %25+%25 başabaş + EMA21 izi"]].map(([k, l]) => (K?.sx?.[k] ? `${l} (gölge): ${K.sx[k].n} fikir · mevcut ${p(K.sx[k].base)} ↔ ${p(K.sx[k].alt)}${pbTxt(K.sx[k].pb, p)}` : null)),
   K?.reg ? `📉 SPY dağıtım günü (25 gün): ${K.reg.dist}${K.reg.ftd ? " · takip günü geldi" : ""}${K.reg.off ? (live.has("dagitim") ? " · temkin" : " · eşik üstü (ℹ ölçümde kenar yok — karara girmez)") : ""}` : null,
   "✅ canlı (not düşer, fikir silinmez) · ℹ️ ölçülüyor (≥ 20 + 20 sonuç, ≥ 0.5 puan fark, plasebo %95 üstü, 3 dönemde aynı yön, çoklu deneme düzeltmesi) · p ✓ = düzeltmeyi geçti · dönem ✓✗✓ = üç zaman diliminde beklenen yön tuttu mu · 🧩 ✓ bileşen kanıtlı katkı · ↕ ters katkı · ↕ beklenenin tersi = canlıya girmez, ters kurala çevrilmez · yalnız ALIM"].filter(Boolean).join("\n");
 }

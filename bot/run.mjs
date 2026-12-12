@@ -1407,7 +1407,7 @@ export async function main() {
     }
     { const M = readMarket(), live = new Set(M.vk?.live || []) /* yayındaki canlı = kanıt + onay */, earn = {}; for (const [d, l] of Object.entries(M.cal?.earn || {})) for (const x of l || []) if (x?.sym && !(earn[x.sym] <= d)) earn[x.sym] = d;
       if (live.size) for (const s of fresh.filter(z => z.signal === "AL")) {       // 🎬 yalnız karnede kanıtlanmış video kuralları not düşer (fikir silinmez)
-        const t = { sym: s.sym, d: today, entry: s.price }, tags = [...vkEntryTags(t, { book: st.tradeBook, earn, rs: readRS(), ordersDown: M.orders?.down }), ...vkBarTags(t, dailyCache.get(s.sym) || [], dailyCache.get("SPY") || [])];
+        const t = { sym: s.sym, d: today, entry: s.price }, tags = [...vkEntryTags(t, { book: st.tradeBook, earn, rs: readRS(), ordersDown: M.orders?.down }), ...vkBarTags(t, dailyCache.get(s.sym) || [], dailyCache.get("SPY") || [], null, dailyCache.get("QQQ") || null)];
         const n = vkNote(tags, live); if (n) s.vkN = n; } }
     for (const s of fresh) { const w = secWarn(s, UNI.meta?.[s.sym]?.sec); if (w) s.vkN = s.vkN ? `${s.vkN} · ${w}` : w; }   // ⚠ kenar haritası: 3 dönem SPY'ın gerisinde (kullanıcı: yalnız uyarı)
     const al = fresh.filter(s => s.signal === "AL"), sat = fresh.filter(s => s.signal === "SAT");

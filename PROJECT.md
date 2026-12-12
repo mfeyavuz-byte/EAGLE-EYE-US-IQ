@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — 6 yeni VK etiketi + sw8/sw21 gölge çıkış · VKBF_V 11 (2017+ yeniden ölçüm) · site v92
 - **2026-12-12** — bot/kanit.mjs (5 satır, ≥30 sonuçta karar) · pazar Telegram özeti · haftalık dönüş ölçümü düşerse ℹ · istek.mjs not
 - **2026-12-12** — Formasyon kontratı ℹ bilgi satırında · paper alımı yalnız Dönüş/Tutuş · research/optreal + rebuild iş akışları
 - **2026-12-12** — Hisse AL BT ✅/diğer ℹ · dönüş+tutuş kanıtlı · sahte kırılım mesajı (site v90) · boşluk dolumu Alpaca yedeği
