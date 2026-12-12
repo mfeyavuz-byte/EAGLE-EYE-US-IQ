@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — Formasyon kontratı ℹ bilgi satırında · paper alımı yalnız Dönüş/Tutuş · research/optreal + rebuild iş akışları
 - **2026-12-12** — Hisse AL BT ✅/diğer ℹ · dönüş+tutuş kanıtlı · sahte kırılım mesajı (site v90) · boşluk dolumu Alpaca yedeği
 - **2026-12-12** — 2017+ verisi uyarıyı desteklemedi · başlık metinleri 2017
 - **2026-12-12** — stockBarsRange (429 beklemeli) · dtspec yıl parçaları

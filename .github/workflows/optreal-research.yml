@@ -1,0 +1,28 @@
+name: Gerçek opsiyon ölçümü (dönüş CALL + sahte kırılım PUT)
+
+# #79: kanıtlı hisse sinyallerinin opsiyonu gerçek Alpaca fiyatıyla kârlı mı — rastgele gün kontrolü + kapı. Yalnız rapor.
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "Likit hisse sayısı"
+        default: "150"
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          OR_N: ${{ inputs.n || '150' }}
+        run: |
+          set -o pipefail
+          node research/optreal.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

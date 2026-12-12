@@ -1254,10 +1254,25 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "bu"
+    "f6e055e"
    ],
    "test": [
     "2017 uygulama"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 79,
+   "t": "2026-12-12",
+   "ozet": "Öneri seti 12-12 (1–10): formasyon opsiyonu ℹ, gerçek opsiyon ölçümü, PIT üyelik, Hisse AL yeniden kurulum, kanıt karnesi, paper kanıtlı, aylık ölçüm, defter aracı",
+   "durum": "acik",
+   "kabul": 5,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "kanıt karnesi"
    ],
    "canli": [],
    "eksik": []

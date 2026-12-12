@@ -35,3 +35,19 @@ test("2017 spec gün içi: 5 dk kova, HA/MACD, giriş ve iki çıkış (R)", () 
   const s = sg.find(x => x.dir === 1 && x.j > 200), e = exits(m1, s.j, 1, s.stop, I1);
   assert.ok(e.fx === 3 || e.fx > 0); assert.ok(e.dy > 0); assert.equal(exits(m1, s.j, 1, m1[s.j].open + 1, I1), null);
 });
+
+import { friNear, optRet, exitDay } from "../research/optreal.mjs";
+test("kanıt karnesi gerçek opsiyon ölçümü: vade seçimi, maliyetli getiri, dayanak çıkışı", () => {
+  assert.deepEqual(friNear("2025-03-03", 10, 30, 18).slice(0, 2), ["2025-03-21", "2025-03-14"]);
+  assert.ok(Math.abs(optRet(1, 1) + 0.0296) < 0.001); assert.equal(optRet(0, 1), null);
+  const r = [100, 100, 99, 103, 98].map((c, i) => ({ ts: i, open: c, high: c + 0.5, low: c - 0.5, close: c }));
+  assert.equal(exitDay(r, 1, "C", 95, 103.2, 10), 3); assert.equal(exitDay(r, 1, "P", 102.8, null, 10), 3); assert.equal(exitDay(r, 1, "C", 98.6, null, 2), 2);
+});
+
+import { parsePit, memberAt, qAt } from "../research/rebuild.mjs";
+test("kanıt karnesi o gün S&P üyeliği: liste, nokta-zaman üyelik, eşik", () => {
+  const M = parsePit("ticker,start_date,end_date\nAAA,2000-01-01,\nBRK.B,2010-02-16,\nOLD,2005-01-01,2016-05-01\nGONE,2012-01-01,2019-06-30\n", "2017-01-01");
+  assert.ok(!M.has("OLD") && M.has("BRK-B"));
+  assert.equal(memberAt(M, "GONE", "2018-01-02"), true); assert.equal(memberAt(M, "GONE", "2020-01-02"), false); assert.equal(memberAt(M, "AAA", "2026-01-02"), true);
+  assert.equal(qAt([1, 2, 3, 4, 5], 0.8), 5); assert.equal(qAt([], 0.8), Infinity);
+});

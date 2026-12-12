@@ -238,7 +238,7 @@ const pc = x => `${x >= 0 ? "+" : "−"}%${Math.abs(x * 100).toFixed(1)}`;
 export function fmtTa(list) {
   if (!list?.length) return null;
   return ["📐 TEKNİK FORMASYONLAR", ...list.map(x => `${x.dir === "C" ? "🟢" : "🔴"} ${x.sym} ${x.dir === "C" ? "CALL" : "PUT"} AL — ${TA_LABEL[x.name][x.dir]}${TF_LABEL[x.a?.tf] || ""}\n` +
-    `   Giriş ~${f2(x.S)} · Hedef ${f2(x.target)} · Stop ${f2(x.stop)}${x.contract ? ` · ${x.contract}` : ""}` +
+    `   Giriş ~${f2(x.S)} · Hedef ${f2(x.target)} · Stop ${f2(x.stop)}${x.contract ? `\n   Opsiyon ℹ bilgi (gerçek fiyatla ölçümde zararda, hisse fikri geçerli): ${x.contract}` : ""}` +
     (x.warn !== undefined ? `\n   ⚠️ temkin: piyasa risk kapalı${x.warn != null ? ` (bu rejimde CALL formasyonu ölçümde ort ${x.warn}R)` : ""} — küçük tut, stopa sadık kal` : ""))].join("\n");
 }
 export function fmtWma(list, stats) {

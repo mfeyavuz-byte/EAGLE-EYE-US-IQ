@@ -50,7 +50,7 @@ test("200 haftalık ortalama: yukarı kırılım, aşağı kırılım, ilk geli�
 test("mesajlar sade; ayarlar var", () => {
   const t = fmtTa([{ sym: "NVDA", dir: "C", name: "EW2", S: 180.5, target: 195, stop: 176.2, contract: "02.01 180C ~$6.10", a: { w: 0.45, m: 0.089 } }]);
   assert.match(t, /^📐 TEKNİK FORMASYONLAR\n🟢 NVDA CALL AL — Elliott: 2\. dalga bitti/);
-  assert.match(t, /Giriş ~180\.5 · Hedef 195\.0 · Stop 176\.2 · 02\.01 180C ~\$6\.10$/);
+  assert.match(t, /Giriş ~180\.5 · Hedef 195\.0 · Stop 176\.2\n   Opsiyon ℹ bilgi \(gerçek fiyatla ölçümde zararda, hisse fikri geçerli\): 02\.01 180C ~\$6\.10$/);   // kanıt karnesi #79
   const w = fmtWma([{ sym: "AAPL", ev: "DN", dir: "P", px: 170, wma: 175, d: -0.0286 }], { DN: { n: 2127, x13: -0.0018 } });
   assert.match(w, /🔴 AAPL PUT AL — 200 haftalık ortalamayı AŞAĞI kırdı/);
   assert.match(w, /stop: haftalık kapanış 180\.3 üstü/);

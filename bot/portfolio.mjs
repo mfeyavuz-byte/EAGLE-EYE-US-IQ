@@ -58,6 +58,10 @@ async function zsExtra(st, sym) {
   for (const k of Object.keys(c)) if (Date.now() - c[k].t > 30 * 864e5) delete c[k];
   return { bars: rows?.length > 220 ? zsBars(rows) : null, si: c[sym].v };
 }
+// 💵 #79 (12-12): paper yalnız KANITLI kaynaklarla (2017+ kapıdan geçen: dönüş, momentum lideri tutuşu) — formasyon opsiyonları gerçek fiyatta zararda,
+// Hisse AL SPY'ı geçmedi → karnede ölçülmeye devam, sanal hesaba alım yok
+export const PAPER_OK = ["Dönüş", "Tutuş"];
+export const paperOkSrc = src => PAPER_OK.some(k => String(src || "").startsWith(k));
 export async function oi(st, o, opt = null) {
   const elen = why => { const up = o.dir !== "P", ok = o.stop > 0 && (up ? o.stop < o.S : o.stop > o.S);   // 📓 elenen fikir: sonradan dayanağı yönünde ne yaptı (ölçüm)
     if (o.S > 0) { (st.elen ||= []).push({ why, src: o.src, sym: o.sym, dir: up ? "C" : "P", d: o.d || new Date().toISOString().slice(0, 10), hz: { short: "w", swing: "m", long: "q" }[o.hz] || "m",
@@ -72,7 +76,7 @@ export async function oi(st, o, opt = null) {
   const book = (st.optKarne ||= []);
   if (addOpt(book, { ...o, ...f, ...(o.zs ? {} : { zs: zsTags({ ...o, ...f, ts: Date.now(), ...(await zsExtra(st, o.sym)) }, { ...zsCtx(readMarket()), fear: await fearNow() }) }) })) {   // ♟ karne etiketi (ölçüm için; fikri değiştirmez)
     const e = book.at(-1);                                                    // gerçek ölçüm: paper hesapta küçük sabit tutarla al (yalnız ALIM)
-    if (optPaperEnabled() && e.occ) { const r = await paperBuy(e.occ, e.prem, `ok-${e.sym}-${e.hz}-${e.d}`).catch(() => null); if (r?.qty) { e.pq = r.qty; e.pid = r.id; if (f.mid) e.mid = f.mid; } }
+    if (optPaperEnabled() && e.occ && paperOkSrc(e.src)) { const r = await paperBuy(e.occ, e.prem, `ok-${e.sym}-${e.hz}-${e.d}`).catch(() => null); if (r?.qty) { e.pq = r.qty; e.pid = r.id; if (f.mid) e.mid = f.mid; } }
   }
   // Kontrat türü karşılaştırması (gölge, yalnız ölçülür): ana · OTM · uzun vade — seçilmeyenler gölge olarak yazılır
   if (opt?.alt) for (const [k, suf] of Object.entries(VARS)) {
