@@ -1464,9 +1464,9 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
+    "bd58ff5",
     "531a597",
-    "088c76d",
-    "bu"
+    "088c76d"
    ],
    "test": [
     "#91"
@@ -1485,6 +1485,21 @@
    ],
    "test": [
     "#92"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 93,
+   "t": "2026-12-13",
+   "ozet": "Gemini denetimi: yeni otomatik canlı → ONAY BEKLİYOR (mevcut 6 aile kullanıcı onaylı listede) · ani hareket hacimli kuyruk uyarısı · DIST_N gürültü · openinsider boş sayfa · ölü kod",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "#93"
    ],
    "canli": [],
    "eksik": []

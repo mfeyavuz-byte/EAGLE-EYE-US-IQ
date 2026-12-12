@@ -66,7 +66,7 @@ import { keyState, pausedList, keyLabel } from "./guard.mjs";
 import { writeTaKarne, writeTaRecent, publishPanel, panelEnabled } from "./panel.mjs";
 import { SCAN_FILE, buildScanRows } from "./scanpub.mjs";
 import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs";
-import { ruleCmd } from "./kural.mjs";
+import { ruleCmd, autoOk } from "./kural.mjs";
 import { breadthAt, rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkNote, ordersDown, parseFredCsv, fmtVkKarne, confNote } from "./video.mjs";
 import { ixSignals, IXSIG_FILE, fmtIxSig } from "./ixsig.mjs";
 import { ltState, LT_LAB } from "./x10.mjs";
@@ -129,7 +129,7 @@ import { VIXBW, VIXH, vixHalf, vixBwDue, vixEndDue, fmtVixBw, SEC, secFeat, secP
 import { macroLive, kalshiLine } from "./rejim2.mjs";
 import { metaScore } from "./metalabel.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
-import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, readMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, fhInsiders, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
+import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, readMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, insPageOk, fhInsiders, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
 // RİSK RADARI (tamamlanmış günler): göstergeler + ölçümde güvenilir çıkanlardan alarm varsa ⚠️
 export async function radarLine(today) {
   const f = await loadFiles([RADAR_FILE]).catch(() => READ_FAILED), stats = f === READ_FAILED ? null : f[RADAR_FILE];
@@ -184,9 +184,12 @@ async function reboundStep(st, today, all) {
   console.log(`[Dönüş] aday ${cands.length} · kaliteli ${out.length}`);
 }
 // 🌡️ VIX TERS YAPI → ENDEKS CALL (#85): research/etfdeep.mjs ok iken, tamamlanmış gün VIX ≥ VIX3M → SPY/QQQ/IWM CALL fikri (ilk gün + sürerse ≤ 7 günde bir)
+// #93 onay kapısı: ölçüm bayrakları yalnız onaylı (ONAYLI ∪ /kural ac − kapat) ailede kalır · dayanak geçtiyse ve onaysızsa kısa vade de devreye girmez
+export const vixGate = (r, st) => (!r ? r : { ...r, ok: !!r.ok && autoOk(st, "vixher"), okB: !!r.okB && autoOk(st, "vixbitti"),
+  opt: r.ok || !autoOk(st, "vixkisa") ? { ...(r.opt || {}), "kısa": null } : r.opt });
 async function vixBwStep(st, today) {
   st.vbwDay = today;
-  const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED), res = f === READ_FAILED ? null : f[VIXBW.FILE];
+  const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED), res = vixGate(f === READ_FAILED ? null : f[VIXBW.FILE], st);
   if (!res?.ok && !res?.okB && !vixHalf(res)) return;
   const done = rows => (rows || []).filter(r => nyParts(new Date(r.ts)).date < today);
   const vx = done(await fetchDaily("^VIX").catch(() => [])), v3r = done(await fetchDaily("^VIX3M").catch(() => []));
@@ -210,7 +213,7 @@ async function vixBwStep(st, today) {
 async function evxStep(st, today, all) {
   st.evxDay = today;
   const f = await loadFiles([EVX.FILE]).catch(() => READ_FAILED); if (f === READ_FAILED) return;
-  const res = f[EVX.FILE], on = ["pead", "parab", "nfail"].filter(k => evxOk(res, k)); if (!on.length) return;
+  const res = f[EVX.FILE], on = ["pead", "parab", "nfail"].filter(k => evxOk(res, k) && autoOk(st, "ev" + k)); if (!on.length) return;
   const isToday = b => b && nyParts(new Date(b.ts)).date === today, spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []), sj = spy.length - 1;
   const spyD = isToday(spy[sj]) ? spy[sj].close / spy[sj - 1].close - 1 : null, out = { pead: [], parab: [], nfail: [] }, movers = [];
   const atr = (r, i) => { let s = 0; for (let k = i - 13; k <= i; k++) s += Math.max(r[k].high - r[k].low, Math.abs(r[k].high - r[k - 1].close), Math.abs(r[k].low - r[k - 1].close)); return s / 14; };
@@ -234,7 +237,7 @@ async function evxStep(st, today, all) {
 // 🏆 SEKTÖR LİDERİ GERİ ÇEKİLMEDE (#86): ayın ilk işlem günü 15:45 NY (ölçüm: o günün kapanışı → ertesi açılış) · yalnız etfdeep sec.ok iken
 async function secStep(st, today) {
   const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED); if (f === READ_FAILED) return;
-  st.secM = today.slice(0, 7); const sec = f[VIXBW.FILE]?.sec; if (!sec?.ok) return;
+  st.secM = today.slice(0, 7); const sec = f[VIXBW.FILE]?.sec; if (!sec?.ok || !autoOk(st, "sektor")) return;
   const D = {}; for (const s of [...SEC.SYMS, "SPY", "^VIX", "^VIX3M"]) D[s] = (await fetchDaily(s).catch(() => [])).filter(b => b.close > 0);
   const dOf = b => nyParts(new Date(b.ts)).date, spy = D.SPY, j = spy.length - 1, vx = D["^VIX"].at(-1)?.close ?? null, v3 = D["^VIX3M"].at(-1)?.close ?? null;
   if (!(j > 0 && dOf(spy[j]) === today && dOf(spy[j - 1]).slice(0, 7) !== today.slice(0, 7))) return;   // yalnız ayın İLK işlem günü (ölçümle aynı)
@@ -267,7 +270,7 @@ async function holdStep(st, today) {
   if (f === READ_FAILED) return;                                             // okunamadı → sonraki taramada tekrar
   const cfg = f[HOLD_FILE];
   st.holdWk = weekKey(today);
-  if (!cfg?.use || !HOLD.VARIANTS.includes(cfg.variant)) { console.log("[Tutuş] ölçümde geçmedi ya da sonuç yok → liste yok"); return; }
+  if (!cfg?.use || !HOLD.VARIANTS.includes(cfg.variant) || !autoOk(st, "tutus")) { console.log("[Tutuş] ölçümde geçmedi ya da sonuç yok → liste yok"); return; }
   const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
   if (spy.length < 130) return;
   const ir120 = spy.at(-1).close / spy.at(-121).close - 1, cands = [];
@@ -337,7 +340,7 @@ async function pickOpt(st, src, sym, dir, r, lo, hi, tgt, today) {
   const alt = k => (k === "OTM" ? optTxt(sym, dir, r, lo, hi, tgt, today, 0.3) : k === "ITM" ? optTxt(sym, dir, r, lo, hi, tgt, today, ZS.ITM_DELTA) : k === "kisa" ? optTxt(sym, dir, r, Math.max(2, Math.round(lo / 2)), Math.max(5, Math.round(hi / 2)), Math.max(4, Math.round(tgt / 2)), today, 0.5) : optTxt(sym, dir, r, lo * 2, hi * 2, tgt * 2, today, 0.5));
   const base = await optTxt(sym, dir, r, lo, hi, tgt, today);
   // 🎯 #87 kontrat seçimi kanıtlandıysa (research/kontrat.mjs → abd_kontrat.json use) ana kontratı o yöntem seçer; taban " · ana" gölgesinde ölçülmeye devam eder
-  const K = await konFile(today), cell = K?.use ? await konCell(K, sym, dir, r, lo, hi, tgt, today, src, base).catch(() => null) : null;
+  const K = await konFile(today), cell = K?.use && autoOk(st, "kontratev") ? await konCell(K, sym, dir, r, lo, hi, tgt, today, src, base).catch(() => null) : null;
   if (cell && cell !== "taban·ATM") { const [t, m] = cell.split("·"), tm = KON.TM[t], v = await optTxt(sym, dir, r, Math.max(2, Math.round(lo * tm)), Math.max(5, Math.round(hi * tm)), Math.max(4, Math.round(tgt * tm)), today, KON.DELTA[m]).catch(() => null);
     if (v?.txt) return { ...v, txt: `${v.txt} · 🎯 ${cell.replace("taban", "1×").replace("yarim", "½×").replace("cift", "2×")} (kanıtlı seçim)`, var: "kon", base, alt, soon: v.soon }; }
   // ♟ pahalı oynaklık (IV/HV ≥ 1.4) ve kural karnede canlıysa → daha derin ITM (vega payı küçük); değilse karnenin seçtiği tür
@@ -484,7 +487,8 @@ async function marketStep(st, today, mins, all, wd) {
       rows = await fhInsiders(holdUniverse(UNI, 150), today).catch(() => []); console.log(`[İçeriden] Finnhub yedeği: ${rows.length} toplu alım`); }
     const fresh = insiderFilter(rows, today), sent = new Set(book.map(b => b.sym + "|" + b.fd)), list = rows.length ? fresh.filter(x => !sent.has(x.sym + "|" + x.fd)) : [];
     if (rows.length) { st.insDay = today; writeMarket({ ins: fresh, insTs: now }); }                       // site: güncel toplu alımların tamamı · boş/hatalı yanıt eski listeyi ezmez
-    else console.log(`[İçeriden] kaynak boş/hatalı (${html.length} bayt) — 1 saat sonra yeniden`);
+    else if (insPageOk(html)) { st.insDay = today; console.log("[İçeriden] kaynak sağlam, bugün toplu alım yok — yeniden deneme yok"); }   // #93 gerçek boş gün
+    else console.log(`[İçeriden] kaynak hata sayfası (${html.length} bayt, tablo yok) — 1 saat sonra yeniden`);
     const txt = fmtInsiders(list, insiderStat(book));
     if (txt && await sendTG(txt, { panel: "iceriden" })) for (const x of list) book.push({ sym: x.sym, fd: x.fd, d: today, px: x.price, res: null });
     if (book.length > 400) book.splice(0, book.length - 400);

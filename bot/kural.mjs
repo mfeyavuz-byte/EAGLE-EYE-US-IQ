@@ -1,12 +1,20 @@
 // 🔔 CANLIYA ALMA (onaylı): karnede kanıtlanan kural bir kez SORULUR, canlıya yalnız /kural KOD ac (✅ Canlıya al) ile geçer · /kural KOD kapat düşürür (karne ölçmeye devam eder)
 // Canlı = karne kanıtı ∩ (sabit filtre ∪ kullanıcı onayı) − kapattıkların
 import { ZS_RULES, ZS_ALWAYS, ZS_POS } from "../options/zerosum.mjs";
-import { VK_RULES, VK_NEG } from "./video.mjs";
+import { VK_RULES, VK_NEG, VK_AUTO } from "./video.mjs";
 
-export const RULE_LBL = { ...ZS_RULES, ...VK_RULES };
+// 🔐 KULLANICI ONAYLI OTOMATİK CANLI (#93, AGENTS.md "model kendi başına canlıya almaz") — kullanıcı bu aileleri sohbette açıkça onayladı (tarih · istek).
+// Bunlar ölçüm kapısını geçtikçe /kural'sız canlı; LİSTEDE OLMAYAN her yeni kural/tür kapıyı geçse de 🔔 ONAY BEKLİYOR → yalnız /kural KOD ac.
+// Hepsi /kural KOD kapat ile düşer. Listeye ekleme = kullanıcı kararı (test/phase93 listeyi sabitler).
+export const OLAY_RULES = { evpead: "PEAD (kazanç sonrası sürüklenme) CALL", evparab: "Parabolik yükseliş PUT", evnfail: "Haber tepkisi ters", vixher: "VIX ters yapı → endeks CALL",
+  vixbitti: "VIX ters yapı bitti → endeks CALL", vixkisa: "VIX ters yapı kısa vade CALL (yarım boyut)", sektor: "Sektör lideri geri çekilmede", tutus: "Orta vade tutuş (momentum lideri)", kontratev: "Kontrat EV seçici" };
+export const ONAYLI = { ...Object.fromEntries([...VK_AUTO].map(k => [k, k === "lodx" ? "12-12 #84" : "12-12 #86"])), evpead: "12-12 #86", evparab: "12-12 #86", evnfail: "12-12 #86",
+  vixher: "12-12 #85", vixbitti: "12-12 #86", vixkisa: "12-13 #92", sektor: "12-12 #86", tutus: "12-11 tutuş", kontratev: "12-12 #87" };
+export const RULE_LBL = { ...ZS_RULES, ...VK_RULES, ...OLAY_RULES };
 export const ruleOff = st => new Set(st?.ruleOff || []);
 export const dropOff = (set, off) => new Set([...set].filter(k => !off.has(k)));
 export const ruleOn = st => new Set(st?.ruleOn || []);
+export const autoOk = (st, k) => !ruleOff(st).has(k) && (k in ONAYLI || ruleOn(st).has(k));   // olay/seçim aileleri: onaylı ∪ /kural ac − kapat
 export const gateLive = (raw, st, always = new Set()) => { const on = ruleOn(st), off = ruleOff(st); return new Set([...raw].filter(k => always.has(k) || (on.has(k) && !off.has(k)))); };
 export const pending = (raw, st, always = new Set()) => { const on = ruleOn(st), off = ruleOff(st); return [...raw].filter(k => !always.has(k) && !on.has(k) && !off.has(k)); };
 
@@ -56,5 +64,6 @@ export function ruleCmd(st, args, M) {
   const live = new Set([...(M?.zs?.live || []), ...(M?.vk?.live || [])]), pend = new Set([...(M?.zs?.pend || []), ...(M?.vk?.pend || [])]), wait = new Set(M?.vk?.wait || []);
   const row = c => `${off.has(c) ? "⛔" : live.has(c) ? "✅" : pend.has(c) ? "🔔" : wait.has(c) ? "⏸" : "ℹ️"} ${c} — ${RULE_LBL[c]}`;
   return { changed: false, msg: ["🎛️ KURALLAR (✅ canlı · 🔔 kanıtlandı, onayın bekleniyor · ⏸ kanıt iki ölçümde tutarsız · ⛔ kapalı · ℹ️ ölçülüyor)", "♟ Sıfır Toplam", ...Object.keys(ZS_RULES).map(row),
-    "🎓 Trade Motoru Eğitimi", ...Object.keys(VK_RULES).map(row), "Kullanım: /kural KOD kapat · /kural KOD ac"].join("\n") };
+    "🎓 Trade Motoru Eğitimi", ...Object.keys(VK_RULES).map(row),
+    "📰 Olay / seçim aileleri (✅ onaylı ya da /kural ac · ⛔ kapalı · ℹ️ onay yok → kapıyı geçse de canlı değil)", ...Object.keys(OLAY_RULES).map(c => `${autoOk({ ruleOn: [...ruleOn(st)], ruleOff: [...off] }, c) ? "✅" : off.has(c) ? "⛔" : "ℹ️"} ${c} — ${OLAY_RULES[c]}${ONAYLI[c] ? ` (onay ${ONAYLI[c]})` : ""}`), "Kullanım: /kural KOD kapat · /kural KOD ac"].join("\n") };
 }

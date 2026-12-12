@@ -82,6 +82,8 @@ export function fmtFlow(list) {
 
 // 5) İçeriden toplu alımlar — OpenInsider HTML tablosu → [{ fd, td, sym, co, n, price, val }]
 const strip = s => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim();
+// #93 sayfa sağlığı: sonuç tablosu (class="tinytable") var ve hata metni yok → 0 satır GERÇEK boş gün (yeniden deneme gereksiz); değilse hata sayfası (HTTP 200 olsa da)
+export const insPageOk = html => /class="tinytable"/.test(String(html || "")) && !/Unable to select/i.test(String(html || ""));
 export function parseClusterBuys(html) {
   const out = [];
   for (const m of String(html || "").matchAll(/<tr style="background[^"]*">([\s\S]*?)<\/tr>/g)) {

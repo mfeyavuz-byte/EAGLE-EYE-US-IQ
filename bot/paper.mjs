@@ -70,7 +70,6 @@ export const bracketOk = (sym, orders) => { const s = (orders || []).filter(o =>
 // 🧷 braketin CANLI bacakları: dolmuş braket alımının bacakları (status=all&nested=true) — 'held' stop açık emir listesine gelmez, bacaktan okunur
 export const bracketLegs = (orders, sym) => (orders || []).filter(o => o.symbol === sym && o.side === "buy" && o.order_class === "bracket" && +o.filled_qty > 0).flatMap(o => (o.legs || []).filter(l => !/filled|canceled|expired|rejected|replaced/.test(l.status || "")));
 export const positions = async () => (await call("GET", "/v2/positions")) || [];
-export const closePosition = sym => call("DELETE", `/v2/positions/${encodeURIComponent(sym)}`);
 // 🚫 AÇIĞA SATIŞ YOK (ortak hesap): satış adedi = min(kendi adedimiz, pozisyonda serbest adet) — pozisyon yoksa / eksiyse 0
 export const sellQty = (own, pos) => { const a = Math.floor(+(pos?.qty_available ?? pos?.qty) || 0); return pos && +pos.qty > 0 ? Math.max(0, Math.min(Math.floor(+own || 0), a)) : 0; };
 export async function safeSell(sym, own, cid) {

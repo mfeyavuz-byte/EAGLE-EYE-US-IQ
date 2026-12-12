@@ -21,6 +21,8 @@ import { loadFiles, saveFiles, READ_FAILED } from "./state.mjs";
 import { IDEA_FILES, HORIZON, addIdea, settleIdeas, fmtIdeaReport, ideaStats } from "./ideabook.mjs";
 // ℹ️ ANİ HAREKET = BİLGİ (2026-12-08, kullanıcı onayı): karne 9 sonuç, isabet %11, ort −0,89R — R dayanak fiyatından (hissenin kendi hareketi tutmuyor,
 // opsiyon uygulaması değil). Mesaj + telefon bildirimi + ölçüm SÜRER; yalnız başlık "ℹ️ bilgi" ve karne satırı. Kanıt kapıyı geçerse false yap.
+// #93 (#74 ölçümü): hacimli ani hareket kapıyı geçti ama dağılım kuyruk/piyango profilli (medyan −%11 · en iyi %5 hariç ort −%2.6) → her mesajda açık uyarı, site aynı metni gösterir
+export const FAST_TAIL = " · ⚠ düşük isabet / kuyruk stratejisi (medyan −%11, kazancı birkaç büyük vuruş taşır → küçük boyut)";
 export const FAST_INFO = true;
 // 🔕 #17: 30 sonuçta ort R ≤ 0 → bir kez sor (karar kullanıcının). /ani kapat → mesaj/bildirim/paper/çıkış yok, fikir GÖLGE (muted) kaydedilir, karnede sayılır.
 export const ANI_ASK_N = 30;
@@ -257,7 +259,7 @@ export async function scanFast(st, now = Date.now(), toCloseMin = null, opts = {
     const spx = c.pick ? spreadOf(c.pick.bid, c.pick.ask) : null;
     if (spx && !spx.ok) { console.log(`[⚡] ${sym} spread %${(spx.sp * 100).toFixed(1)} > %8 → fikir yok (kesinti)`); st.cd[sym] = now; continue; }
     const zl = zt.filter(k => zlive.has(k)), hv = sig.volX >= FAST.VOL_Q, mute = opts.mute || !hv;   // ⚡ hacim süzgeci: düşük hacim → mesaj yok, gölge kayıt (canlı ölçüm sürer)
-    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} fikri — ${c.contract}${zl.some(k => !ZS_POS.has(k)) || !hv ? " · ℹ️ kanıtsız" : sig.volX >= FAST.VOL_Q2 ? ` · ✅✅ güçlü hacim ${sig.volX.toFixed(1)}×` : ` · ✅ hacimli ${sig.volX.toFixed(1)}×`}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
+    const text = [`${title} · ${sig.dir === "C" ? "🟢" : "🔴"} ${sym} ${sig.dir === "C" ? "CALL" : "PUT"} fikri — ${c.contract}${zl.some(k => !ZS_POS.has(k)) || !hv ? " · ℹ️ kanıtsız" : (sig.volX >= FAST.VOL_Q2 ? ` · ✅✅ güçlü hacim ${sig.volX.toFixed(1)}×` : ` · ✅ hacimli ${sig.volX.toFixed(1)}×`) + FAST_TAIL}`, ...(FAST_INFO ? [fastKarne(opts.book?.ideas)] : []), ...c.lines,
       ...(spx ? [`   Emir: limit orta $${spx.lim} (spread %${(spx.sp * 100).toFixed(1)})`] : []), ...(zt.length ? ["   " + fmtZs(zt, new Set(zl)).slice(3)] : []),
       ...(near ? ["   " + near] : []), ...(pm ? ["   " + fmtPm(pm, sig.S)] : []),
       ...(i === 0 && rest.length ? [`   Aynı anda: ${rest.map(x => `${x.sym} ${x.sig.dir === "C" ? "↑" : "↓"}`).join(" ")}`] : [])].join("\n");

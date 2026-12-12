@@ -26,7 +26,8 @@ export const VK_RULES = {
   hyw: "Kredi spreadi açılıyor (HY OAS 20 günde ≥ +0,5)", hydus: "Kredi spreadi daralıyor (HY OAS 20 günde ≤ −0,3)", hyyuk: "Kredi stresi (HY OAS ≥ %5)", cotkisa: "Kaldıraçlı fonlar S&P vadelide aşırı kısa (3 yılın en alt %10, karşıt)", cotuzun: "Kaldıraçlı fonlar S&P vadelide aşırı uzun (3 yılın en üst %10)", veri: "Büyük veri günü (FOMC kararı / istihdam)", lodx: "Gün dibinden ≥ 0,5 ATR yukarıda (geç giriş)", kuruma: "Geri çekilmede hacim kuruması", patlama: "Kırılımda hacim patlaması",   // 📐 çoklu piyasa spesifikasyonu (12-12) — önce ölç   // BIST'ten (RR3 + SKOR_ER) — önce ölç
 };
 // ⚡ OTOMATİK CANLI (kullanıcı 12-12, #84: "geçince direkt ekle bana sorma"): kapı + BH + iki ölçüm tutarlılığı geçince onay sorulmaz, ℹ notu kendiliğinden açılır
-export const VK_AUTO = new Set(["lodx", "hyw", "hydus", "hyyuk", "cotkisa", "cotuzun", "veri", "hmmayi", "hmmyatay", "hmmboga"]);   // #86: yeni makro kuralları da (kullanıcı 12-12 "ölç ve en iyi şekilde ekle")
+// #93: VK_AUTO = kullanıcının onayladığı eğitim kuralları (bot/kural.mjs ONAYLI); yeni etiket buraya ancak kullanıcı kararıyla girer, yoksa 🔔 onay bekler
+export const VK_AUTO = new Set(["lodx", "hyw", "hydus", "hyyuk", "cotkisa", "cotuzun", "veri", "hmmayi", "hmmyatay", "hmmboga"]);
 export const VK_NEG = new Set(["rsineg", "uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay", "alt200", "qqqayi", "qqqchop", "lodx", "hyw", "hyyuk", "cotuzun", "veri", "hmmayi", "hmmyatay"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);

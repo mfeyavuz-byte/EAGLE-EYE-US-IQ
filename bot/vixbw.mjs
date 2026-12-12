@@ -43,7 +43,6 @@ export function secFeat(r, i, sr, j, vx = null, bw = null) {
 }
 // sec = ölçüm sonucu { ok, keys, th: { özellik: { m, up, bin } } } → süzgeç
 export const secPass = (f, sec) => !!sec?.ok && sec.keys.length > 0 && sec.keys.every(k => { const t = sec.th[k], v = f[k]; if (v == null) return false; const hi = t.bin ? v === 1 : v > t.m; return t.up ? hi : !hi; });
-export const secDue = (st, today, firstOfMonth) => firstOfMonth && st.secM !== today.slice(0, 7);
 export function fmtSec(list, sec) {
   const s = sec?.spot, o = sec?.opt;
   return [`🏆 SEKTÖR LİDERİ GERİ ÇEKİLMEDE — CALL AL (✅ ölçümle kanıtlı)`, `Süzgeç: ${sec.keys.join(" + ")} DEĞİL (lider ama tepeden/ortalamadan uzaklaşmamış) · ≤ ${SEC.H} gün tut`,
