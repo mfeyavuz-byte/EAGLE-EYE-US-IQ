@@ -1,0 +1,20 @@
+name: 10X uzun vade tutuş ölçümü
+
+# #81: küçük hisselerde haftalık 30h kuralı ↔ al-tut (2017+). Yalnız rapor.
+on:
+  workflow_dispatch:
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        run: |
+          set -o pipefail
+          node research/x10hold.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

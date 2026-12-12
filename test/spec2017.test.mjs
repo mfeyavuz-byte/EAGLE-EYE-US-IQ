@@ -51,3 +51,15 @@ test("kanıt karnesi o gün S&P üyeliği: liste, nokta-zaman üyelik, eşik", (
   assert.equal(memberAt(M, "GONE", "2018-01-02"), true); assert.equal(memberAt(M, "GONE", "2020-01-02"), false); assert.equal(memberAt(M, "AAA", "2026-01-02"), true);
   assert.equal(qAt([1, 2, 3, 4, 5], 0.8), 5); assert.equal(qAt([], 0.8), Infinity);
 });
+
+import { biasWarn } from "../research/pit.mjs";
+test("kanıt karnesi iki evren uyarısı", () => {
+  assert.match(biasWarn(0.0029, 0.0008), /evren yanlılığı/); assert.equal(biasWarn(0.003, 0.002), null); assert.match(biasWarn(0.03, -0.01), /yanlılı/); assert.equal(biasWarn(null, 0.1), null);
+});
+
+import { monthLeaders } from "../research/etfopt.mjs";
+test("endeks etf: aylık sektör lideri seçimi (ayın ilk günü, 126 gün getirisi)", () => {
+  const mk = (g) => { const rows = Array.from({ length: 400 }, (_, i) => ({ ts: Date.UTC(2023, 8, 1) + i * 864e5, close: 100 * (1 + g) ** i })); return { rows, at: new Map(rows.map((b, i) => [new Date(b.ts).toISOString().slice(0, 10), i])) }; };
+  const D = { A: mk(0.003), B: mk(0.001), C: mk(-0.001), E: mk(0.002) }, out = monthLeaders(D, ["A", "B", "C", "E"], 2);
+  assert.ok(out.length > 0 && out.every(([s]) => s === "A" || s === "E"));
+});

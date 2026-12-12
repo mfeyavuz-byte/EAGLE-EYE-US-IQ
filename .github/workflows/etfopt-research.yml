@@ -1,0 +1,23 @@
+name: Endeks/ETF gerçek opsiyon ölçümü
+
+# #81: VIX koşulları, ETF dönüşü, sektör momentumu — gerçek Alpaca opsiyon fiyatı, rastgele gün kontrolü, BH. Yalnız rapor.
+on:
+  workflow_dispatch:
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          set -o pipefail
+          node research/etfopt.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

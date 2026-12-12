@@ -29,7 +29,7 @@ export function exitDay(rows, j, dir, stop, target, H) {
     if (target != null && (dir === "C" ? b.high >= target : b.low <= target)) return k; }
   return Math.min(rows.length - 1, j + H);
 }
-async function trade(sym, rows, j, dir, stop, target, cfg) {
+export async function trade(sym, rows, j, dir, stop, target, cfg) {
   const e = j + 1, x = exitDay(rows, j, dir, stop, target, cfg.H); if (e >= rows.length || x < e) return null;
   const S = rows[j].close, dE = day(rows[e].ts), dX = day(rows[x].ts);
   for (const ex of friNear(day(rows[j].ts), cfg.lo, cfg.hi, cfg.t).slice(0, 2)) {
@@ -51,12 +51,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const syms = holdUniverse(loadUniverse(), +(process.env.OR_N || 150)), rnd = rng(23), A = { reb: [], fb: [] }, C = { reb: [], fb: [] }, last = day(Date.now() - 3 * DAY);
   for (const sym of syms) {
     const rows = (await fetchHistory(sym, "2022-06-01").catch(() => [])).filter(b => b.close > 0 && b.high >= b.low); if (rows.length < 400) continue;
-    const P = prep(rows); let cool = -1;
+    const P = prep(rows), seen = new Set(); let cool = -1;
     for (let j = 260; j < rows.length - 2; j++) { const d = day(rows[j].ts); if (d < OR.FROM || d > last) continue;
       const g = j > cool ? reboundSignal(rows.slice(0, j + 1), { deep: 2 }) : null;
       if (g) { cool = j + OR.REB.H; const t = await trade(sym, rows, j, "C", g.stop, g.target, OR.REB); if (t) A.reb.push(t); }
+      // sahte kırılım: aynı iptal günü bir kez (ardışık kırılım günleri aynı olayı ikiliyordu — #79 en iyi 5'te çift değerler)
       const br = breakoutAt(rows, P, j);
-      if (br) { const fu = followUp(rows, P, br); if (fu.ev === "IPTAL" && fu.k < rows.length - 2 && day(rows[fu.k].ts) <= last) { const t = await trade(sym, rows, fu.k, "P", fu.stop, null, OR.FB); if (t) A.fb.push(t); } }
+      if (br) { const fu = followUp(rows, P, br); if (fu.ev === "IPTAL" && fu.k < rows.length - 2 && day(rows[fu.k].ts) <= last && !seen.has(fu.k)) { seen.add(fu.k); const t = await trade(sym, rows, fu.k, "P", fu.stop, null, OR.FB); if (t) A.fb.push(t); } }
       if (rnd() < OR.CTL_P * 0.02) { const a = atr(rows, j), S = rows[j].close;
         const c1 = await trade(sym, rows, j, "C", +(S - 2 * a).toFixed(2), +(S * 1.01).toFixed(2), OR.REB); if (c1) C.reb.push(c1);
         const c2 = await trade(sym, rows, j, "P", +(S + 1.5 * a).toFixed(2), null, OR.FB); if (c2) C.fb.push(c2); } }

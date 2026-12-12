@@ -4,8 +4,8 @@
 export const KANIT = {
   MIN_N: 30, Z: 1.96, FILE_KEY: "kanit",
   ROWS: [
-    { k: "donus", lab: "🔄 Dönüş CALL · hisse (≤ 10 gün)", book: "tb", m: t => t.src === "Dönüş", E: 0.0114, unit: "%", from: "2017+ ölçüm işlem başı" },
-    { k: "tutus", lab: "📈 Momentum lideri · hisse − SPY (1–2 ay)", book: "tb", m: t => String(t.src || "").startsWith("Tutuş"), E: 0.0155, unit: "%", ex: true, from: "2017+ test aylık fazla getiri" },
+    { k: "donus", lab: "🔄 Dönüş CALL · hisse (≤ 10 gün)", book: "tb", m: t => t.src === "Dönüş", E: 0.0039, unit: "%", from: "o gün S&P ölçümü işlem başı (#79)" },
+    { k: "tutus", lab: "📈 Momentum lideri · hisse − SPY (1–2 ay)", book: "tb", m: t => String(t.src || "").startsWith("Tutuş"), E: 0.0087, unit: "%", ex: true, from: "o gün S&P ölçümü aylık fazla getiri (#79)" },
     { k: "ani", lab: "⚡ Ani hareket hacimli − gölge (R)", book: "fast", E: 0, unit: "R", diff: true, from: "#74: hacimli > hacimsiz" },
     { k: "donusO", lab: "🔄 Dönüş CALL · opsiyon (gerçek fiyat)", book: "opt", m: o => o.src === "Dönüş", E: null, unit: "%", from: "ölçüm sürüyor (#79)" },
     { k: "tutusO", lab: "📈 Momentum lideri · opsiyon (gerçek fiyat)", book: "opt", m: o => o.src === "Tutuş", E: null, unit: "%", from: "ölçüm yok" },
@@ -47,7 +47,7 @@ export function fmtKanit(rows) {
 }
 // haftalık yeniden ölçüm (abd_reb.json): dönüş CALL hâlâ geçiyor mu — null = sonuç yok (dokunma)
 export const rebOk = R => (!R?.C?.base ? null : R.C.base.p != null && R.C.base.p <= 0.05 && R.C.base.t3 === true);
-export const measTag = (txt, ok) => (txt && ok === false ? txt.replace(/✅ kanıtlı[^\n·]*/, "ℹ haftalık yeniden ölçümde geçmedi") : txt);
+export const measTag = (txt, ok) => (txt && ok === false ? txt.replace(/(✅ kanıtlı|ℹ )[^\n]*/, "ℹ haftalık yeniden ölçümde geçmedi") : txt);
 export const kanitBad = st => new Set((st.kanit?.rows || []).filter(r => r.v === "⚠").map(r => r.k));
 // mesaj başlığı: bozulan sinyalde ✅ kanıtlı → ⚠ canlıda zayıflıyor
-export const kanitTag = (txt, st, k) => (txt && kanitBad(st).has(k) ? txt.replace(/✅ kanıtlı[^\n·]*/, "⚠ canlıda zayıflıyor (kanıt karnesi)") : txt);
+export const kanitTag = (txt, st, k) => (txt && kanitBad(st).has(k) ? txt.replace(/(✅ kanıtlı|ℹ )[^\n]*/, "⚠ canlıda zayıflıyor (kanıt karnesi)") : txt);

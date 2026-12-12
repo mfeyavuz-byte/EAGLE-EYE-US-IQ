@@ -58,10 +58,9 @@ async function zsExtra(st, sym) {
   for (const k of Object.keys(c)) if (Date.now() - c[k].t > 30 * 864e5) delete c[k];
   return { bars: rows?.length > 220 ? zsBars(rows) : null, si: c[sym].v };
 }
-// 💵 #79 (12-12): paper yalnız KANITLI kaynaklarla (2017+ kapıdan geçen: dönüş, momentum lideri tutuşu) — formasyon opsiyonları gerçek fiyatta zararda,
-// Hisse AL SPY'ı geçmedi → karnede ölçülmeye devam, sanal hesaba alım yok
-export const PAPER_OK = ["Dönüş", "Tutuş"];
-export const paperOkSrc = src => PAPER_OK.some(k => String(src || "").startsWith(k));
+// 💵 #81 (12-12, kullanıcı kararı): paper sanal para → TÜM karne kaynakları alır (gerçek dolum/fark/kayma verisi birikir) · "kanıt" sayılmaz, ölçümdür
+export const PAPER_OK = null;
+export const paperOkSrc = src => !PAPER_OK || PAPER_OK.some(k => String(src || "").startsWith(k));
 export async function oi(st, o, opt = null) {
   const elen = why => { const up = o.dir !== "P", ok = o.stop > 0 && (up ? o.stop < o.S : o.stop > o.S);   // 📓 elenen fikir: sonradan dayanağı yönünde ne yaptı (ölçüm)
     if (o.S > 0) { (st.elen ||= []).push({ why, src: o.src, sym: o.sym, dir: up ? "C" : "P", d: o.d || new Date().toISOString().slice(0, 10), hz: { short: "w", swing: "m", long: "q" }[o.hz] || "m",

@@ -63,6 +63,7 @@ import { ZS, zsCtx, zsLiveOf, vrpHigh, fmtZsKarne } from "../options/zerosum.mjs
 import { ruleCmd } from "./kural.mjs";
 import { breadthAt, rsScore, rsRank, secTop, swingProfile, writeRS, readRS, vkEntryTags, vkBarTags, vkNote, ordersDown, parseFredCsv, fmtVkKarne, confNote } from "./video.mjs";
 import { ixSignals, IXSIG_FILE, fmtIxSig } from "./ixsig.mjs";
+import { ltState, LT_LAB } from "./x10.mjs";
 import { IXQ, ixWeekly, X10, COMMOD, commodSyms, homeList, commodTrend, commodCorr, EM_CORR, sigChanges, fundRow, EMTIA_FILE } from "./terminal.mjs";
 import { fmtAim } from "./aimodel.mjs";
 import { tradeSummary, fmtTrades } from "./tradebook.mjs";
@@ -177,7 +178,7 @@ async function reboundStep(st, today, all) {
 async function kanitStep(st, today, wd) {
   if (st.kanit?.d !== today) {
     const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
-    const R = readMarket().reb, E = rebOk(R) && R.C.base.avg != null ? { donus: R.C.base.avg } : {};
+    const E = {};                                                            // beklenti: o gün S&P ölçümü (haftalık ölçüm bugünün evreniyle → iyimser, kullanılmaz)
     st.kanit = { d: today, rows: kanitRows(st, CUR_FAST, new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), E) };
     writeMarket({ kanit: st.kanit });
   }
@@ -430,10 +431,14 @@ async function scanPublishStep(st, all, today) {
 // ve o yön testte GEÇTİYSE (abd_ped.json) aynı yönde 20 günlük fikir (yalnız ALIM: yukarı → CALL, aşağı → PUT).
 // ---------- 10X ADAYLARI: motor sinyali değişince haber ver (site Portföy → 10X ADAYLARI) ----------
 async function x10Step(st, rows) {
-  const q = await liveQuotes(X10).catch(() => ({})), by = new Map(rows.map(r => [r.s, r]));
+  const q = await liveQuotes(X10).catch(() => ({})), by = new Map(rows.map(r => [r.s, r])), LT = {};
+  for (const s of X10) { const d = dailyCache.get(s) || await fetchDaily(s).catch(() => null); const l = d?.length > 250 ? ltState(d) : null; if (l) LT[s] = l; }   // 🚀 uzun vade tutuş (haftalık, #81)
   writeMarket({ x10: X10.map(s => { const r = by.get(s), p = q[s]?.price ?? r?.p ?? null, pv = q[s]?.prev;
-    return { s, p, c: p > 0 && pv > 0 ? +(p / pv - 1).toFixed(4) : r?.c ?? null, sig: r?.sig || null, st: r?.st ?? null, tg: r?.tg ?? null, ta: r?.ta || [], r: r?.r ?? null, sec: r?.sec || UNI.meta?.[s]?.sec || null, in: !!r }; }), x10Ts: Date.now() });
+    return { s, p, c: p > 0 && pv > 0 ? +(p / pv - 1).toFixed(4) : r?.c ?? null, sig: r?.sig || null, st: r?.st ?? null, tg: r?.tg ?? null, ta: r?.ta || [], r: r?.r ?? null, sec: r?.sec || UNI.meta?.[s]?.sec || null, in: !!r, ...(LT[s] ? { lt: LT[s].k, ltm: LT[s].ma } : {}) }; }), x10Ts: Date.now() });
   const { next, out } = sigChanges(st.x10sig, rows, X10); st.x10sig = { ...(st.x10sig || {}), ...next };
+  const lp = st.x10lt || {}, lf = Object.entries(LT).filter(([s, l]) => lp[s] && lp[s] !== l.k).map(([s, l]) => `• ${s}: ${LT_LAB[lp[s]]} → ${LT_LAB[l.k]} · 30h ort. ${l.ma}`);   // uzun vade durum değişimi
+  st.x10lt = { ...lp, ...Object.fromEntries(Object.entries(LT).map(([s, l]) => [s, l.k])) };
+  if (lf.length) await sendTG(`🚀 10X UZUN VADE — haftalık durum değişti (ℹ bilgi, ölçüm sürüyor)\n${lf.slice(0, 8).join("\n")}`, { panel: "x10" });
   if (!out.length) return;
   const L = out.slice(0, 8).map(({ s, from, to, r }) => `• ${s} $${r.p}: ${from} → ${to}${r.st ? ` · stop ${r.st}` : ""}${r.tg ? ` · hedef ${r.tg}` : ""}${r.ta?.length ? ` · ${r.ta.slice(0, 2).join(", ")}` : ""}`);
   await sendTG(`🚀 10X ADAYLARI — motor sinyali değişti\n${L.join("\n")}`, { panel: "x10" });

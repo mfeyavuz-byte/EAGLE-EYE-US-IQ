@@ -38,7 +38,7 @@ export function reboundSignal(rows, opt = {}) {
 
 export function fmtRebound(list) {
   if (!list.length) return null;
-  return ["🔄 DÖNÜŞ ADAYLARI (≤ 10 gün) · ✅ kanıtlı (2017+: rastgele günleri geçti, 3 dönem)",
+  return ["🔄 DÖNÜŞ ADAYLARI (≤ 10 gün) · ℹ geniş evrende kanıtsız (o gün S&P üyeleriyle rastgeleden farksız)",
     ...list.map(x => `${x.mom ? "⭐ " : ""}${x.sym} ~${x.close.toFixed(2)} · Hedef ${x.target} · Stop ${x.stop}${x.contract ? ` · ${x.contract}` : ""}`),
     ...(list.some(x => x.mom) ? ["⭐ momentum lideri (daha güçlü)"] : [])].join("\n");
 }
