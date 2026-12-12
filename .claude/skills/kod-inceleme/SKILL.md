@@ -127,6 +127,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 
 - 2026-12-12 Devre kesici gölgesi +%114 milyar bastı: binlerce örtüşen işlem her biri hesabın %10'u sayılıp bileşiklendi (gizli 30×+ kaldıraç). Kural: portföy simülasyonunda ağırlık = min(boyut, 1/eşzamanlı açık işlem); çıktıda toplam değil yıllık bileşik; testte "300 eşzamanlı işlem" sınır vakası.
 
+- 2026-12-13 Ölü kod taraması yanlış pozitif: `(?<![\w$.])ad` kalıbı `...ad()` yayma çağrısını saymadı → kullanılan 4 dışa aktarım "ölü" göründü (3ü silinip geri alındı, staleLines "bağlı değil" sanıldı). Kural: silmeden/rapordan önce her adayı `grep -rn "\bad\b"` ile elle doğrula; geriye bakışta `.` yalnız `obj.ad` için hariç tutulur, `...` değil.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

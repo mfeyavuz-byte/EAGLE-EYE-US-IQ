@@ -1496,10 +1496,25 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
-    "bu"
+    "91dba47"
    ],
    "test": [
     "#93"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 94,
+   "t": "2026-12-13",
+   "ozet": "Veri bekçisi staleLines günlük canlı denetime bağlansın",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "#94"
    ],
    "canli": [],
    "eksik": []
