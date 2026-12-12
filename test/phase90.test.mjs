@@ -52,3 +52,9 @@ test("#90 etkin bahis: koşul sayısı ve bozuk veri koruması", () => {
   assert.equal(Q.effBets({ A, B: B.map(() => 100), C }), null);                           // sabit seri (varyans 0) → satır yok
   assert.equal(Q.effBets({ A, B, C }, {}).n, 3); assert.ok(Q.RISK.COND === 1e6);
 });
+import { cbShadow } from "../bot/metalabel.mjs";
+test("#90 devre kesici gölgesi kaldıraçsız: aynı anda 300 açık işlem hesabı 300 kez katlamaz", () => {
+  const T = Array.from({ length: 300 }, () => ({ d: "2024-01-02", end: "2024-01-30", ret: 0.5 }));
+  const C = cbShadow(T); assert.ok(Math.abs(C.base.tot - 0.5) < 1e-6, JSON.stringify(C.base)); assert.ok(C.base.cagr > 0 && C.base.yrs > 0);
+  const one = cbShadow([{ d: "2024-01-02", end: "2024-01-30", ret: 0.5 }]); assert.ok(Math.abs(one.base.tot - 0.05) < 1e-6);   // tek işlem: hesabın %10'u
+});

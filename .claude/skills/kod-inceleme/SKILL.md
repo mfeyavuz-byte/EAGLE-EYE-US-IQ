@@ -125,6 +125,8 @@ Canlı kontrol (yalnız raw): `curl -s "https://gist.githubusercontent.com/mfeya
 - 2026-12-12 Haber ölçümü 450 başlıkta kaldı: tek istekte çok sembol + sayfa tavanı + 429'da null → döngü sessizce kırıldı. Kural: sayfalı veri çekişinde geri çekilip yeniden dene + parça (sembol×yıl) + çekilen adedi yazdır; sınırsız yeniden deneme yok (art arda 3 hatada kapanır).
 - 2026-12-12 Canlıya geçen seçici çağrı sayısını katladı (EV: fikir başına 9 zincir) → yeni çok-adaylı seçicide aynı veriyi kısa süreli belleğe al.
 
+- 2026-12-12 Devre kesici gölgesi +%114 milyar bastı: binlerce örtüşen işlem her biri hesabın %10'u sayılıp bileşiklendi (gizli 30×+ kaldıraç). Kural: portföy simülasyonunda ağırlık = min(boyut, 1/eşzamanlı açık işlem); çıktıda toplam değil yıllık bileşik; testte "300 eşzamanlı işlem" sınır vakası.
+
 ## 3. Rapor (Türkçe, kısa)
 1. Ne koşuldu + sayılar ("check 145 madde, 189 test, duman 11/11, 4 kuru çalıştırma temiz").
 2. Bulunan hatalar: neden + düzeltme + nasıl doğrulandı (dosya:satır).

@@ -415,7 +415,7 @@ function render(p) {
         return `<details class="rd"><summary class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(lab)}</span><span class="kv">${v.y.n || 0}: ${pct(v.y.avg)} ↔ ${pct(v.n.avg)}</span><span>${kp ? "⛔" : on ? "✅" : pd ? "🔔" : wt ? "⏸" : "ℹ️"}</span></summary>${Array.isArray(v.d) || Number.isFinite(v.p) || (VKX.rev || []).includes(k) ? `<div class="t" style="margin:4px 0"><span>${Number.isFinite(v.p) ? `p ${v.p < 0.01 ? v.p.toFixed(3) : v.p.toFixed(2)}${bhK(VKX.split).has(k) ? " ✓ düzeltmeyi geçti" : ""} · ` : ""}${Array.isArray(v.d) ? `Dönem ${v.d.map(x => (x == null ? "–" : x ? "✓" : "✗")).join("")}` : ""}${(VKX.rev || []).includes(k) ? " · ↕ beklenenin tersi — canlıya girmez" : ""}</span></div>` : ""}${exHtml(VKX.ex?.[k])}</details>`; }).join("") +
       ((VKX.wait || []).length ? `<div class="t" style="margin:8px 0 0"><span>⏸ Kararlılık: kanıt art arda iki ölçümde aynı yönde değil (aynı geçmiş veri — bağımsız kanıt değil; bağımsız kanıt = onaydan sonraki canlı sonuçlar) — tutarlı olunca sorulur / canlı olur, onayın silinmez: ${VKX.wait.map(k => esc(VKL[k] || k)).join(" · ")}</span></div>` : "") +
       (VKX.meta?.ok ? `<div class="t" style="margin:8px 0 0"><span>🧠 Meta-etiket canlı: kural birleşiminin üst yarısı (son testte kanıtlı) Hisse AL notunda</span></div>` : "") +
-      (VKX.cb?.cb ? `<div class="t" style="margin:4px 0 0"><span>🧯 Devre kesici gölgesi (4 kayıp → yarı boyut · gün −%3 → ertesi gün yok): toplam ${pct(VKX.cb.base.tot)} → ${pct(VKX.cb.cb.tot)} · en kötü düşüş ${pct(VKX.cb.base.dd)} → ${pct(VKX.cb.cb.dd)}</span></div>` : "") +
+      (VKX.cb?.cb?.cagr != null ? `<div class="t" style="margin:4px 0 0"><span>🧯 Devre kesici gölgesi (4 kayıp → yarı boyut · gün −%3 → ertesi gün yok · kaldıraçsız): yıllık ${pct(VKX.cb.base.cagr)} → ${pct(VKX.cb.cb.cagr)} · en kötü düşüş ${pct(VKX.cb.base.dd)} → ${pct(VKX.cb.cb.dd)}</span></div>` : "") +
       (VKX.dsr && Object.keys(VKX.dsr).length ? `<div class="t" style="margin:4px 0 0"><span>📉 Deflated Sharpe (deneme sayısına rağmen gerçek olma olasılığı): ${Object.entries(VKX.dsr).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => esc(VKL[k] || k) + " %" + Math.round(v * 100)).join(" · ")}</span></div>` : "") +
       (VKX.sh ? shTxt(VKX.sh).map((l, i) => `<div class="t" style="margin:${i ? 2 : 10}px 0 0"><span>${i ? "" : '<b style="color:var(--tx)">'}${esc(l)}${i ? "" : "</b>"}</span></div>`).join("") : "") +
       (VKX.mo ? moTxt(VKX.mo).map((l, i) => `<div class="t" style="margin:${i ? 2 : 10}px 0 0"><span>${i ? "" : '<b style="color:var(--tx)">'}${esc(l)}${i ? "" : "</b>"}</span></div>`).join("") : "") +
@@ -1321,7 +1321,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v98";
+const SITE_V = "v99";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
