@@ -4,6 +4,7 @@
 // Kapı: bot/gate.mjs (plasebo %95 + 3 dönem) · ≥ 30 boşluk günü + geçerse bir kez sorulur (st.gapAsk) — canlıya kendiliğinden geçmez.
 import { readFileSync } from "node:fs";
 import { fetchChart } from "../data/yahoo.mjs";
+import { intradayBars, alpacaEnabled } from "../data/alpaca.mjs";
 import { daysOf, gapRow, PMB } from "../research/pmbreak.mjs";
 import { gate } from "./gate.mjs";
 
@@ -28,7 +29,15 @@ export async function gapShStep(st, today, mins, { send, wd, now = Date.now() } 
   if (mins < GSH.FROM || st.gapShD === today || wd === "Sat" || wd === "Sun" || now - (st.gapShTry || 0) < GSH.RETRY_MS) return false;
   st.gapShTry = now;
   const syms = JSON.parse(readFileSync(new URL("../spot/tape.json", import.meta.url))).symbols, rows = [];
-  for (const s of syms) { const r = gapShRow(daysOf(await fetchChart(s, "5m", "1mo", { prepost: false }).catch(() => [])), today); if (r) rows.push(r); }
+  const have = new Set();
+  for (const s of syms) { const r = gapShRow(daysOf(await fetchChart(s, "5m", "1mo", { prepost: false }).catch(() => [])), today); if (r) { rows.push(r); have.add(s); } }
+  let src = "yahoo";
+  if (rows.length < syms.length / 2 && alpacaEnabled()) {                  // 🛠 12-12: canlıda alan hiç oluşmadı — sunucudan Yahoo 5 dk boş/429 → Alpaca SIP yedeği (kapanıştan sonra gecikme sorun değil)
+    const need = syms.filter(x => !have.has(x)), start = new Date(now - 8 * 864e5).toISOString();
+    for (let i = 0; i < need.length; i += 40) { const B = await intradayBars(need.slice(i, i + 40), start, "5Min", { feed: "sip", maxPages: 40 }).catch(() => null) || {};
+      for (const x of need.slice(i, i + 40)) { const r = gapShRow(daysOf(B[x] || []), today); if (r) rows.push(r); } }
+    src = "yahoo+alpaca"; }
+  st.gapShWhy = { d: today, n: rows.length, of: syms.length, src };   // teşhis (canlıda neden boş kaldığı görünsün)
   if (!rows.length) return false;                                         // veri yoksa gün işareti konmaz (saatlik yeniden dener)
   st.gapSh = [...(st.gapSh || []).filter(r => r[0] !== today), ...rows].slice(-GSH.KEEP); st.gapShD = today;
   const s = gapShStats(st.gapSh);

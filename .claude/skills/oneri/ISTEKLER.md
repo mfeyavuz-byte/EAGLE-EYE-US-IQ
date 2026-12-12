@@ -26,10 +26,11 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 
 ## Açık öneriler / kalan işler (güncel 2026-12-12 · biten maddeler aşağıda ~~üstü çizili~~)
 - 👤 PANEL_KEY secret (yayın şifresi) — kullanıcı ekleyecek · 👤 #61 Finnhub anahtarı (içeriden alım yedeği) — kullanıcı ekleyecek
-- ⚠ Canlı doğrulama bekleyen: #49 tick.json · #58 GitHub yazma sayacı · #60 boşluk dolumu (16:10 ET sonrası) · #66 gece serisi (20:00 ET sonrası)
-- ⏳ #74 Ani hareket hacim süzgeci kapı ölçümü (sonuç bekleniyor) → geçerse kullanıcı onayıyla süzgeç/etiket
-- ⏳ #75 2017+ yeniden eğitim (vkbf, formasyon, endeks, tutuş, dönüş, VIX, radar, tema, emtia, kayma) + spec ölçümü (gün içi 5dk+1dk, boşluk taraması) — sonuçlar gelince ayıklama/ekleme önerisi
-- ❓ Karar bekleyen: sahte kırılım → PUT (tek plasebo üstü kırılım varyantı, BH'de kaldı) canlı mesaj mı, ℹ bilgi mi
+- ✅ ~~#49 tick.json canlı · #58 GitHub yazma sayacı canlı (health.gh)~~
+- ⚠ #60 boşluk dolumu: canlıda hiç oluşmamıştı → Alpaca yedeği + teşhis alanı (gapShWhy) eklendi, Pazartesi 16:10 ET sonrası doğrulanacak · #66 gece serisi: testli, Pazar 20:00 ET sonrası canlı kontrol
+- ✅ ~~#74 Ani hareket hacim süzgeci kapı ölçümü → geçti, canlıda (≥ 2.26× ✅ hacimli · ≥ 3.08× ✅✅ güçlü hacim, altı gölge)~~
+- ✅ ~~#75 2017+ yeniden eğitim (vkbf, formasyon, endeks, tutuş, dönüş, VIX, radar, tema, emtia, kayma) + spec ölçümü (gün içi 5dk+1dk, boşluk taraması) — sonuçlar geldi, uygulandı (#78)~~
+- ✅ ~~Sahte kırılım → ℹ bilgi mesajı (elde varsa sat · PUT alım fikri) — kullanıcı kararı, canlıda (#78)~~
 - 🕒 Erken: momentum ailesi (trade defteri 29 Kasım'dan beri, kapanan işlem az) — 3 ay veri sonra ölç
 - 💤 Sonraya: kriptoIQ bağlantısı · New Money ek özellikleri
 
@@ -140,3 +141,4 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ ~~2026-12-12 #77 Ani hareket güçlü hacim katmanı canlıda: volX ≥ 3.08× → '✅✅ güçlü hacim' (#74: A +16.6 > plasebo 13.9 p 0.027, B +17.8 > 14.8 p 0.025, ✓✓✓ BH) · z ≥ 5.2 ve hareket ≥ %1 süzgeç olarak GEÇMEDİ (A p 0.17, yalnız rastgeleyi geçti, hacmin gölgesi) → fikre kayıt (z, mv), canlı ölçüm~~
 - ✅ ~~2026-12-12 #75 2017+ YENİDEN EĞİTİM (research/period.mjs, tüm betikler): Hisse AL 34.316 fikir → SPY'a göre +%0.0 (aynı tutuş; kenar yok) · tek ✅ Bilgi Teknolojisi +%1.1 (+++) · Kamu hizmetleri artık +%0.4 → uyarı KALDIRILDI · 23 eğitim kuralının hiçbiri kapıyı geçmedi (spec: MACD +0.6↔1.0 kötü, EMA200 altı +1.8↔0.9 TERS (n 257), EMA dizilimi/RSI uyumsuzluk/HA+UT fark yok) · çıkış: başabaş+HA izi −%0.2 ANLAMLI KÖTÜ, ATR izi kötü, kademeli eşit → mevcut çıkış en iyisi · endeks: NDX 5g AL ✅ · dönüş CALL ✅ (+%1.14 ↔ +0.29, p 0.003 ✓✓✓) · tutuş: 6 ay momentum lideri ✅ (+%1.55/ay test) · VIX 5 koşul ✅ · radar CREDIT ✅ · formasyon 7 CALL ✅ (TLB/Elliott) · tema, emtia, kayma, ETF/premarket/korku-açgözlülük: geçmedi~~
 - ✅ ~~2026-12-12 #75 SPEC gün içi (12 sembol, 1 dk SIP 2017+, 140 bin işlem): 5dk HA+MACD + 1dk MACD kesişim + ilk yeşil HA → maliyet sonrası −0.37R (isabet %33–43) · başabaş+HA çıkışı rastgeleden +0.07R iyi (BH ✅) ama MUTLAK ZARAR · +2R aşırı işlem kilidi kötüleştiriyor · açılış boşluğu ≥ ±%5 (400 hisse): devam/dolum hiçbiri geçmedi → canlıya geçen YOK~~
+- ✅ ~~2026-12-12 #78 2017+ uygulama (kullanıcı: hepsini yap): Hisse AL sektör notu (Bilgi Teknolojisi ✅ +%1.1 · diğerleri ℹ bilgi, sinyal silinmez) · dönüş ve momentum lideri listesine ✅ kanıtlı (2017+) · endeks metni 2017 · sahte kırılım günde bir ℹ mesaj (elde varsa SAT · PUT alım kontratı, opsiyon karnesine) · site v90 kirilim bloğu · boşluk dolumu Alpaca yedeği~~

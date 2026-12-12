@@ -408,7 +408,8 @@ async function scanPublishStep(st, all, today) {
     if (b?.n >= 20) writeMarket({ breadth: { ...b, d: today } }); }                // ⚠ erken uyarı: genişlik (yalnız bilgi)
   const sd = spy.slice(-22).map(r => new Date(r.ts).toISOString().slice(0, 10));
   if (await publishPanel({ v: 1, ts: Date.now(), d: today, n: rows.length, sd, rows }, SCAN_FILE)) st.scanPubTs = Date.now();
-  brBook(st, rows, today, nyParts().mins);                                   // 🧱 kırılım olayları → trade karnesi (ölçüm; mesaj yok)
+  brBook(st, rows, today, nyParts().mins);                                   // 🧱 kırılım olayları → trade karnesi (ölçüm)
+  await brFalseStep(st, rows, today, nyParts().mins).catch(e => console.error("[Sahte kırılım]", e?.message || e));
   { const CS = new Set(commodSyms()); st.scanSig = Object.fromEntries(rows.filter(r => r.sig && CS.has(r.s)).map(r => [r.s, r.sig])); }
   await x10Step(st, rows).catch(e => console.error("[10x]", e?.message || e));
   console.log(`[Tara] ${rows.length} hisse siteye yazıldı`);
@@ -724,6 +725,23 @@ export const RISK_SPOT = +(process.env.RISK_SPOT || 0.01), MAX_POS = +(process.e
 // 🧱 KIRILIM DURUM MAKİNESİ → trade karnesi (12-12, kullanıcı: motorda olmalı). Ölçüm (research/brk.mjs, 2015+, 1080 kırılım): hiçbir varyant
 // kapıyı geçmedi → MESAJ YOK, yalnız canlı karne (lig ayrı satır) + site (Tara süzgeci, hisse sayfası) + /hisse. Olay gününün kapanışına yakın (15:45+) bir kez.
 export const BR_SRC = { O: "Kırılım retest", C: "Kırılım konsol.", X: "Sahte kırılım" };
+// 🧱 SAHTE KIRILIM → ℹ bilgi mesajı (#78, kullanıcı 12-12: "bilgi olsun · elde varsa sat · opsiyonda PUT"): 2015+ 1080 kırılım, PUT +%1.17 ↔ plasebo 0.90,
+// p 0.03, 3 dönem ✓ ama BH'de kaldı → ✅ değil ℹ · günde bir, kapanışa yakın (15:45+) · en çok 6 hisse · yalnız ALIM (PUT alımı, spot için "elde varsa sat")
+export const fmtFalseBr = list => (list?.length ? ["🧱 SAHTE KIRILIM · ℹ bilgi (ölçüm: rastgeleyi geçti, çoklu deneme düzeltmesinde kaldı)",
+  ...list.map(x => `🔴 ${x.sym} ~${x.p.toFixed(2)} · direnç ${x.lo}–${x.hi} kırıldı, geri döndü · elde varsa SAT · PUT alım fikri${x.contract ? `: ${x.contract}` : ""}${x.st ? ` · stop ${x.st}` : ""}`),
+  "Ufuk ~20 işlem günü · stop kırılım tepesinin üstünde kapanış"].join("\n") : null);
+export async function brFalseStep(st, rows, today, mins) {
+  if (mins < 945 || st.brMsgD === today || !isOn(st.prefs, "kirilim")) return 0;
+  st.brMsgD = today;
+  const xs = rows.filter(r => r.br?.e === "X" && r.p > 0 && !IDX_ETF[r.s]).slice(0, 6); if (!xs.length) return 0;
+  const r = await riskFreeRate().catch(() => 0.04), out = [];
+  for (const x of xs) { const o = await pickOpt(st, "Sahte kırılım", x.s, "P", r, 20, 45, 30, today).catch(() => null);
+    out.push({ sym: x.s, p: x.p, lo: x.br.lo, hi: x.br.hi, st: x.br.st ?? null, contract: o?.txt || null, opt: o }); }
+  const txt = fmtFalseBr(out);
+  if (txt && await sendTG(txt, { panel: "kirilim" })) for (const x of out) if (x.opt)
+    await oi(st, { src: "Sahte kırılım", hz: "swing", sym: x.sym, dir: "P", contract: x.contract, S: x.p, target: null, stop: x.st, why: "sahte kırılım (2 kapanışla dirence geri döndü)", d: today }, x.opt);
+  return out.length;
+}
 export function brBook(st, rows, today, mins) {
   if (mins < 945 || st.brD === today) return 0;
   let n = 0;
@@ -735,7 +753,10 @@ export function brBook(st, rows, today, mins) {
 // ⚠ Hisse AL kenar haritası (12-11, 6330 fikir): üç dönemde de SPY'ın gerisinde kalan sektör → fikir kalır, uyarı eklenir (kullanıcı kararı: dışlama yok)
 // 12-12 (#75) 2017+ yeniden eğitim: Kamu hizmetleri +%0.4 (dönem −++) → 2 yıllık "3 dönem geride" bulgusu tutmadı, uyarı kaldırıldı · yalnız ⛔ (BH + aralık + 3 dönem) sektör buraya girer
 export const SEC_WARN = {};
-export const secWarn = (s, sec) => (s?.signal === "AL" && SEC_WARN[sec]) || null;
+// 📅 #78 (kullanıcı onayı 12-12): 2017+ kenar haritası (34.316 Hisse AL) — SPY'a göre tümü +%0.0 · yalnız Bilgi Teknolojisi ✅ (+%1.1, 3 dönem +)
+export const SEC_OK = { "Information Technology": "✅ Bilgi Teknolojisi: 2017+ Hisse AL SPY'ı geçti (+%1.1, 3 dönemde de)" };
+export const SEC_INFO = "ℹ bilgi: 2017+ Hisse AL bu sektörde SPY'ı geçmedi";
+export const secWarn = (s, sec) => (s?.signal === "AL" ? SEC_WARN[sec] || SEC_OK[sec] || (sec ? SEC_INFO : null) : null);
 export const sizeFor = s => (s.signal === "AL" && s.stopLoss && s.price > s.stopLoss)
   ? +Math.min(MAX_POS, RISK_SPOT / ((s.price - s.stopLoss) / s.price)).toFixed(3) : null;
 // signals kalite sırasıyla gelir (scanAll). Aynı gün aynı sinyal tekrar gönderilmez; kota dolunca kalanlar bekler.
@@ -1268,7 +1289,7 @@ export async function main() {
     }
     { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e));
       await researchSummary(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Araştırma özeti]", e?.message || e));
-      await gapShStep(st, nyDate(), P.mins, { wd: P.wd, send: t => sendTG(t, { panel: "karne" }) }).then(s => { if (s) writeMarket({ gapSh: s }); }).catch(e => console.error("[Boşluk gölge]", e?.message || e));   // 🧪 ileri ölçüm, mesaj yok
+      await gapShStep(st, nyDate(), P.mins, { wd: P.wd, send: t => sendTG(t, { panel: "karne" }) }).then(s => { if (s || st.gapShWhy) writeMarket({ ...(s ? { gapSh: s } : {}), ...(st.gapShWhy ? { gapShWhy: st.gapShWhy } : {}) }); }).catch(e => console.error("[Boşluk gölge]", e?.message || e));   // 🧪 ileri ölçüm, mesaj yok
       await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e));
       await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ixSigStep(st, nyDate()).catch(e => console.error("[Endeks sinyali]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)

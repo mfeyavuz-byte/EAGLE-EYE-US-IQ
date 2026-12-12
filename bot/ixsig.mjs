@@ -41,5 +41,5 @@ export function fmtIxSig(M, short = false) {
       (sd?.n ? ` · geçmiş ${sd.n} işlem ort ${p(sd.avg)} ↔ pasif ${p(sd.te?.base)} ${sd.pass ? "✅" : "ℹ"}` : ""); }).filter(Boolean);
   const W = M?.breadth, E = M?.vk?.bf?.ew, ew = W?.p != null && !short ? `🛡️ Piyasa genişliği: hisselerin yüzde ${Math.round(W.p * 100)} kadarı 50g ortalama üstünde${W.near ? " · SPY tepeye yakın" : ""}${W.ew ? ` · ⚠ erken uyarı (uyumsuzluk) ${E?.live ? "✅ ölçülmüş" : "ℹ bilgi"}` : ""}` : null;
   return [short ? "🦾 Endeks / metal sinyalleri" : "🦾 ENDEKS / METAL BOT SİNYALİ (günlük · 25 iş günü · yalnız ALIM)", ...L, ...(ew ? [ew] : []),
-    ...(short ? [] : ["✅ ölçülmüş (2008–2019 ve 2020 sonrası kârlı + pasif tutuştan iyi + rastgele günlerin %95'inden iyi) · ℹ bilgi"])].join("\n");
+    ...(short ? [] : ["✅ ölçülmüş (2017–2019 ve 2020 sonrası kârlı + pasif tutuştan iyi + rastgele günlerin %95'inden iyi) · ℹ bilgi"])].join("\n");
 }

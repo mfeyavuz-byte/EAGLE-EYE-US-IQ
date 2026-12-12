@@ -938,7 +938,7 @@
    "id": 58,
    "t": "2026-12-11",
    "ozet": "GitHub yazma bütçesi sayacı + tick 45 sn (Gemini denetimi 1-2)",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 2,
    "commits": [
     "cd3315f"
@@ -1207,9 +1207,9 @@
    "durum": "tamam",
    "kabul": 4,
    "commits": [
+    "724bd91",
     "ba790ce",
-    "dad9b26",
-    "bu"
+    "dad9b26"
    ],
    "test": [
     "2017"
@@ -1243,6 +1243,21 @@
    ],
    "test": [
     "ani hareket güçlü hacim"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 78,
+   "t": "2026-12-12",
+   "ozet": "2017+ sonuçlarını uygula: Hisse AL sektör notu, kanıtlı sinyal etiketi, sahte kırılım ℹ + PUT/sat fikri",
+   "durum": "tamam",
+   "kabul": 3,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "2017 uygulama"
    ],
    "canli": [],
    "eksik": []

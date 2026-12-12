@@ -64,3 +64,14 @@ test("kırılım olayları karneye günde bir, kapanışa yakın; sahte kırıl�
   assert.equal(a.src, BR_SRC.O); assert.equal(a.dir, "C"); assert.equal(a.target, 123.9);
   assert.equal(b.dir, "P"); assert.equal(b.src, "Sahte kırılım"); assert.equal(b.target, 44);
 });
+
+import { fmtFalseBr } from "../bot/run.mjs";
+import { readFileSync } from "node:fs";
+test("2017 uygulama: sahte kırılım ℹ bilgi mesajı — elde varsa sat, PUT alım fikri, site=Telegram", () => {
+  const t = fmtFalseBr([{ sym: "AAA", p: 48.2, lo: 50, hi: 50.6, st: 51.2, contract: "17.01 48P" }]);
+  assert.match(t, /^🧱 SAHTE KIRILIM · ℹ bilgi/); assert.match(t, /AAA ~48\.20 · direnç 50–50\.6 kırıldı, geri döndü · elde varsa SAT · PUT alım fikri: 17\.01 48P · stop 51\.2/);
+  assert.equal(fmtFalseBr([]), null);
+  const R = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8"), H = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
+  assert.match(R, /sendTG\(txt, \{ panel: "kirilim" \}\)/); assert.match(H, /block\(feed, "kirilim"/); assert.match(H, /kirilim: "Sahte kırılım \(bilgi\)"/);
+  assert.doesNotMatch(t, /yaz|açığa|short/i);
+});
