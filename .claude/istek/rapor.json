@@ -1300,11 +1300,26 @@
    "durum": "acik",
    "kabul": 3,
    "commits": [
-    "8114dca",
-    "bu"
+    "2f71027",
+    "8114dca"
    ],
    "test": [
     "endeks etf"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 82,
+   "t": "2026-12-12",
+   "ozet": "10X gevşek tutuş varyantları ölçümü (30h yarıya in, 40h+−%40, 2×'te yarı sat, −%50 iz)",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "10X gevşek varyantlar (#82)"
    ],
    "canli": [],
    "eksik": []
