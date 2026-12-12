@@ -39,6 +39,10 @@ if (cmd === "ekle") {
       for (const t of x.test || []) if (!T.includes(t)) bad.push(`#${id} test bulunamadı: "${t}"`); } }
   if (!want.length) bad.push("istek no yok");
   if (bad.length) { console.error("❌ İSTEK KONTROLÜ: " + bad.join(" · ")); process.exit(1); } console.log(`✓ istek ${want.map(i => "#" + i).join(" ")}`);
+} else if (cmd === "not") {                                                 // node tools/istek.mjs not "metin" [--bitti] → ISTEKLER.md İstek geçmişi bölümüne
+  const { insertNote } = await import("../bot/istek.mjs"), F = ROOT + ".claude/skills/oneri/ISTEKLER.md", txt = A.slice(1).filter(x => x !== "--bitti").join(" ").trim();
+  if (!txt) { console.error("❌ not metni boş"); process.exit(1); }
+  writeFileSync(F, insertNote(readFileSync(F, "utf8"), txt, today(), has("--bitti"))); console.log("📒 İstek geçmişine eklendi");
 } else if (cmd === "rapor") {
   const L = load(), T = testSrc(), bu = new Set(ids(opt("--bu")[0])), runT = has("--test");
   const P = await fetch(`https://gist.githubusercontent.com/mfeyavuz-byte/96ad8dc821abd7e50c12ececfba5f8f9/raw/panel.json?t=${Date.now()}`).then(r => r.json()).catch(() => null);

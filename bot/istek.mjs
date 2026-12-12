@@ -21,3 +21,13 @@ export const readIstek = () => { try { return JSON.parse(readFileSync(ISTEK_RAPO
 export const fmtIstek = E => (E?.n ? [`📋 İstek uyumu: ${E.ok}/${E.n} doğrulandı (%${Math.round(E.puan * 100)}) · ✅ = kabul ölçütü + commit + test + canlı alan`,
   ...E.eksik.slice(0, 5).map(x => `⚠ #${x.id} ${x.ozet} — eksik: ${x.eksik.join(", ")}`), ...E.acik.slice(0, 5).map(x => `⏳ #${x.id} ${x.ozet}`),
   ...E.bekle.slice(0, 3).map(x => `👤 #${x.id} ${x.ozet} (senin adımın)`)].join("\n") : "📋 İstek uyumu: defter boş");
+// 📒 defter notu (#79): ISTEKLER.md'de satırı HER ZAMAN "## İstek geçmişi" bölümünün sonuna ekler (dosya sonuna değil —
+// 12-12: sona eklenenler "Tekrarlayan şikâyet kalıpları" altında açık iş gibi görünmüştü). bitti → üstü çizili.
+export function insertNote(md, text, d, bitti = false) {
+  const L = String(md || "").split("\n"), h = L.findIndex(l => l.startsWith("## İstek geçmişi"));
+  const line = bitti ? `- ✅ ~~${d} ${text}~~` : `- ${d} ${text}`;
+  if (h < 0) return [...L, "", "## İstek geçmişi", line].join("\n");
+  let e = L.findIndex((l, i) => i > h && l.startsWith("## ")); if (e < 0) e = L.length;
+  while (e > h + 1 && !L[e - 1].trim()) e--;                                  // bölüm sonundaki boş satırların önüne
+  L.splice(e, 0, line); return L.join("\n");
+}

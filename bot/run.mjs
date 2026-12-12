@@ -27,6 +27,7 @@ import { league, fmtLeague } from "./league.mjs";
 import { PED_FILE } from "../research/ped.mjs";
 import { SETUPS_FILE, setupTeOk, setupsSum } from "./setuplive.mjs";
 import { REB_FILE } from "./rebstudy.mjs";
+import { kanitRows, fmtKanit, kanitTag, rebOk, measTag } from "./kanit.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState } from "./ai.mjs";
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
@@ -165,12 +166,22 @@ async function reboundStep(st, today, all) {
     out.push({ ...c, contract: o.txt, opt: o });
   }
   st.rebDay = today;
-  const txt = fmtRebound(out);
+  const txt = kanitTag(measTag(fmtRebound(out), rebOk(readMarket().reb)), st, "donus");   // haftalık ölçüm düşerse ℹ                      // ✅ kanıt karnesi bozulma derse başlık düşer (#79)
   if (txt && await sendTG(txt, { panel: "donus" })) for (const x of out) {
     tb(st, { hz: "d3", src: "Dönüş", sym: x.sym, d: today, entry: x.close, target: x.target, stop: x.stop });
     await oi(st, { src: "Dönüş", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.close, target: x.target, stop: x.stop, why: x.mom ? "aşırı satım dönüşü + momentum lideri" : "aşırı satım dönüşü", score: x.mom ? 1.2 : 1.0, d: today }, x.opt);
   }
   console.log(`[Dönüş] aday ${cands.length} · kaliteli ${out.length}`);
+}
+// ✅ KANIT KARNESİ (#79): günde bir hesap (site + başlık düşürme) · pazar günü haftalık Telegram özeti (karne)
+async function kanitStep(st, today, wd) {
+  if (st.kanit?.d !== today) {
+    const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
+    const R = readMarket().reb, E = rebOk(R) && R.C.base.avg != null ? { donus: R.C.base.avg } : {};
+    st.kanit = { d: today, rows: kanitRows(st, CUR_FAST, new Map(spy.map(b => [new Date(b.ts).toISOString().slice(0, 10), b.close])), E) };
+    writeMarket({ kanit: st.kanit });
+  }
+  if (wd === "Sun" && st.kanitW !== weekKey(today)) { const txt = fmtKanit(st.kanit.rows); if (!txt || await sendTG(txt, { panel: "karne" })) st.kanitW = weekKey(today); }
 }
 // 1–2 AY TUTUŞ (haftada 1, haftanın ilk işlem günü 15:30–15:50 NY): yalnız research/hold.mjs testi geçtiyse (abd_hold.json use)
 async function holdStep(st, today) {
@@ -192,7 +203,7 @@ async function holdStep(st, today) {
   for (const x of list) {                                                    // ~2 ay vadeli, delta ≈ 0.5 call (yalnız ALIM)
     x.opt = await pickOpt(st, "Tutuş", x.sym, "C", r, 40, 75, 60, today); x.contract = x.opt.txt;
   }
-  const txt = fmtHold(list, cfg);
+  const txt = kanitTag(fmtHold(list, cfg), st, "tutus");
   st.holdLast = txt ? { d: today, txt } : null;
   if (txt && await sendTG(txt, { panel: "tutus" })) for (const x of list) {
     tb(st, { hz: "m", src: "Tutuş (1–2 ay)", sym: x.sym, d: today, entry: x.price, stop: x.stop });
@@ -1275,7 +1286,8 @@ export async function main() {
   const open = await isMarketOpen();
   if (!open && !FORCE) {
     console.log("⏰ ABD piyasası kapalı — tarama yok.");
-    { const P = nyParts(); await marketStep(st, nyDate(), P.mins, [], P.wd).catch(e => console.error("[Pano]", e?.message || e)); }   // temalar · takvim · içeriden alımlar kapalıyken de
+    { const P = nyParts(); await marketStep(st, nyDate(), P.mins, [], P.wd).catch(e => console.error("[Pano]", e?.message || e));
+      await kanitStep(st, nyDate(), P.wd).catch(e => console.error("[Kanıt]", e?.message || e)); }   // temalar · takvim · içeriden alımlar kapalıyken de
     // Site "Tara": piyasa kapalıyken de dolu kalsın — son yayından 6 saat geçtiyse son kapanışlarla bir kez tara ve yaz
     let allC = [];
     const needAim = !st.aim && isOn(st.prefs, "model10") && Date.now() - (st.aimTryTs || 0) > 3600e3;   // model portföy hiç kurulmadıysa kapalıyken de son kapanışlarla kur (saatte en çok 1 deneme)
@@ -1290,6 +1302,7 @@ export async function main() {
     { const P = nyParts(); await portfolioStep(st, nyDate(), P.mins, allC, P.wd, ideaBooks, UNI).catch(e => console.error("[Portföy]", e?.message || e));
       await researchSummary(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Araştırma özeti]", e?.message || e));
       await gapShStep(st, nyDate(), P.mins, { wd: P.wd, send: t => sendTG(t, { panel: "karne" }) }).then(s => { if (s || st.gapShWhy) writeMarket({ ...(s ? { gapSh: s } : {}), ...(st.gapShWhy ? { gapShWhy: st.gapShWhy } : {}) }); }).catch(e => console.error("[Boşluk gölge]", e?.message || e));   // 🧪 ileri ölçüm, mesaj yok
+      await kanitStep(st, nyDate(), P.wd).catch(e => console.error("[Kanıt]", e?.message || e));   // ✅ kanıt karnesi (#79)
       await pedStep(st, nyDate(), P.mins, P.wd).catch(e => console.error("[Kayma]", e?.message || e));
       await fundStep(st, nyDate(), P.mins).catch(e => console.error("[Temel veri]", e?.message || e)); await ixhStep(st, nyDate()).catch(e => console.error("[Endeks geçmişi]", e?.message || e)); await ixSigStep(st, nyDate()).catch(e => console.error("[Endeks sinyali]", e?.message || e)); await ordersStep(st, nyDate()).catch(() => {}); }   // model · trade · opsiyon · paper → site (kapalıyken de)
     { const P = nyParts(), d = nyDate();                                         // kapanıştan sonra günün son 1G grafiği (bir kez)
