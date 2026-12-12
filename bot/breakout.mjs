@@ -76,10 +76,10 @@ export function brCompact(rows, P, ma = {}) {
   const e = s.ev === "ONAY" ? "O" : s.ev === "KONSOL" ? "C" : s.ev === "IPTAL" ? "X" : s.rt ? "R" : "K";
   if (["O", "C", "X"].includes(e) && s.k < n) return null;                       // olay yalnız gerçekleştiği gün (bayat sinyal yok)
   const r2 = v => (v == null ? null : +v.toFixed(2)), cf = e === "O" ? confluence(rows, P, s, s, ma) : null;
-  const rr = ["O", "C"].includes(e) ? brRR(s.entry, s.stop, s.tgt) : null;
+  const rr = ["O", "C"].includes(e) ? brRR(s.entry, s.stop, s.fx?.[0] ?? s.tgt) : null;   // hedef Fib 1.272 (ölçüm: +0.25R ↔ ölçülen hareket +0.18R)
   return { e, lo: r2(s.z.lo), hi: r2(s.z.hi), n: s.z.n, tg: r2(s.tgt), st: r2(s.stop ?? null), d: n - s.b, ...(cf ? { cf } : {}), rv: s.rv, ...(e !== "X" && s.fx ? { fx: s.fx } : {}), ...(rr != null ? { rr } : {}) };
 }
-export const fmtBr = b => (!b ? null : `🧱 Kırılım yapısı: direnç $${b.lo}–$${b.hi} (${b.n} dokunuş) · ${BR_LABEL[b.e]}${b.e !== "X" && b.tg ? ` · ölçülen hareket hedefi $${b.tg}` : ""}${b.st ? ` · stop $${b.st}` : ""}${b.cf ? ` · kesişim ${b.cf}/3` : ""}${b.fx ? ` · Fib uzatma $${b.fx[0]} / $${b.fx[1]}` : ""}${b.rr != null ? ` · R:R ${b.rr}${b.rr >= 3 ? " ✓" : " (< 3)"}` : ""}`);
+export const fmtBr = b => (!b ? null : `🧱 Kırılım yapısı: direnç $${b.lo}–$${b.hi} (${b.n} dokunuş) · ${BR_LABEL[b.e]}${b.e !== "X" && b.fx ? ` · hedef (Fib 1.272) $${b.fx[0]} · 1.618 $${b.fx[1]}` : ""}${b.e !== "X" && b.tg ? ` · ölçülen hareket $${b.tg}` : ""}${b.st ? ` · stop $${b.st}` : ""}${b.cf ? ` · kesişim ${b.cf}/3` : ""}${b.rr != null ? ` · R:R ${b.rr}${b.rr >= 3 ? " ✓" : " (< 3)"}` : ""}`);
 // canlı: son mumda durum (BEKLE/ONAY/…) — en yakın kırılım son W gün içindeyse
 export function brState(rows, P) {
   const n = rows.length - 1;

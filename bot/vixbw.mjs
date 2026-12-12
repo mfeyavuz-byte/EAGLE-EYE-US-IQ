@@ -4,16 +4,23 @@
 // Mesaj: ters yapının ilk günü + sürerse en çok 7 günde bir (spam yok).
 export const VIXBW = { FILE: "abd_vixbw.json", V: 1, SYMS: ["SPY", "QQQ", "IWM"], GAP_D: 7, STOP_ATR: 2, H: 10 };
 const f2 = x => (x == null ? "—" : (+x).toFixed(2)), pc = x => (x >= 0 ? "+" : "−") + "%" + Math.abs(x * 100).toFixed(1);
+// ◐ YARIM BOYUT (kullanıcı 12-13 "yap"): dayanak kapısı ✗ ama gerçek opsiyon KISA vade (~18 g, ≤ 5 g tut) kapıyı geçti → yarım boyut, açık not (3 vadeden biri, sonradan seçim riski)
+export const VIXH = { CFG: { lo: 10, hi: 25, t: 18 }, H: 5 };
+export const vixHalf = res => !res?.ok && !!res?.opt?.["kısa"]?.ok && res.v >= VIXBW.V;
 // bugün mesaj gitmeli mi: ters yapı var · (dün yoktu ya da son mesajdan ≥ GAP_D gün geçti) · ölçüm ok
 export function vixBwDue(bw, bw0, lastSent, today, res) {
-  if (!bw || !res?.ok || !(res.v >= VIXBW.V)) return false;
+  if (!bw || !(res?.ok || vixHalf(res)) || !(res.v >= VIXBW.V)) return false;
   if (!bw0) return true;
   return !lastSent || (Date.parse(today) - Date.parse(lastSent)) / 864e5 >= VIXBW.GAP_D;
 }
 // ters yapı BİTTİ günü (dün VIX ≥ VIX3M, bugün değil) · ayrı ölçüm kararı (okB)
 export const vixEndDue = (bw, bw0, res) => !bw && !!bw0 && !!res?.okB && res.v >= VIXBW.V;
 export function fmtVixBw(vx, v3, list, res, end = false) {
-  const s = end ? res?.spot?.bitti : res?.spot?.her, o = end ? res?.optB?.taban : res?.opt?.taban;
+  const half = !end && vixHalf(res), s = end ? res?.spot?.bitti : res?.spot?.her, o = end ? res?.optB?.taban : half ? res?.opt?.["kısa"] : res?.opt?.taban;
+  if (half) return [`🌡️ VIX TERS YAPI — ENDEKS CALL AL (◐ YARIM BOYUT · kısa vade)`,
+    `VIX ${f2(vx)} ≥ VIX3M ${f2(v3)} (panik bölgesi) · ~${VIXH.CFG.t} günlük kontrat · ≤ ${VIXH.H} gün tut, stop ${VIXBW.STOP_ATR} ATR`,
+    ...list.map(x => `🟢 ${x.sym} CALL AL (yarım) — Giriş ~${f2(x.S)} · Stop ${f2(x.stop)}${x.contract ? `\n   ${x.contract}` : ""}`),
+    `Kanıt: gerçek opsiyon kısa vade ${o ? `${o.n} işlem ort ${pc(o.y)} ↔ rastgele ${pc(o.c)} · p ${o.p}` : "—"} · ⚠ dayanak kapısı sınırda (✗), 3 vadeden yalnız kısa geçti`].join("\n");
   return [end ? `🌡️ VIX TERS YAPI BİTTİ — ENDEKS CALL AL (✅ ölçümle kanıtlı)` : `🌡️ VIX TERS YAPI — ENDEKS CALL AL (✅ ölçümle kanıtlı)`,
     end ? `VIX ${f2(vx)} < VIX3M ${f2(v3)} (panik geçiyor) · ≤ ${VIXBW.H} gün tut, stop ${VIXBW.STOP_ATR} ATR` : `VIX ${f2(vx)} ≥ VIX3M ${f2(v3)} (panik bölgesi) · ≤ ${VIXBW.H} gün tut, stop ${VIXBW.STOP_ATR} ATR`,
     ...list.map(x => `🟢 ${x.sym} CALL AL — Giriş ~${f2(x.S)} · Stop ${f2(x.stop)}${x.contract ? `\n   ${x.contract}` : ""}`),

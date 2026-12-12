@@ -594,7 +594,7 @@ function scanMatch(x) {
 function scanDetail(x) {
   const lv = isIdx(x) ? `<div class="t" style="margin:0">${esc(x.sec)} · bot bu endeks için kısa vadeli CALL/PUT fikirlerini Opsiyon → SPY / QQQ bölümünde verir.</div>` : x.sig ? `<div><b>Bot: ${x.sig === "AL" ? "🟢 AL" : "🔴 SAT"}</b>${x.tg ? ` · hedef ${x.tg}` : ""}${x.st ? ` · stop ${x.st}` : ""}</div>` : `<div class="t" style="margin:0">Bot bu hissede şu an sinyal vermiyor.</div>`;
   const fl = (x.f || "").split("").filter(Boolean).map(k => `<span class="tg">${FLAG[k]}</span>`).join("") + (x.ta || []).map(t => `<span class="tg">📐 ${TAL[t.slice(0, -1)] || t} ${t.endsWith("C") ? "↑" : "↓"}</span>`).join("") + (x.br ? `<span class="tg">🧱 ${BRS[x.br.e]}</span>` : "");
-  const brL = x.br ? `<div class="t" style="margin:6px 0 0">🧱 Kırılım yapısı: direnç $${x.br.lo}–$${x.br.hi} (${x.br.n} dokunuş) · ${BRL[x.br.e] || ""}${x.br.e !== "X" && x.br.tg ? ` · ölçülen hareket hedefi $${x.br.tg}` : ""}${x.br.st ? ` · stop $${x.br.st}` : ""}${x.br.cf ? ` · kesişim ${x.br.cf}/3` : ""}${x.br.fx ? ` · Fib uzatma $${x.br.fx[0]} / $${x.br.fx[1]}` : ""}${x.br.rr != null ? ` · R:R ${x.br.rr}${x.br.rr >= 3 ? " ✓" : " (< 3)"}` : ""}</div>` : "";
+  const brL = x.br ? `<div class="t" style="margin:6px 0 0">🧱 Kırılım yapısı: direnç $${x.br.lo}–$${x.br.hi} (${x.br.n} dokunuş) · ${BRL[x.br.e] || ""}${x.br.e !== "X" && x.br.fx ? ` · hedef (Fib 1.272) $${x.br.fx[0]} · 1.618 $${x.br.fx[1]}` : ""}${x.br.e !== "X" && x.br.tg ? ` · ölçülen hareket $${x.br.tg}` : ""}${x.br.st ? ` · stop $${x.br.st}` : ""}${x.br.cf ? ` · kesişim ${x.br.cf}/3` : ""}${x.br.rr != null ? ` · R:R ${x.br.rr}${x.br.rr >= 3 ? " ✓" : " (< 3)"}` : ""}</div>` : "";
   return `<div class="sdet">${lv}${brL}
     <div class="stats"><div class="stat"><div class="k">RSI</div><div class="v">${x.r ?? "—"}</div></div><div class="stat"><div class="k">ADX (trend gücü)</div><div class="v">${x.a ?? "—"}</div></div>
     <div class="stat"><div class="k">Hacim temposu</div><div class="v">${x.v != null ? x.v + "×" : "—"}</div></div><div class="stat"><div class="k">1 ay / 3 ay</div><div class="v" style="font-size:13px">${pct(x.m1)}<br>${pct(x.m3)}</div></div>
@@ -1324,7 +1324,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v101";
+const SITE_V = "v102";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

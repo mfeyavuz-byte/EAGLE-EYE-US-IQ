@@ -52,7 +52,7 @@ test("kırılım durum makinesi tarama biçimi: yalnız olay günü, etiket", ()
   assert.equal(at([...base, 112, 112.8]).e, "K"); assert.equal(at([...base, 112, 112.8, 111.5]).e, "R");
   const o = at([...base, 112, 112.8, 111.5, 110.9, 112.9]); assert.equal(o.e, "O"); assert.ok(o.st < o.hi && o.tg > o.hi && o.n >= 2);
   assert.equal(at([...base, 112, 112.8, 111.5, 110.9, 112.9, 113.5]), null);           // onay ertesi gün bayat → yok
-  assert.match(fmtBr(o), /^🧱 Kırılım yapısı: direnç \$110\.5–\$110\.7 \(2 dokunuş\) · geri test \+ destek dönüşümü onaylandı · ölçülen hareket hedefi/);
+  assert.match(fmtBr(o), /^🧱 Kırılım yapısı: direnç \$110\.5–\$110\.7 \(2 dokunuş\) · geri test \+ destek dönüşümü onaylandı · (hedef \(Fib 1\.272\) \$[\d.]+ · 1\.618 \$[\d.]+ · )?ölçülen hareket \$/);
 });
 
 import { brBook, BR_SRC } from "../bot/run.mjs";
@@ -69,7 +69,7 @@ import { fmtFalseBr } from "../bot/run.mjs";
 import { readFileSync } from "node:fs";
 test("2017 uygulama: sahte kırılım ℹ bilgi mesajı — elde varsa sat, PUT alım fikri, site=Telegram", () => {
   const t = fmtFalseBr([{ sym: "AAA", p: 48.2, lo: 50, hi: 50.6, st: 51.2, contract: "17.01 48P" }]);
-  assert.match(t, /^🧱 SAHTE KIRILIM · ℹ bilgi/); assert.match(t, /AAA ~48\.20 · direnç 50–50\.6 kırıldı, geri döndü · elde varsa SAT · PUT alım fikri: 17\.01 48P · stop 51\.2/);
+  assert.match(t, /^🧱 SAHTE KIRILIM → PUT AL \(✅/); assert.match(t, /AAA ~48\.20 · direnç 50–50\.6 kırıldı, geri döndü · elde varsa SAT · PUT alım fikri: 17\.01 48P · stop 51\.2/);
   assert.equal(fmtFalseBr([]), null);
   const R = readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8"), H = readFileSync(new URL("../panel/index.html", import.meta.url), "utf8");
   assert.match(R, /sendTG\(txt, \{ panel: "kirilim" \}\)/); assert.match(H, /block\(feed, "kirilim"/); assert.match(H, /kirilim: "Sahte kırılım \(bilgi\)"/);

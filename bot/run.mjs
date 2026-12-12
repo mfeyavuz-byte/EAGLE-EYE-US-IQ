@@ -125,7 +125,7 @@ async function duyuruRequest(st) {
 import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus, mergePushLog, pushWeek } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
-import { VIXBW, vixBwDue, vixEndDue, fmtVixBw, SEC, secFeat, secPass, fmtSec } from "./vixbw.mjs";
+import { VIXBW, VIXH, vixHalf, vixBwDue, vixEndDue, fmtVixBw, SEC, secFeat, secPass, fmtSec } from "./vixbw.mjs";
 import { macroLive, kalshiLine } from "./rejim2.mjs";
 import { metaScore } from "./metalabel.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
@@ -187,7 +187,7 @@ async function reboundStep(st, today, all) {
 async function vixBwStep(st, today) {
   st.vbwDay = today;
   const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED), res = f === READ_FAILED ? null : f[VIXBW.FILE];
-  if (!res?.ok && !res?.okB) return;
+  if (!res?.ok && !res?.okB && !vixHalf(res)) return;
   const done = rows => (rows || []).filter(r => nyParts(new Date(r.ts)).date < today);
   const vx = done(await fetchDaily("^VIX").catch(() => [])), v3r = done(await fetchDaily("^VIX3M").catch(() => []));
   if (vx.length < 50) return;
@@ -198,12 +198,12 @@ async function vixBwStep(st, today) {
   for (const sym of VIXBW.SYMS) {
     const d = done(await fetchDaily(sym).catch(() => [])); if (d.length < 20) continue;
     const atr = d.slice(-14).reduce((s, b, k) => { const pc = d[d.length - 15 + k].close; return s + Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc)); }, 0) / 14, S = d.at(-1).close;
-    const o = await pickOpt(st, "VIX ters yapı", sym, "C", r, 20, 45, 30, today);
+    const hf = !end && vixHalf(res), o = hf ? await pickOpt(st, "VIX ters yapı", sym, "C", r, VIXH.CFG.lo, VIXH.CFG.hi, VIXH.CFG.t, today) : await pickOpt(st, "VIX ters yapı", sym, "C", r, 20, 45, 30, today);
     list.push({ sym, S, stop: +(S - VIXBW.STOP_ATR * atr).toFixed(2), contract: o.txt, opt: o });
   }
   if (list.length && await sendTG([fmtVixBw(c[n], v3[n], list, res, end), await betsLine(list.map(x => ({ sym: x.sym, dir: "C" }))).catch(() => null)].filter(Boolean).join("\n"), { panel: "fikir" })) {
     st.vbwSent = today;
-    for (const x of list) await oi(st, { src: "VIX ters yapı", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: end ? "VIX ters yapı bitti → endeks CALL" : "VIX ters yapı (panik bölgesi) → endeks CALL", score: 1.2, d: today }, x.opt);
+    for (const x of list) await oi(st, { src: "VIX ters yapı", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: end ? "VIX ters yapı bitti → endeks CALL" : vixHalf(res) ? "VIX ters yapı → endeks CALL (yarım boyut, kısa vade)" : "VIX ters yapı (panik bölgesi) → endeks CALL", score: 1.2, d: today }, x.opt);
   }
 }
 // 📰 HİSSE OLAY SİNYALLERİ (#86): PEAD CALL · parabolik PUT · haber tepkisi ters — yalnız research/evx.mjs kararı ok olan tür · günde bir 15:45 NY (ölçüm: o günün kapanışı)
@@ -844,7 +844,7 @@ export const RISK_SPOT = +(process.env.RISK_SPOT || 0.01), MAX_POS = +(process.e
 export const BR_SRC = { O: "Kırılım retest", C: "Kırılım konsol.", X: "Sahte kırılım" };
 // 🧱 SAHTE KIRILIM → ℹ bilgi mesajı (#78, kullanıcı 12-12: "bilgi olsun · elde varsa sat · opsiyonda PUT"): 2015+ 1080 kırılım, PUT +%1.17 ↔ plasebo 0.90,
 // p 0.03, 3 dönem ✓ ama BH'de kaldı → ✅ değil ℹ · günde bir, kapanışa yakın (15:45+) · en çok 6 hisse · yalnız ALIM (PUT alımı, spot için "elde varsa sat")
-export const fmtFalseBr = list => (list?.length ? ["🧱 SAHTE KIRILIM · ℹ bilgi (ölçüm: rastgeleyi geçti, çoklu deneme düzeltmesinde kaldı)",
+export const fmtFalseBr = list => (list?.length ? ["🧱 SAHTE KIRILIM → PUT AL (✅ ölçümle kanıtlı: 2017+ ort +%1.3 · p 0.015 · 3 dönem ✓)",
   ...list.map(x => `🔴 ${x.sym} ~${x.p.toFixed(2)} · direnç ${x.lo}–${x.hi} kırıldı, geri döndü · elde varsa SAT · PUT alım fikri${x.contract ? `: ${x.contract}` : ""}${x.st ? ` · stop ${x.st}` : ""}`),
   "Ufuk ~20 işlem günü · stop kırılım tepesinin üstünde kapanış"].join("\n") : null);
 export async function brFalseStep(st, rows, today, mins) {
@@ -864,7 +864,7 @@ export function brBook(st, rows, today, mins) {
   let n = 0;
   for (const r of rows) { const b = r.br; if (!b || !BR_SRC[b.e] || !(r.p > 0)) continue;
     const up = b.e !== "X", R = b.st ? Math.abs(r.p - b.st) : null;
-    if (tb(st, { hz: "m", src: BR_SRC[b.e], sym: r.s, d: today, dir: up ? "C" : "P", entry: r.p, stop: b.st, target: up ? b.tg : R ? +(r.p - 2 * R).toFixed(2) : null })) n++; }
+    if (tb(st, { hz: "m", src: BR_SRC[b.e], sym: r.s, d: today, dir: up ? "C" : "P", entry: r.p, stop: b.st, target: up ? (b.fx?.[0] ?? b.tg) : R ? +(r.p - 2 * R).toFixed(2) : null })) n++; }
   st.brD = today; return n;
 }
 // ⚠ Hisse AL kenar haritası (12-11, 6330 fikir): üç dönemde de SPY'ın gerisinde kalan sektör → fikir kalır, uyarı eklenir (kullanıcı kararı: dışlama yok)

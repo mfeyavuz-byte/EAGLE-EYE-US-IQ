@@ -1416,9 +1416,9 @@
    "durum": "tamam",
    "kabul": 5,
    "commits": [
+    "b075734",
     "d117135",
-    "3a8d035",
-    "bu"
+    "3a8d035"
    ],
    "test": [
     "#88 Fama-French",
@@ -1469,6 +1469,21 @@
    ],
    "test": [
     "#91"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 92,
+   "t": "2026-12-13",
+   "ozet": "Canlı: sahte kırılım PUT kanıtlı · VIX ters yapı kısa vade CALL yarım boyut · kırılım hedefi Fib 1.272",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "#92"
    ],
    "canli": [],
    "eksik": []

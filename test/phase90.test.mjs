@@ -17,9 +17,9 @@ test("#90 kırılım Fib uzatma 1.272/1.618 + R:R", () => {
   assert.deepEqual(FIB_EXT, [1.272, 1.618]); assert.deepEqual(fx, [+(L + 1.272 * (H - L)).toFixed(2), +(L + 1.618 * (H - L)).toFixed(2)]);
   assert.equal(fibExt(rows.map(r => ({ ...r, high: 1 })), { z: { i0: 0 }, b: 5 }, 9), null);
   assert.equal(brRR(10, 9, 13), 3); assert.equal(brRR(10, 9, 9.5), null); assert.equal(brRR(10, 10, 13), null);
-  const t = fmtBr({ e: "O", lo: 9, hi: 10, n: 3, tg: 13, st: 9, fx: [12.4, 13.5], rr: 3 }); assert.match(t, /Fib uzatma \$12\.4 \/ \$13\.5/); assert.match(t, /R:R 3 ✓/);
+  const t = fmtBr({ e: "O", lo: 9, hi: 10, n: 3, tg: 13, st: 9, fx: [12.4, 13.5], rr: 3 }); assert.match(t, /hedef \(Fib 1\.272\) \$12\.4 · 1\.618 \$13\.5 · ölçülen hareket \$13/); assert.match(t, /R:R 3 ✓/);
   assert.match(fmtBr({ e: "O", lo: 9, hi: 10, n: 3, tg: 11, st: 9, rr: 1.2 }), /R:R 1\.2 \(< 3\)/); assert.doesNotMatch(fmtBr({ e: "X", lo: 9, hi: 10, n: 3 }), /Fib/);
-  const site = readFileSync("panel/index.html", "utf8"); assert.ok(site.includes("Fib uzatma $${x.br.fx[0]} / $${x.br.fx[1]}") && site.includes('" (< 3)"'));
+  const site = readFileSync("panel/index.html", "utf8"); assert.ok(site.includes("hedef (Fib 1.272) $${x.br.fx[0]} · 1.618 $${x.br.fx[1]}") && site.includes('" (< 3)"'));
 });
 test("#90 EMA 9 tam dizilim + RSI negatif uyumsuzluk (aynası), etiketler site = bot", () => {
   const d = days(400);
