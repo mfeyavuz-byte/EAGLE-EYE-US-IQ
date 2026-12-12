@@ -5,7 +5,10 @@
 //            · .env/gizli anahtar okumak, anahtarı dışarı göndermek (gerçek işlem uçları: Alpaca canlı, Binance) · bu kilidi, ayarları, iş akışlarını değiştirmek.
 //   SERBEST: her türlü okuma (cat, grep, git log, Read), proje kodunu düzenlemek, veri (JSON/CSV/fiyat) indirmek, indirilen veriyi kendi betiğine akıtmak,
 //            .env'i --env-file ile kullanmak, .env.example. Codex ve Gemini bu kancayı çalıştırmaz: AGENTS.md'deki aynı kurala uyar.
-import { readFileSync } from "node:fs";
+//   🗂 İNDİRME KAYDI: dış kod indirildiğinde hedef ~/.cache/dis-kod/indirilen.json'a yazılır; o kodu DOLAYLI çalıştıran/yükleyen komut da sorulur
+//      (betiğe klasör argümanı, cd + yorumlayıcı, sys.path '.', betiğin içinde o yol). Silinen klasör kayıttan düşer.
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
+import { dirname, resolve, basename } from "node:path";
 let inp = {}; try { inp = JSON.parse(readFileSync(0, "utf8")); } catch { process.exit(0); }
 const t = inp.tool_name || "", x = inp.tool_input || {}, path = String(x.file_path || x.notebook_path || "");
 const CTX = /^mcp__plugin_context-mode/.test(t), RUN = t === "Bash" || CTX;
@@ -74,7 +77,43 @@ if (RUN) {
   /* kilidi, ayarları, iş akışlarını değiştirmek */
   if (PARCA.some(s => KORUNAN.test(s) && YAZ.test(s)) || KOMUT(/^git\s+config\b[^\n]*hooksPath/) || /(^|\s)--no-verify\b/.test(sh))
     sor.push("KİLİT/ayar/iş akışı dosyası değişecek (.claude/hooks, .claude/settings, .github/workflows, git kancaları). Yalnız kullanıcı onayıyla.");
+  /* 🗂 indirme kaydı + dolaylı yükleme */
+  try { const d = dolayli(PARCA, BAS); if (d) sor.push(d); } catch {}
   if (sor.length) out("ask", "🛡 Dış kod kilidi: " + sor.join(" · "));
+}
+function dolayli(PARCA, BAS) {
+  const HOME = process.env.HOME || "", DEPO = process.env.CLAUDE_PROJECT_DIR || "", KAYIT = process.env.DIS_KOD_KAYIT || HOME + "/.cache/dis-kod/indirilen.json";
+  let kayit = []; try { kayit = JSON.parse(readFileSync(KAYIT, "utf8")).filter(r => r && r.p && existsSync(r.p)); } catch {}
+  const VAR = {}; for (const m of sh.matchAll(/(?:^|[\s;&(])([A-Za-z_]\w*)=("([^"]*)"|'([^']*)'|([^\s;&|]*))/g)) VAR[m[1]] = m[3] ?? m[4] ?? m[5] ?? "";
+  const coz = (p, cwd) => { p = String(p).replace(/^["']|["']$/g, "").replace(/\$\{?(\w+)\}?/g, (a, n) => n in VAR ? VAR[n] : n === "HOME" ? HOME : a).replace(/^~(?=\/|$)/, HOME); return /[$`*?]/.test(p) || !p ? null : resolve(cwd, p); };
+  const kok = p => !p || p === "/" || p === HOME || /^\/(private\/)?(tmp|var)$/.test(p) || basename(p) === "scratchpad" || (DEPO && (p === DEPO || DEPO.startsWith(p + "/")));
+  const yeni = [], bak = [], kodDosya = new RegExp(`\\.${KOD_UZ}$`);
+  let cwd = inp.cwd || DEPO || process.cwd();
+  const islem = (s, c) => {
+    const s0 = BAS(s).trim(), cd = s0.match(/^cd\s+(\S+)/); if (cd) { const r = coz(cd[1], c); return r || c; }
+    if (/^(curl|wget)\b/.test(s0) && !/github\.com[:\/]mfeyavuz-byte\//.test(s0)) {
+      for (const m of s0.matchAll(/(?:\s-o|\s--output)\s*(\S+)/g)) { const ham = m[1].replace(/^["']|["']$/g, ""); if (!kodDosya.test(ham)) continue;
+        const r = coz(ham, c); if (r) yeni.push({ p: r, dir: false }); else { const d = coz(ham.includes("/") ? ham.slice(0, ham.lastIndexOf("/")) : ".", c); if (d && !kok(d)) yeni.push({ p: d, dir: true }); } }
+      const u = s0.match(/^wget\b(?![^\n]*\s-O)[^\n]*https?:\/\/\S+\/([^\/\s?'"]+)/); if (u && kodDosya.test(u[1])) yeni.push({ p: resolve(c, u[1]), dir: false });
+    }
+    const k = s0.match(/^(?:git|gh\s+repo)\s+clone\s+(.*)$/); if (k && !/github\.com[:\/]mfeyavuz-byte\//.test(s0)) {
+      const a = k[1].split(/\s+/).filter(x => x && !x.startsWith("-")); if (a[0]) { const r = coz(a[1] || basename(a[0]).replace(/\.git$/, ""), c); if (r && !kok(r)) yeni.push({ p: r, dir: true }); } }
+    if (/^(python[0-9.]*|node|deno|bun|ruby|perl|php|bash|sh|zsh)\b/.test(s0)) { bak.push({ p: c, cwd: true }); for (const a of s0.split(/\s+/).slice(1)) if (a && !a.startsWith("-") && !/^["'].*[;(=]/.test(a)) { const r = coz(a, c); if (r) bak.push({ p: r }); } }
+    return c;
+  };
+  if (KABUK) for (const s of PARCA) cwd = islem(s, cwd);
+  for (const m of cmd.matchAll(/sys\.path\.(?:insert|append)\(\s*(?:\d+\s*,\s*)?(?:r?["']([^"']+)["'])/g)) { const r = coz(m[1], cwd); if (r) bak.push({ p: r, yol: true }); }
+  for (const m of cmd.matchAll(/\b(?:PYTHONPATH|NODE_PATH)=["']?([^\s"';&|]+)/g)) for (const q of m[1].split(":")) { const r = coz(q, cwd); if (r) bak.push({ p: r, yol: true }); }
+  const tum = [...kayit, ...yeni];
+  if (yeni.length) { try { const birlesik = [...kayit.filter(r => !yeni.some(y => y.p === r.p)), ...yeni.map(y => ({ ...y, t: new Date().toISOString() }))].slice(-300); mkdirSync(dirname(KAYIT), { recursive: true }); writeFileSync(KAYIT, JSON.stringify(birlesik, null, 1)); } catch {} }
+  if (!tum.length) return "";
+  const vur = p => tum.find(r => { const D = r.dir ? r.p : dirname(r.p); return p === r.p || p === D || p.startsWith(D + "/") || (p === dirname(D) && !kok(p)); });
+  for (const b of bak) {
+    if (b.cwd && !(KABUK && /\b(python[0-9.]*\s+(-\w+\s+)*-(c|m)\b|node\s+(-\w+\s+)*-(e|p)\b|sys\.path|require\(\s*['"]\.|import\s)/.test(sh))) continue;   /* çalışma klasörü yalnız oradan içe aktarılabiliyorsa sayılır */
+    const h = vur(b.p); if (h) return `İNDİRİLMİŞ KOD yüklenecek/çalıştırılacak (${h.p.split("/").slice(-3).join("/")}). Dış kod: kullanıcı onayı gerekir.`;
+    if (!b.cwd && !b.yol && /\.(py|mjs|js|cjs|sh|rb|pl)$/.test(b.p)) { try { if (statSync(b.p).size < 400e3) { const icerik = readFileSync(b.p, "utf8"); const r = tum.find(r => { const D = r.dir ? r.p : dirname(r.p); return icerik.includes(kok(dirname(D)) ? D : dirname(D)); }); if (r) return `betik (${basename(b.p)}) İNDİRİLMİŞ KODU yüklüyor (${r.p.split("/").slice(-3).join("/")}). Dış kod: kullanıcı onayı gerekir.`; } } catch {} }
+  }
+  return "";
 }
 if (EDIT) {
   if (KORUNAN.test(path)) out("ask", "🛡 Dış kod kilidi: KİLİT/ayar/iş akışı dosyası değişecek (" + path.split("/").slice(-3).join("/") + "). Yalnız kullanıcı onayıyla.");
