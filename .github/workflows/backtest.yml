@@ -45,6 +45,7 @@ jobs:
         env:
           GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
           BT_INFO: "Evren ${{ inputs.n }} hisse · her ${{ inputs.step }} işlem günü · ${{ inputs.start }} sonrası · vade ≥ ${{ inputs.min_dte }}g · commit ${{ github.sha }}"
         run: node options/send-report.mjs out.txt
       - uses: actions/upload-artifact@v4

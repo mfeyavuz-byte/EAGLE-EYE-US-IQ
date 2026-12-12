@@ -44,5 +44,5 @@ console.log(`Sınırlar: bugünkü en hacimli ${N} (hayatta kalan yanlılığı)
 if (gistEnabled()) {
   if (!out.C && !out.P) { console.error("❌ işlem yok — yazılmadı"); process.exit(1); }
   const ok = await saveFiles({ [REB_FILE]: out }); console.log(ok ? "Gist'e yazıldı." : "❌ Gist'e yazılamadı."); if (!ok) process.exit(1);
-  await btSave("Dönüş testi", L.join("\n"));   // #91: Telegram yerine site Backtest
+  { const r = await btSave("Dönüş testi", L.join("\n")); if (!r.ok) { console.error(`::error::Dönüş testi raporu yazılamadı: ${r.why}`); process.exitCode = 1; } }   // #91: Telegram yerine site Backtest
 }

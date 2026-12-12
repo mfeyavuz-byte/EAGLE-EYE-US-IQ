@@ -5,7 +5,7 @@ export function kararRows(F, M) {
   const k = F.abd_kontrat_json, e = F.abd_evx_json, v = F.abd_vixbw_json, h = F.abd_hold_json, live = M?.vk?.live || [];
   const r = (lab, s, why, d) => ({ lab, s, why, d: d || null });
   return [
-    r("🎯 Kontrat seçimi (EV / IV / hücre)", ok(!!k?.use, k?.d), k?.use ? `canlı: ${k.use}${k.cell ? ` (${k.cell})` : ""}` : k ? "taban kontrat kaldı" : "ölçüm bekleniyor", k?.d),
+    r("🎯 Kontrat seçimi (EV / IV / hücre)", ok(!!k?.use, k?.d), k?.use ? `canlı: ${k.use}${k.cell ? ` (${k.cell})` : ""} · kontrat seçim farkı (aynı sinyal, taban kontrata göre) — sinyalin kârı değil` : k ? "taban kontrat kaldı" : "ölçüm bekleniyor", k?.d),
     r("📈 PEAD CALL", ok(e?.pead?.ok, e?.d), e?.pead?.why || "ölçüm bekleniyor", e?.d),
     r("🧨 Parabolik uzama PUT", ok(e?.parab?.ok, e?.d), e?.parab?.why || "ölçüm bekleniyor", e?.d),
     r("📰 Haber tepkisi ters", ok(e?.nfail?.ok, e?.d), e?.nfail?.why || "ölçüm bekleniyor", e?.d),

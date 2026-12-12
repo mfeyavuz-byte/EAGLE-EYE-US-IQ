@@ -643,8 +643,14 @@ const linkSyms = html => (SYMS.size ? html.replace(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b
 // Grafik geçmişi parçası: gzip+base64 ({z:1}) ya da eski düz biçim; servis çalışanı önbellekten anında verir (arka planda tazeler)
 const unz = async b64 => JSON.parse(await new Response(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 // 🧪 TEST RAPORLARI (#91): araştırma iş akışlarının sonuç metni (Telegram'a gitmez) — bot araştırma gist'inden okur, market.btr ile gelir
-const btrHtml = (L = []) => { if (!L?.length) return "";
-  return `<details class="fold"><summary><h2>🧪 Test raporları <span class="fc">${L.length}</span></h2></summary><div class="card">` + L.map(r => `<details><summary class="t" style="cursor:pointer;margin:6px 0"><b style="color:var(--tx)">${esc(r.name)}</b> · ${esc(r.d || "")}</summary><div class="txt" style="font-size:12.5px;margin:4px 0 8px">${esc(r.txt || "")}</div></details>`).join("") + `</div></details>`; };
+const btrHtml = (L = []) => { if (!L?.length) return "";   // her çalıştırma ayrı satır: tarih · test · commit · run · uzunluk; tam metin açılınca site gist'inden (btr_<id>.json)
+  const meta = r => [r.d, r.sha ? `commit ${r.sha}` : "", r.run ? `run ${r.run}` : "", r.len ? `${r.len.toLocaleString("tr-TR")} karakter${r.cut ? " · ⚠ kesildi" : ""}` : ""].filter(Boolean).map(esc).join(" · ");
+  return `<details class="fold"><summary><h2>🧪 Test raporları <span class="fc">${L.length}</span></h2></summary><div class="card">` + L.map(r => `<details class="btr"${r.f ? ` data-f="${esc(r.f)}"` : ""}><summary class="t" style="cursor:pointer;margin:6px 0"><b style="color:var(--tx)">${esc(r.name)}</b> · ${meta(r)}</summary><div class="txt" style="font-size:12.5px;margin:4px 0 8px;white-space:pre-wrap">${esc(r.pre ?? r.txt ?? "")}</div></details>`).join("") + `</div></details>`; };
+// tam metin: rapor açılınca bir kez indirilir (önizlemenin yerine geçer); indirilemezse önizleme kalır + not
+document.addEventListener("toggle", e => { const d = e.target; if (!d?.classList?.contains("btr") || !d.open || !d.dataset.f || d.dataset.ok) return; d.dataset.ok = "1";
+  const box = d.querySelector(".txt"); hrefReady().then(h => fetch(h?.local ? `${h.local}${d.dataset.f}` : `https://gist.githubusercontent.com/${h.owner}/${h.id}/raw/${d.dataset.f}`))
+    .then(r => (r.ok ? r.json() : Promise.reject())).then(j => { if (j?.txt) box.textContent = j.txt; })
+    .catch(() => { d.dataset.ok = ""; box.insertAdjacentText("beforeend", "\n(tam metin şu an indirilemedi — önizleme)"); }); }, true);
 const histBucket = b => fetch(HREF.local ? `${HREF.local}h_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/h_${b}.json`).then(r => (r.ok ? r.json() : {})).then(j => (j?.z ? unz(j.b) : j)).catch(() => ({}));
 // Dokunuşta ön yükleme: hisse bağlantısına parmak değdiği an grafik parçası inmeye başlar (~100–300 ms kazanç)
 document.addEventListener("pointerdown", e => { const a = e.target.closest?.('a[href^="#/h/"]'); if (!a) return; const s = a.getAttribute("href").slice(4);
@@ -1324,7 +1330,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v102";
+const SITE_V = "v103";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

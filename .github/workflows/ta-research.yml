@@ -40,10 +40,12 @@ jobs:
         env:
           GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
           BT_INFO: "Teknik formasyon testi · commit ${{ github.sha }}"
         run: |
-          node options/send-report.mjs out.txt
-          [ -s vix.txt ] && BT_INFO="VIX yön testi · commit ${{ github.sha }}" node options/send-report.mjs vix.txt || true
-          [ -s radar.txt ] && BT_INFO="Risk radarı testi · commit ${{ github.sha }}" node options/send-report.mjs radar.txt || true
-          [ -s themes.txt ] && BT_INFO="Tema rotasyonu testi · commit ${{ github.sha }}" node options/send-report.mjs themes.txt || true
-          [ -s opt.txt ] && BT_INFO="Formasyonlar opsiyon fiyatıyla · commit ${{ github.sha }}" node options/send-report.mjs opt.txt || true
+          rc=0; node options/send-report.mjs out.txt || rc=1
+          if [ -s vix.txt ]; then BT_INFO="VIX yön testi · commit ${{ github.sha }}" node options/send-report.mjs vix.txt || rc=1; fi
+          if [ -s radar.txt ]; then BT_INFO="Risk radarı testi · commit ${{ github.sha }}" node options/send-report.mjs radar.txt || rc=1; fi
+          if [ -s themes.txt ]; then BT_INFO="Tema rotasyonu testi · commit ${{ github.sha }}" node options/send-report.mjs themes.txt || rc=1; fi
+          if [ -s opt.txt ]; then BT_INFO="Formasyonlar opsiyon fiyatıyla · commit ${{ github.sha }}" node options/send-report.mjs opt.txt || rc=1; fi
+          exit $rc   # #91: rapor yazılamazsa kırmızı

@@ -29,5 +29,6 @@ jobs:
         env:
           GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
           BT_INFO: "Hisse olay sinyalleri ölçümü (PEAD · parabolik PUT · haber tepkisi) · commit ${{ github.sha }}"
-        run: '[ -s out.txt ] && node options/send-report.mjs out.txt || true'
+        run: node options/send-report.mjs out.txt   # #91: yazılamazsa kırmızı (hata bastırılmaz)

@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-13** — tam metin site gist btr_<id>.json (900k sınır, açık KESİLDİ) · indeks son 40 · send-report/rebound exit 1 · 21 rapor adımı PANEL_GIST_ID, || true yok · kontrat dili: seçim farkı ≠ sinyal kârı
 - **2026-12-13** — ölçümü geçenler canlıya
 - **2026-12-13** — karar panosu + test raporları market'te
 - **2026-12-12** — araştırma gist'i site gist'inden farklı → rapor 404 idi; kanitStep saatte bir market.btr
@@ -159,6 +160,7 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - 2026-12-12 #88: parabolik PUT geniş evren (2010+, ~3000 hisse, önceden yazılı karar) + opsiyon likit 400 · haber verisi sembol×yıl parça + 429 geri çekilme (2016+) · Fama-French 5+MOM alfa (bot/ff.mjs, hold araştırması) · tek karar panosu (bot/karar.mjs → kanıt karnesi + pazar Telegram) · qtmath çapraz kontrolü (tools/qt, yalnız elle iş akışı) · Yahoo zinciri 3 dk bellek (EV seçici 9 hücre)
 - 2026-12-12 #90 denetim aksiyonları: kellyLo kaldırıldı (Kelly tek kaynak kellyFrac) · kırılım Fib uzatma 1.272/1.618 + R:R (brCompact/fmtBr/site, brk.mjs hedef karşılaştırması) · ema9 tam dizilim + rsineg (VK_NEG) etiketleri (VKBF_V 14) · gölge çıkış ls = min(giriş, önceki gün dibi) · effBets koşul sayısı ≤ 1e6 + bozuk veri koruması
 - 2026-12-12 #90 devre kesici gölgesi kaldıraçsız (işlem ağırlığı = min(%10, 1/açık işlem)) + yıllık bileşik; eski çıktı +%114 milyar basıyordu (site eski biçimi göstermez)
-- 2026-12-12 #91 araştırma/test sonuçları Telegram'a gitmez: options/send-report.mjs + research/rebound.mjs → bot/btrapor.mjs (gist abd_btrapor.json, ad başına son rapor, 30) · 21 araştırma iş akışının sonucu site Backtest → 🧪 Test raporları · hata alarmları Telegram'da kalır
+- 2026-12-12 #91 araştırma/test sonuçları Telegram'a gitmez: options/send-report.mjs + research/rebound.mjs → bot/btrapor.mjs (v2 aşağıda) · 21 araştırma iş akışının sonucu site Backtest → 🧪 Test raporları · hata alarmları Telegram'da kalır
 - 2026-12-12 #91 düzeltme: araştırma gist'i ≠ site gist'i → rapor bot üzerinden (kanitStep saatlik loadFiles → market.btr), site MK.btr
 - 2026-12-13 #92 canlı: sahte kırılım PUT ✅ başlık · VIX ters yapı kısa vade CALL ◐ yarım (vixHalf: dayanak ✗ + opt.kısa ok) · kırılım hedef/R:R/tradebook Fib 1.272 (yedek ölçülen hareket)
+- 2026-12-13 #91 v2 (Codex denetimi): tam metin her çalıştırmada AYRI dosya → site gist `btr_<id>.json` (id = zaman-run-ad özeti; sınır BTR.FULL 900.000 karakter, aşarsa açık "⚠ KESİLDİ" + run) · indeks araştırma gist `abd_btrapor.json` son BTR.MAX=40 çalıştırma (tarih · ad · commit · run · iş akışı · uzunluk · 1500 karakter önizleme; tam metin durum gist'ine yazılmaz) · taşan en eski tam metin silinir (dropPanel) · send-report/rebound yazamazsa exit 1, 21 rapor adımında `|| true` yok + PANEL_GIST_ID (vars) · site raporu açınca tam metni indirir · test btrapor + btrapor-io (sahte ağ)

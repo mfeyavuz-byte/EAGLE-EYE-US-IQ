@@ -103,6 +103,16 @@ export async function publishTick(t, px = null) {
 }
 // evren fiyatları → { SYM: fiyat } (yalnız son işlem fiyatı; değişim sitede tarama satırının önceki kapanışından)
 export const pxMap = q => Object.fromEntries(Object.entries(q || {}).filter(([, v]) => v?.price > 0).map(([s, v]) => [s, v.price]));
+// site gist'inden dosya silme (🧪 #91 test raporu arşivi taşınca en eski tam metinler)
+export async function dropPanel(names) {
+  if (!names?.length) return true; if (!panelEnabled() || ghBlocked()) return false;
+  try {
+    const r = await fetch(`https://api.github.com/gists/${PID}`, { method: "PATCH", headers: { ...H(), "content-type": "application/json" },
+      body: JSON.stringify({ files: Object.fromEntries(names.map(n => [n, null])) }) });
+    if (!r.ok) await ghFail("panel-sil", r);
+    return r.ok;
+  } catch (e) { console.error("[panel-sil]", e?.message || e); return false; }
+}
 export async function publishPanel(snap, name = PANEL_FILE) {
   if (!panelEnabled() || ghBlocked()) return false;
   try {

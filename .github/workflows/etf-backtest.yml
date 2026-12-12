@@ -32,6 +32,7 @@ jobs:
         env:
           GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
           BT_INFO: "SPY/QQQ kısa vade → call · ${{ inputs.start }} sonrası · commit ${{ github.sha }}"
         run: node options/send-report.mjs out.txt
       - name: Hata alarmı

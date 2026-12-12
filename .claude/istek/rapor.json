@@ -1461,11 +1461,12 @@
    "id": 91,
    "t": "2026-12-12",
    "ozet": "Araştırma/test sonuç mesajları Telegram'a gitmesin, yalnız sitede Backtest'e yazılsın",
-   "durum": "tamam",
+   "durum": "acik",
    "kabul": 1,
    "commits": [
     "531a597",
-    "088c76d"
+    "088c76d",
+    "bu"
    ],
    "test": [
     "#91"
@@ -1480,7 +1481,7 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
-    "bu"
+    "3903921"
    ],
    "test": [
     "#92"

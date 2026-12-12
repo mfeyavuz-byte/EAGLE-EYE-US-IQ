@@ -79,6 +79,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const pair = (xs, f) => xs.map(e => { const c = f(e), a = e.cells[c]?.ret, b = e.cells[BASE]?.ret; return Number.isFinite(a) && Number.isFinite(b) ? { d: e.d, a, b } : null; }).filter(Boolean);
   const P = { ev: pair(EV, e => e.evc), iv: pair(EV, e => ivRule(e.ivg ?? 0)), hucre: best === BASE ? [] : pair(EV.filter(e => e.d >= SPLIT), () => best) };
   const D = konDecide(P);
+  L.push("Ölçülen: AYNI sinyal olayında seçilen kontrat ↔ taban kontrat getiri FARKI (eş). Bu kontrat seçim katkısıdır; sinyalin kendi kârlılığını veya canlı dolumları kanıtlamaz. Sınırlar: evren bugünün likit hisseleri (hayatta kalan yanlılığı) · günlük kapanış son işlem (kotasyon değil) · gün içi stop/hedef sırası görülmez.");
   for (const [k, lab] of [["ev", "EV seçici (sinyal dağılımı × BS)"], ["iv", `IV/GARCH ≥ ${KON.IVG} → 2×·ITM`], ["hucre", `eğitimin en iyi hücresi (${best}) · yalnız ${SPLIT}+`]]) { const v = D.R[k];
     L.push(`${v.ok ? "✅" : "·"} ${lab}: ${v.n} eş · fark ${v.d != null ? pc(v.d) : "—"} [%95 ${v.lo != null ? pc(v.lo) + " … " + pc(v.hi) : "—"}] · p ${v.p ?? "?"} · 3 dönem ${v.t3.map(z => (z == null ? "?" : z ? "✓" : "✗")).join("")}`); }
   if (P.ev.length) { const cnt = {}; for (const e of EV) if (e.evc) cnt[e.evc] = (cnt[e.evc] || 0) + 1; L.push("EV seçicinin tercihleri: " + Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(" · ")); }
