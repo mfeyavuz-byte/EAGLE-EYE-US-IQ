@@ -1,7 +1,14 @@
 # 🔬 qtmath çapraz kontrolü (#88): bizim JS çıktılarımız ↔ 51bodila/quant-trading-math (gerçek imzalar, 2026-12-12 kaynaktan okundu)
 import json, sys
 import numpy as np
-import qtmath as qm
+import importlib, pkgutil, types
+import qtmath
+# işlevler alt modüllerde (level01…level10) → tek ad alanında topla
+qm = types.SimpleNamespace()
+for m in pkgutil.iter_modules(qtmath.__path__):
+    if m.name.startswith("level"):
+        for k, f in vars(importlib.import_module(f"qtmath.{m.name}")).items():
+            if callable(f) and not k.startswith("_"): setattr(qm, k, f)
 v = json.load(open(sys.argv[1]))
 rows = []
 def cmp(name, js, py, tol):

@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — qtmath işlevleri level01–10 alt modüllerinde; ilk koşu AttributeError ile düştü
 - **2026-12-12** — parabolik PUT 2010+ ~3000 hisse (önceden yazılı karar) · haber sembol×yıl + 429 geri çekilme · FF5+MOM: momentum lideri alfa t 1.76 (faktör kaynaklı) · karar panosu site = pazar Telegram · Yahoo zincir 3 dk bellek (EV seçici canlı)
 - **2026-12-12** — qtmath seviyeleri JS'e taşındı (numpy yok, referans testli) · kontrat ölçümü gerçek opsiyonla, kanıtlanırsa canlı · HMM eğitim etiketi · paper ES gölgesi · etkin bağımsız bahis satırı · kanıt karnesi şans eşiği + kazanma ± · etfdeep düzeltmesi · devre kesici gölgesi bileşik · site v96
 - **2026-12-12** — embargo/DSR/PBO + deneme defteri · ileriye bakma testi · HY OAS/COT/FOMC-NFP kuralları (ölç→kendiliğinden canlı) · meta-etiket + devre kesici gölge · PEAD/parabolik PUT/haber tepkisi + VIX bitti + sektör lideri (koşullu canlı) · kayıp otopsisi · Kalshi ℹ · Alpaca MCP şablonu · eklenti taraması · site v95
