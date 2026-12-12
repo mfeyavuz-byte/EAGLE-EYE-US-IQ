@@ -23,6 +23,8 @@ export const VK_RULES = {
   qqqbull: "QQQ boğa (EMA 8/21/50 üstü)", qqqayi: "QQQ ayı (EMA 21 ve 50 altı)", qqqchop: "QQQ testere (20 günde ≥ 4 EMA21 kesişimi)",   // 🧭 #80
   lodx: "Gün dibinden ≥ 0,5 ATR yukarıda (geç giriş)", kuruma: "Geri çekilmede hacim kuruması", patlama: "Kırılımda hacim patlaması",   // 📐 çoklu piyasa spesifikasyonu (12-12) — önce ölç   // BIST'ten (RR3 + SKOR_ER) — önce ölç
 };
+// ⚡ OTOMATİK CANLI (kullanıcı 12-12, #84: "geçince direkt ekle bana sorma"): kapı + BH + iki ölçüm tutarlılığı geçince onay sorulmaz, ℹ notu kendiliğinden açılır
+export const VK_AUTO = new Set(["lodx"]);
 export const VK_NEG = new Set(["uzama", "yenigiris", "gapdown", "bilonce", "dagitim", "pmi", "yatay", "alt200", "qqqayi", "qqqchop", "lodx"]);   // kötü sonuç beklenen (uyarı) · gerisi olumlu (teyit)
 
 const num = v => (typeof v === "number" && isFinite(v) ? v : null);

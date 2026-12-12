@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — #84 VK_AUTO lodx · #85 etfdeep.mjs + bot/vixbw.mjs + haftalık iş
 - **2026-12-12** — #82 ölçümü: 30h altı yarıya in geo 0.99× ↔ al-tut 0.86× · Telegram 'yarıyı geri al' · site v94
 - **2026-12-12** — 30h yarıya in · 40h+−%40 · 2×'te yarı sat · −%50 iz — salt ölçüm
 - **2026-12-12** — KANIT.V · ISTEKLER 10X sonucu

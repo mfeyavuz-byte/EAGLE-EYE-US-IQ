@@ -119,6 +119,7 @@ async function duyuruRequest(st) {
 import { genVapid, parseSubCode, writePushLocal, readPushLocal, sendPush, pushResTxt, pushStatus, mergePushLog, pushWeek } from "./webpush.mjs";
 import { verdictGroups, fmtVerdict, myStats, isBotIdea } from "./verdict.mjs";
 import { VIX_FILE, vixConds, vixCall, fmtVix } from "./vix.mjs";
+import { VIXBW, vixBwDue, fmtVixBw } from "./vixbw.mjs";
 import { RADAR_FILE, RADAR_SYMS, radarAt, fmtRadar } from "./radar.mjs";
 import { THEMES, THEME_FILE, themeTable, fmtThemes, writeMarket, readMarket, movers, unusualLegs, topFlow, fmtFlow, parseClusterBuys, fhInsiders, insiderFilter, fmtInsiders, settleInsider, insiderStat, fmtCalendar } from "./pazar.mjs";
 // RİSK RADARI (tamamlanmış günler): göstergeler + ölçümde güvenilir çıkanlardan alarm varsa ⚠️
@@ -173,6 +174,28 @@ async function reboundStep(st, today, all) {
     await oi(st, { src: "Dönüş", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.close, target: x.target, stop: x.stop, why: x.mom ? "aşırı satım dönüşü + momentum lideri" : "aşırı satım dönüşü", score: x.mom ? 1.2 : 1.0, d: today }, x.opt);
   }
   console.log(`[Dönüş] aday ${cands.length} · kaliteli ${out.length}`);
+}
+// 🌡️ VIX TERS YAPI → ENDEKS CALL (#85): research/etfdeep.mjs ok iken, tamamlanmış gün VIX ≥ VIX3M → SPY/QQQ/IWM CALL fikri (ilk gün + sürerse ≤ 7 günde bir)
+async function vixBwStep(st, today) {
+  st.vbwDay = today;
+  const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED), res = f === READ_FAILED ? null : f[VIXBW.FILE];
+  if (!res?.ok) return;
+  const done = rows => (rows || []).filter(r => nyParts(new Date(r.ts)).date < today);
+  const vx = done(await fetchDaily("^VIX").catch(() => [])), v3r = done(await fetchDaily("^VIX3M").catch(() => []));
+  if (vx.length < 50) return;
+  const m3 = new Map(v3r.map(r => [nyParts(new Date(r.ts)).date, r.close])), c = vx.map(r => r.close), v3 = vx.map(r => m3.get(nyParts(new Date(r.ts)).date) ?? null), n = c.length - 1;
+  if (!vixBwDue(vixConds(c, v3, n).includes("BACKWARD"), vixConds(c, v3, n - 1).includes("BACKWARD"), st.vbwSent, today, res)) return;
+  const r = await riskFreeRate().catch(() => 0.04), list = [];
+  for (const sym of VIXBW.SYMS) {
+    const d = done(await fetchDaily(sym).catch(() => [])); if (d.length < 20) continue;
+    const atr = d.slice(-14).reduce((s, b, k) => { const pc = d[d.length - 15 + k].close; return s + Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc)); }, 0) / 14, S = d.at(-1).close;
+    const o = await pickOpt(st, "VIX ters yapı", sym, "C", r, 20, 45, 30, today);
+    list.push({ sym, S, stop: +(S - VIXBW.STOP_ATR * atr).toFixed(2), contract: o.txt, opt: o });
+  }
+  if (list.length && await sendTG(fmtVixBw(c[n], v3[n], list, res), { panel: "fikir" })) {
+    st.vbwSent = today;
+    for (const x of list) await oi(st, { src: "VIX ters yapı", hz: "swing", sym: x.sym, dir: "C", contract: x.contract, S: x.S, target: null, stop: x.stop, why: "VIX ters yapı (panik bölgesi) → endeks CALL", score: 1.2, d: today }, x.opt);
+  }
 }
 // ✅ KANIT KARNESİ (#79): günde bir hesap (site + başlık düşürme) · pazar günü haftalık Telegram özeti (karne)
 async function kanitStep(st, today, wd) {
@@ -1368,6 +1391,7 @@ export async function main() {
   if ((FS("donus") || (st.rebDay !== today && mins >= 930 && mins < 950)) && isOn(st.prefs, "donus")) {
     await reboundStep(st, today, all).catch(e => console.error("[Dönüş]", e?.message || e));
   }
+  if (st.vbwDay !== today && mins >= 575) await vixBwStep(st, today).catch(e => console.error("[VIX ters yapı]", e?.message || e));   // #85 · 09:35 NY, günde bir
 
   // --- 1–2 AY TUTUŞ LİSTESİ (haftada 1) ---
   if ((FS("tutus") || (st.holdWk !== weekKey(today) && mins >= 930 && mins < 950)) && isOn(st.prefs, "tutus")) {

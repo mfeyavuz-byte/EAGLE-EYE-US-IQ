@@ -142,6 +142,7 @@ Güncelle: her oturum sonunda yeni istek/karar → ilgili bölüme tek satır; b
 - ✅ ~~2026-12-12 #81 10X uzun vade ölçümü (1187 küçük hisse, 2017+): 30h kuralı al-tutu GEÇMEDİ (medyan 0.86× ↔ 0.98×, geo eşit 0.87×) · çökenlerde korur (0.39× ↔ 0.10×, en kötü düşüş −%77 ↔ −%96) · büyük kazananları keser (3.6× ↔ 8.8×; ≥10×: 5 ↔ 14) → ℹ bilgi kalır, varyant ölçümü kullanıcıyla~~
 - 2026-12-12 12-12 10X gevşek varyant ölçümü (#82, 1187 küçük hisse 2017+): en dengeli = 30h altı+düşen → YARIYA İN (geo 0.99× ↔ al-tut 0.86× · ≥10× 11/14 · büyük kazanan geo 6.4× ↔ 8.8× · çöken 0.30× ↔ 0.10× · düşüş medyan −%64 ↔ −%76). Tam çık 0.87×, 40h+−%40 0.76×, 2×'te yarı 0.98× (≥10× 6), −%50 iz 0.74×. Canlı etiket değişimi kullanıcı onayı bekliyor.
 - ✅ ~~2026-12-12 12-12 KARAR (kullanıcı onayı): 10X uzun vade 🔴 AZALT → YARIYA İN; 🟢/🚀'ye dönünce 'satılan yarıyı geri al' (ℹ bilgi, #83)~~
+- 2026-12-12 12-12 KARAR: geç giriş (lodx) kapıyı geçince SORULMADAN canlı (#84) · VIX ters yapı CALL: 2008+ dayanak + 3 vade opsiyonda da iyiyse canlı (#85, önceden yazılı karar) · sektör lideri büyük vuruş özellikleri ölçülüyor
 
 ## Tekrarlayan şikâyet kalıpları (görev değil — kalıcı önlem listesi; her kalıbın önlemi kodda, karşısında yazılı)
 - "Bildirim gelmedi" → push teşhisi (/durum, panel push · son gönderim), kalp atışı, zincir canlılık (chainAlive #63) — ÖNLEM VAR

@@ -1331,10 +1331,40 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
-    "bu"
+    "77bb9c3"
    ],
    "test": [
     "endeks etf 10X uzun vade"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 84,
+   "t": "2026-12-12",
+   "ozet": "Geç giriş (lodx) kapı+BH geçince onaysız otomatik canlı (ℹ not), /kural kapat düşürür",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [],
+   "test": [
+    "geç giriş otomatik canlı (#84)"
+   ],
+   "canli": [],
+   "eksik": [
+    "commit"
+   ]
+  },
+  {
+   "id": 85,
+   "t": "2026-12-12",
+   "ozet": "VIX ters yapı CALL sağlamlık (2008+ dayanak + 3 vade opsiyon) → ok ise canlı endeks CALL fikri; sektör lideri büyük vuruş tespiti ölçümü",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "VIX ters yapı CALL (#85)"
    ],
    "canli": [],
    "eksik": []

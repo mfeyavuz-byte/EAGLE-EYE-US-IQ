@@ -36,3 +36,10 @@ test("swing zirve: %25 + %25 başabaş + EMA8/EMA21 izi (gölge çıkış)", () 
   const y = shadowExits({ d: iso(40), entry: 100, stop: 95, target: 110 }, bars(c2, { h: 0.001, l: 0.001 }));
   assert.ok(Math.abs(y.sw8 - 0.005) < 0.001, String(y.sw8));
 });
+test("geç giriş otomatik canlı (#84): kapıyı geçince onaysız canlı, /kural kapat düşürür", async () => {
+  const { VK_AUTO, VK_NEG } = await import("../bot/video.mjs"), { gateLive, pending } = await import("../bot/kural.mjs");
+  assert.ok(VK_AUTO.has("lodx") && VK_NEG.has("lodx"));
+  const raw = new Set(["lodx", "kuruma"]), auto = off => new Set([...VK_AUTO].filter(k => !off.includes(k)));
+  assert.deepEqual([...gateLive(raw, {}, auto([]))], ["lodx"]); assert.deepEqual(pending(raw, {}, auto([])), ["kuruma"]);
+  assert.deepEqual([...gateLive(raw, { ruleOff: ["lodx"] }, auto(["lodx"]))], []);
+});

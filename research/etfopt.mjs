@@ -13,9 +13,9 @@ export const EO = { FROM: "2024-02-15", IDX: ["SPY", "QQQ", "IWM"], SEC: ["XLK",
 const day = ts => new Date(ts).toISOString().slice(0, 10);
 const am = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0), md = a => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0), pc = x => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + "%";
 // aylık sektör lideri: ayın ilk işlem günü 126 gün getirisi en yüksek k ETF
-export function monthLeaders(D, syms, k = 3) {
+export function monthLeaders(D, syms, k = 3, from = EO.FROM) {
   const days = [...new Set(syms.flatMap(s => (D[s]?.rows || []).map(b => day(b.ts))))].sort(), out = [];
-  for (let n = 1; n < days.length; n++) { const d = days[n]; if (d.slice(0, 7) === days[n - 1].slice(0, 7) || d < EO.FROM) continue;
+  for (let n = 1; n < days.length; n++) { const d = days[n]; if (d.slice(0, 7) === days[n - 1].slice(0, 7) || d < from) continue;
     const r = syms.map(s => { const x = D[s]; const i = x?.at.get(d); return i >= 126 ? [s, x.rows[i].close / x.rows[i - 126].close - 1, i] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]);
     for (const [s, , i] of r.slice(0, k)) out.push([s, i]); }
   return out;

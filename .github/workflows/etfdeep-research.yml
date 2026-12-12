@@ -1,0 +1,28 @@
+name: VIX ters yapı CALL + sektör büyük vuruş ölçümü
+
+# #85: VIX ters yapı → endeks CALL sağlamlık (dayanak 2008+ + gerçek opsiyon üç vade) → abd_vixbw.json (ok → canlı fikir).
+# Sektör lideri büyük vuruş özellikleri (eğitim 2008–2016 → son test 2017+) yalnız rapor. Haftalık (Pazar) + elle.
+on:
+  schedule:
+    - cron: "0 10 * * 0"
+  workflow_dispatch:
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: |
+          set -o pipefail
+          node research/etfdeep.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
