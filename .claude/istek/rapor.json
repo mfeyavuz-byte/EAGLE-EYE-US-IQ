@@ -1313,13 +1313,28 @@
    "id": 82,
    "t": "2026-12-12",
    "ozet": "10X gevşek tutuş varyantları ölçümü (30h yarıya in, 40h+−%40, 2×'te yarı sat, −%50 iz)",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "a00923b"
+   ],
+   "test": [
+    "10X gevşek varyantlar (#82)"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 83,
+   "t": "2026-12-12",
+   "ozet": "10X uzun vade: AZALT → YARIYA İN (ölçümde en dengeli: geo 0.99× ↔ al-tut 0.86×)",
    "durum": "acik",
    "kabul": 1,
    "commits": [
     "bu"
    ],
    "test": [
-    "10X gevşek varyantlar (#82)"
+    "endeks etf 10X uzun vade"
    ],
    "canli": [],
    "eksik": []

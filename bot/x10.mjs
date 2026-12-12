@@ -1,6 +1,6 @@
 // 🚀 10X UZUN VADE TUTUŞ (#81, kullanıcı 12-12: "küçük hisseleri opsiyonsuz portföyde tut, aralarından %10.000 yapan çıkabilir — trade mantığı işlesin")
 // Weinstein aşama mantığı, HAFTALIK kapanış: 30 hafta ortalaması üstü + yükselen → 🟢 TUT · üstüne 52 hafta tepesine ≤ %3 → 🚀 EKLE (kırılım)
-// altı + düşen → 🔴 AZALT · arası → 🟠 DİKKAT. Kazananı bırakır, kaybedeni keser. ℹ bilgi: research/x10hold.mjs ölçümü bitene kadar kanıt değil.
+// altı + düşen → 🔴 YARIYA İN (#83: 1187 küçük hisse 2017+ ölçümünde tam çıkıştan ve al-tuttan dengeli) · arası → 🟠 DİKKAT. Kazananı bırakır, kaybedeni keser. ℹ bilgi: research/x10hold.mjs ölçümü bitene kadar kanıt değil.
 export const X10H = { MA: 30, SLOPE_W: 4, HH_W: 52, HH_TOL: 0.03 };
 const wk = ts => { const t = new Date(ts); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); };
 // günlük → haftalık kapanış (haftanın son işlem günü)
@@ -14,4 +14,4 @@ export function ltAt(c, i) {
   return { k, ma: +m.toFixed(2), d: +(x / m - 1).toFixed(4) };
 }
 export const ltState = rows => { const W = weekly(rows), c = W.map(w => w.close); return c.length ? ltAt(c, c.length - 1) : null; };
-export const LT_LAB = { EKLE: "🚀 EKLE (52h tepe kırılımı)", TUT: "🟢 TUT", DIKKAT: "🟠 DİKKAT", AZALT: "🔴 AZALT (30h ort. altı, düşen)" };
+export const LT_LAB = { EKLE: "🚀 EKLE (52h tepe kırılımı)", TUT: "🟢 TUT", DIKKAT: "🟠 DİKKAT", AZALT: "🔴 YARIYA İN (30h ort. altı, düşen)" };

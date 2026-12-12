@@ -436,9 +436,9 @@ async function x10Step(st, rows) {
   writeMarket({ x10: X10.map(s => { const r = by.get(s), p = q[s]?.price ?? r?.p ?? null, pv = q[s]?.prev;
     return { s, p, c: p > 0 && pv > 0 ? +(p / pv - 1).toFixed(4) : r?.c ?? null, sig: r?.sig || null, st: r?.st ?? null, tg: r?.tg ?? null, ta: r?.ta || [], r: r?.r ?? null, sec: r?.sec || UNI.meta?.[s]?.sec || null, in: !!r, ...(LT[s] ? { lt: LT[s].k, ltm: LT[s].ma } : {}) }; }), x10Ts: Date.now() });
   const { next, out } = sigChanges(st.x10sig, rows, X10); st.x10sig = { ...(st.x10sig || {}), ...next };
-  const lp = st.x10lt || {}, lf = Object.entries(LT).filter(([s, l]) => lp[s] && lp[s] !== l.k).map(([s, l]) => `• ${s}: ${LT_LAB[lp[s]]} → ${LT_LAB[l.k]} · 30h ort. ${l.ma}`);   // uzun vade durum değişimi
+  const lp = st.x10lt || {}, lf = Object.entries(LT).filter(([s, l]) => lp[s] && lp[s] !== l.k).map(([s, l]) => `• ${s}: ${LT_LAB[lp[s]]} → ${LT_LAB[l.k]}${lp[s] === "AZALT" && (l.k === "TUT" || l.k === "EKLE") ? " · satılan yarıyı geri al" : ""} · 30h ort. ${l.ma}`);   // uzun vade durum değişimi
   st.x10lt = { ...lp, ...Object.fromEntries(Object.entries(LT).map(([s, l]) => [s, l.k])) };
-  if (lf.length) await sendTG(`🚀 10X UZUN VADE — haftalık durum değişti (ℹ bilgi, ölçüm sürüyor)\n${lf.slice(0, 8).join("\n")}`, { panel: "x10" });
+  if (lf.length) await sendTG(`🚀 10X UZUN VADE — haftalık durum değişti (ℹ bilgi · 30h altında yarıya in, 2017+ ölçümde en dengeli)\n${lf.slice(0, 8).join("\n")}`, { panel: "x10" });
   if (!out.length) return;
   const L = out.slice(0, 8).map(({ s, from, to, r }) => `• ${s} $${r.p}: ${from} → ${to}${r.st ? ` · stop ${r.st}` : ""}${r.tg ? ` · hedef ${r.tg}` : ""}${r.ta?.length ? ` · ${r.ta.slice(0, 2).join(", ")}` : ""}`);
   await sendTG(`🚀 10X ADAYLARI — motor sinyali değişti\n${L.join("\n")}`, { panel: "x10" });

@@ -9,7 +9,7 @@ test("endeks etf 10X uzun vade: haftalık kapanış, TUT/EKLE/AZALT/DİKKAT", ()
   assert.equal(ltState(rowsOf(k => (k < 330 ? 100 + k : 430 - (k - 330) * 0.5))).k, "TUT");      // tepeden −%8, ortalama üstü
   assert.equal(ltState(rowsOf(k => 500 - k)).k, "AZALT");
   const c = Array.from({ length: 40 }, (_, i) => (i < 35 ? 100 + i : 120)); assert.equal(ltAt(c, 39).k, "DIKKAT");   // ortalama yükselen ama fiyat altında
-  assert.equal(ltAt([1, 2, 3], 2), null); assert.ok(LT_LAB.AZALT.includes("AZALT"));
+  assert.equal(ltAt([1, 2, 3], 2), null); assert.ok(LT_LAB.AZALT.includes("YARIYA İN"));
 });
 
 import { runRule, POL } from "../research/x10hold.mjs";

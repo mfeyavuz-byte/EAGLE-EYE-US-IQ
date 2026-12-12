@@ -995,7 +995,7 @@ function openIx(k) {
 // PORTFÖY → 10X ADAYLARI
 function renderX10(MK, feed) {
   const el = $("#pX"); if (!el) return; const L = MK.x10 || [];
-  el.innerHTML = `<h2>🚀 10X Adayları</h2>` + (L.length ? `<div class="card">${L.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${LOGO(x.s, "sm")}<a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a> <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : "—"}</span></span><span class="kv">${x.sig ? `<b>${esc(x.sig)}</b>${x.st ? " · stop " + x.st : ""}` : x.in ? "sinyal yok" : "taranamadı"}${x.lt ? `<br><span class="t">${{ EKLE: "🚀 ekle", TUT: "🟢 tut", DIKKAT: "🟠 dikkat", AZALT: "🔴 azalt" }[x.lt] || ""} · 30h ${x.ltm}</span>` : ""}</span><span class="${x.c >= 0 ? "C" : "P"}">${x.c != null ? pct(x.c) : "—"}</span></div>`).join("")}<div class="t" style="margin:6px 0 0"><span>Uzun vade (haftalık 30h ort.): 🟢 tut · 🚀 52h tepe kırılımı, ekle · 🟠 dikkat · 🔴 azalt — ℹ ölçüm sürüyor<br>Motor sinyali ya da uzun vade durumu değişince Telegram + telefon bildirimi${MK.x10Ts ? " · " + ago(MK.x10Ts) : ""}</span></div></div>`
+  el.innerHTML = `<h2>🚀 10X Adayları</h2>` + (L.length ? `<div class="card">${L.map(x => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${LOGO(x.s, "sm")}<a class="sym-l" href="#/h/${esc(x.s)}">${esc(x.s)}</a> <span class="sub" style="display:inline">${x.p ? "$" + (+x.p).toFixed(2) : "—"}</span></span><span class="kv">${x.sig ? `<b>${esc(x.sig)}</b>${x.st ? " · stop " + x.st : ""}` : x.in ? "sinyal yok" : "taranamadı"}${x.lt ? `<br><span class="t">${{ EKLE: "🚀 ekle", TUT: "🟢 tut", DIKKAT: "🟠 dikkat", AZALT: "🔴 yarıya in" }[x.lt] || ""} · 30h ${x.ltm}</span>` : ""}</span><span class="${x.c >= 0 ? "C" : "P"}">${x.c != null ? pct(x.c) : "—"}</span></div>`).join("")}<div class="t" style="margin:6px 0 0"><span>Uzun vade (haftalık 30h ort.): 🟢 tut · 🚀 52h tepe kırılımı, ekle · 🟠 dikkat · 🔴 yarıya in (dönünce geri al) — ℹ 2017+ ölçümde tam çıkıştan ve al-tuttan dengeli<br>Motor sinyali ya da uzun vade durumu değişince Telegram + telefon bildirimi${MK.x10Ts ? " · " + ago(MK.x10Ts) : ""}</span></div></div>`
     : `<div class="empty">Liste botun bir sonraki taramasında (≤ 20 dk) dolar.</div>`) + block(feed, "x10", "Sinyal değişimleri");
 }
 // TEMEL VERİ (günde bir, panel gist fund.json): [ad, F/K, PD/DD, piyasa değeri B$, 52h dip, 52h tepe, gün dip, gün tepe, ileri F/K]
@@ -1315,7 +1315,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v93";
+const SITE_V = "v94";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
