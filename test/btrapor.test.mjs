@@ -20,5 +20,5 @@ test("#91 araştırma sonuçları Telegram'a gitmez: rapor adımları gist'e yaz
     const steps = readFileSync(`.github/workflows/${f}`, "utf8").split(/\n(?=      - )/);
     for (const s of steps.filter(x => /send-report|rebound\.mjs/.test(x))) { assert.doesNotMatch(s, /TG_TOKEN|TG_CHAT/, f); assert.match(s, /GIST_ID/, f); }
   }
-  const site = readFileSync("panel/index.html", "utf8"); assert.ok(site.includes("abd_btrapor.json") && site.includes('<div id="btrBox">') && site.includes("🧪 Test raporları"));
+  const site = readFileSync("panel/index.html", "utf8"); assert.ok(site.includes("btrHtml(MK.btr)") && readFileSync("bot/run.mjs", "utf8").includes("writeMarket({ btr:") && site.includes("🧪 Test raporları"));
 });

@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — araştırma gist'i site gist'inden farklı → rapor 404 idi; kanitStep saatte bir market.btr
 - **2026-12-12** — kullanıcı: test mesajları Telegram'a gelmesin, Backtest'e mutlaka yazılsın · 21 araştırma iş akışı · hata alarmı Telegram'da kalır
 - **2026-12-12** — eski çıktı örtüşen binlerce işlemi %10'ar sayıp +%114 milyar basıyordu; ağırlık = min(%10, 1/açık işlem)
 - **2026-12-12** — Gemini 4 paket denetiminin 1–5 maddeleri; yeni etiketler ve gölge çıkış ölçüme girer (canlıya yalnız kapı + BH ile)
@@ -157,3 +158,4 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - 2026-12-12 #90 denetim aksiyonları: kellyLo kaldırıldı (Kelly tek kaynak kellyFrac) · kırılım Fib uzatma 1.272/1.618 + R:R (brCompact/fmtBr/site, brk.mjs hedef karşılaştırması) · ema9 tam dizilim + rsineg (VK_NEG) etiketleri (VKBF_V 14) · gölge çıkış ls = min(giriş, önceki gün dibi) · effBets koşul sayısı ≤ 1e6 + bozuk veri koruması
 - 2026-12-12 #90 devre kesici gölgesi kaldıraçsız (işlem ağırlığı = min(%10, 1/açık işlem)) + yıllık bileşik; eski çıktı +%114 milyar basıyordu (site eski biçimi göstermez)
 - 2026-12-12 #91 araştırma/test sonuçları Telegram'a gitmez: options/send-report.mjs + research/rebound.mjs → bot/btrapor.mjs (gist abd_btrapor.json, ad başına son rapor, 30) · 21 araştırma iş akışının sonucu site Backtest → 🧪 Test raporları · hata alarmları Telegram'da kalır
+- 2026-12-12 #91 düzeltme: araştırma gist'i ≠ site gist'i → rapor bot üzerinden (kanitStep saatlik loadFiles → market.btr), site MK.btr

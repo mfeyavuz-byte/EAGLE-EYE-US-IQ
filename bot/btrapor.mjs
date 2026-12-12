@@ -1,7 +1,7 @@
 // 🧪 TEST RAPORLARI (#91): araştırma/backtest iş akışlarının sonuç metni Telegram'a GİTMEZ — gist'e (abd_btrapor.json) yazılır, site Backtest'te gösterir.
 // Aynı test yeniden koşunca eski raporun yerine geçer (ad = BT_INFO'nun " · commit" öncesi). Okuma başarısızsa yazmaz (READ_FAILED).
 import { loadFiles, saveFiles, gistEnabled, READ_FAILED } from "./state.mjs";
-export const BTR = { FILE: "abd_btrapor.json", MAX: 30, CH: 5000 };
+export const BTR = { FILE: "abd_btrapor.json", MAX: 20, CH: 3000 };
 export const btName = info => String(info || "Test").split(" · commit")[0].trim() || "Test";
 // SONUÇ bölümü (yoksa son 40 dolu satır) · ÖZET bölümü varsa onunla başlar · uzunluk sınırı
 export function sonucOf(txt) {

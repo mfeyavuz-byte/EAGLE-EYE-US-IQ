@@ -49,6 +49,7 @@ import { newsSentiment, newsTag, headlineScore } from "./news.mjs";
 import { EVX, peadAt, parabAt, nfailAt, evxOk, fmtEvx } from "./evx.mjs";
 import { otopsi, fmtOto } from "./otopsi.mjs";
 import { kararRows, fmtKarar, KARAR_FILES } from "./karar.mjs";
+import { BTR } from "./btrapor.mjs";
 import { KON, CELLS as KON_CELLS, konChoose } from "./kontrat.mjs";
 import { logRets, garch11, garchVol, effBets, fmtBets, RISK, fmtRisk } from "./quant.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
@@ -248,6 +249,8 @@ async function secStep(st, today) {
 }
 // ✅ KANIT KARNESİ (#79): günde bir hesap (site + başlık düşürme) · pazar günü haftalık Telegram özeti (karne)
 async function kanitStep(st, today, wd) {
+  { const hk = new Date().toISOString().slice(0, 13); if (st.btrH !== hk) { const f = await loadFiles([BTR.FILE]).catch(() => READ_FAILED);   // 🧪 #91 test raporları: araştırma gist'i → site (saatte bir, işaret yalnız başarıda)
+    if (f !== READ_FAILED) { st.btrH = hk; writeMarket({ btr: (f[BTR.FILE]?.list || []).map(r => ({ name: r.name, d: r.d, txt: r.txt })) }); } } }
   if (st.kanit?.d !== today || st.kanit?.v !== KANIT.V) {                    // V: beklenti/tanım değişince aynı gün yeniden hesap
     const spy = dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => []);
     const E = {};                                                            // beklenti: o gün S&P ölçümü (haftalık ölçüm bugünün evreniyle → iyimser, kullanılmaz)

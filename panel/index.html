@@ -439,7 +439,7 @@ function render(p) {
       (KNX.karar?.length ? `<div class="t" style="margin:10px 0 2px"><span><b style="color:var(--tx)">🧾 Karar panosu</b> (ölç → kanıtlanırsa canlı)</span></div>` + KNX.karar.map(x => `<div class="t" style="margin:2px 0 0"><span>${esc(x.s)} ${esc(x.lab)}: ${esc(x.why)}${x.d ? " · " + esc(x.d) : ""}</span></div>`).join("") : "") +
       (KNX.oto?.n ? `<div class="t" style="margin:8px 0 0"><span>🔬 Kayıp otopsisi (son ${KNX.oto.n} opsiyon kaybı): ${KNX.oto.cls.map(c => esc(OTOL[c.k] || c.k) + " %" + Math.round(c.n / KNX.oto.n * 100)).join(" · ")}</span></div>` : "") + `</div>` : "";
   const RBX = MK.reb, rbL = RBX ? rebTxt(RBX) : [], rebHtml = rbL.length ? `<details class="fold"><summary><h2>🔄 Dönüş ölçümü <span class="fc">${esc(RBX.d || "")}</span></h2></summary><div class="card">` + rbL.slice(1).map(l => `<div class="t" style="margin:2px 0 0"><span>${esc(l)}</span></div>`).join("") + `<div class="t" style="margin:6px 0 0"><span>${esc(rbL[0])}</span></div></div></details>` : "";
-  $("#backtest").innerHTML = healthHtml + knHtml + leagueHtml + zsHtml + vkHtml + suHtml + rebHtml + `<div id="btrBox">${btrHtml()}</div>` + (btrLoad(), "") + block(feed, "kural", "Canlıya Geçen Kurallar") + recentHtml + pfHtml + `<h2>Gün içi fikir karnesi</h2>` + (p.karne ? `<div class="card"><div class="txt">${esc(p.karne)}</div></div>` : `<div class="empty">Henüz yok.</div>`) +
+  $("#backtest").innerHTML = healthHtml + knHtml + leagueHtml + zsHtml + vkHtml + suHtml + rebHtml + `<div id="btrBox">${btrHtml(MK.btr)}</div>` + block(feed, "kural", "Canlıya Geçen Kurallar") + recentHtml + pfHtml + `<h2>Gün içi fikir karnesi</h2>` + (p.karne ? `<div class="card"><div class="txt">${esc(p.karne)}</div></div>` : `<div class="empty">Henüz yok.</div>`) +
     (pz.length ? `<h2>Durdurulan türler</h2><div class="card">${pz.map(x => `<div class="row"><span class="sym">${esc(x.key.split("|").slice(1).join(" "))}</span><span>son 10: ${x.s10}R</span><span class="sub" style="grid-column:auto">${x.daysLeft} gün</span></div>`).join("")}</div>` : "") +
     block(feed, "karar", "Haftalık strateji kararı") +
     block(feed, "arastirma", "Haftalık araştırma özeti") +
@@ -642,13 +642,9 @@ const bucketOf = sym => { let h = 0; for (const ch of String(sym)) h = (h * 31 +
 const linkSyms = html => (SYMS.size ? html.replace(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/g, (m, x) => (SYMS.has(x) && !STOP.has(x) ? `<a class="sym-l" href="#/h/${x}">${x}</a>` : m)) : html);
 // Grafik geçmişi parçası: gzip+base64 ({z:1}) ya da eski düz biçim; servis çalışanı önbellekten anında verir (arka planda tazeler)
 const unz = async b64 => JSON.parse(await new Response(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
-// 🧪 TEST RAPORLARI (#91): araştırma iş akışlarının sonuç metni (Telegram'a gitmez) — gist abd_btrapor.json, saatte bir tazelenir
-let BTR = null, BTR_AT = 0;
-const btrHtml = () => { const L = BTR?.list || []; if (!L.length) return "";
+// 🧪 TEST RAPORLARI (#91): araştırma iş akışlarının sonuç metni (Telegram'a gitmez) — bot araştırma gist'inden okur, market.btr ile gelir
+const btrHtml = (L = []) => { if (!L?.length) return "";
   return `<details class="fold"><summary><h2>🧪 Test raporları <span class="fc">${L.length}</span></h2></summary><div class="card">` + L.map(r => `<details><summary class="t" style="cursor:pointer;margin:6px 0"><b style="color:var(--tx)">${esc(r.name)}</b> · ${esc(r.d || "")}</summary><div class="txt" style="font-size:12.5px;margin:4px 0 8px">${esc(r.txt || "")}</div></details>`).join("") + `</div></details>`; };
-function btrLoad() { let raw = null; try { raw = RAW; } catch { return; }   // RAW aşağıda tanımlı (TDZ): açılışta erken çağrıda sessiz geç
-  if (!raw || Date.now() - BTR_AT < 3600e3) return; BTR_AT = Date.now();
-  fetch(`${raw}/abd_btrapor.json?t=${Math.floor(Date.now() / 3600e3)}`, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).then(j => { if (!j?.list) return; BTR = j; const b = document.getElementById("btrBox"); if (b) b.innerHTML = btrHtml(); }).catch(() => { BTR_AT = 0; }); }
 const histBucket = b => fetch(HREF.local ? `${HREF.local}h_${b}.json` : `https://gist.githubusercontent.com/${HREF.owner}/${HREF.id}/raw/h_${b}.json`).then(r => (r.ok ? r.json() : {})).then(j => (j?.z ? unz(j.b) : j)).catch(() => ({}));
 // Dokunuşta ön yükleme: hisse bağlantısına parmak değdiği an grafik parçası inmeye başlar (~100–300 ms kazanç)
 document.addEventListener("pointerdown", e => { const a = e.target.closest?.('a[href^="#/h/"]'); if (!a) return; const s = a.getAttribute("href").slice(4);
@@ -1328,7 +1324,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v100";
+const SITE_V = "v101";
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;
