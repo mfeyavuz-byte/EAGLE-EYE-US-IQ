@@ -1,0 +1,34 @@
+name: Kırılım ölçümü (sahte kırılım → PUT başlığı · haftalık)
+
+# #95: research/brk.mjs (2015+, günlük) → abd_brk.json · sahte kırılım PUT mesaj başlığı sonuca göre ✅ / ℹ (kullanıcı 12-13).
+on:
+  schedule:
+    - cron: "0 11 * * 0"
+  workflow_dispatch:
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: |
+          set -o pipefail
+          node research/brk.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sonucu site Backtest'e yaz
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
+          BT_INFO: "Kırılım ölçümü (sahte kırılım → PUT) · commit ${{ github.sha }}"
+        run: node options/send-report.mjs out.txt   # #91: yazılamazsa kırmızı (hata bastırılmaz)

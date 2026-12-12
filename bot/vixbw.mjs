@@ -20,7 +20,7 @@ export function fmtVixBw(vx, v3, list, res, end = false) {
   if (half) return [`🌡️ VIX TERS YAPI — ENDEKS CALL AL (◐ YARIM BOYUT · kısa vade)`,
     `VIX ${f2(vx)} ≥ VIX3M ${f2(v3)} (panik bölgesi) · ~${VIXH.CFG.t} günlük kontrat · ≤ ${VIXH.H} gün tut, stop ${VIXBW.STOP_ATR} ATR`,
     ...list.map(x => `🟢 ${x.sym} CALL AL (yarım) — Giriş ~${f2(x.S)} · Stop ${f2(x.stop)}${x.contract ? `\n   ${x.contract}` : ""}`),
-    `Kanıt: gerçek opsiyon kısa vade ${o ? `${o.n} işlem ort ${pc(o.y)} ↔ rastgele ${pc(o.c)} · p ${o.p}` : "—"} · ⚠ dayanak kapısı sınırda (✗), 3 vadeden yalnız kısa geçti`].join("\n");
+    `Kanıt: gerçek opsiyon kısa vade ${o ? `${o.n} işlem ort ${pc(o.y)} ↔ rastgele ${pc(o.c)} · p ${o.p}` : "—"} · ⚠ dayanak kapısı sınırda (✗), 3 vadeden yalnız kısa geçti${res?.kN ? ` · kısa vade son ${Math.min(3, res.kN)} haftalık ölçümün hepsinde geçti` : ""}`].join("\n");
   return [end ? `🌡️ VIX TERS YAPI BİTTİ — ENDEKS CALL AL (✅ ölçümle kanıtlı)` : `🌡️ VIX TERS YAPI — ENDEKS CALL AL (✅ ölçümle kanıtlı)`,
     end ? `VIX ${f2(vx)} < VIX3M ${f2(v3)} (panik geçiyor) · ≤ ${VIXBW.H} gün tut, stop ${VIXBW.STOP_ATR} ATR` : `VIX ${f2(vx)} ≥ VIX3M ${f2(v3)} (panik bölgesi) · ≤ ${VIXBW.H} gün tut, stop ${VIXBW.STOP_ATR} ATR`,
     ...list.map(x => `🟢 ${x.sym} CALL AL — Giriş ~${f2(x.S)} · Stop ${f2(x.stop)}${x.contract ? `\n   ${x.contract}` : ""}`),

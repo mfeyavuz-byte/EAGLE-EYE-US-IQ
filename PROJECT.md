@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-13** — başlık ölçüme bağlı; kısa vade ✗ olunca düşer
 - **2026-12-13** — ölü kod taraması yanlış pozitifi düzeltildi, ders kod-inceleme'de
 - **2026-12-13** — ONAYLI listesi kullanıcının sohbette onayladığı aileler; diğerleri /kural ac
 - **2026-12-13** — tam metin site gist btr_<id>.json (900k sınır, açık KESİLDİ) · indeks son 40 · send-report/rebound exit 1 · 21 rapor adımı PANEL_GIST_ID, || true yok · kontrat dili: seçim farkı ≠ sinyal kârı
@@ -168,3 +169,4 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - 2026-12-13 #91 v2 (Codex denetimi): tam metin her çalıştırmada AYRI dosya → site gist `btr_<id>.json` (id = zaman-run-ad özeti; sınır BTR.FULL 900.000 karakter, aşarsa açık "⚠ KESİLDİ" + run) · indeks araştırma gist `abd_btrapor.json` son BTR.MAX=40 çalıştırma (tarih · ad · commit · run · iş akışı · uzunluk · 1500 karakter önizleme; tam metin durum gist'ine yazılmaz) · taşan en eski tam metin silinir (dropPanel) · send-report/rebound yazamazsa exit 1, 21 rapor adımında `|| true` yok + PANEL_GIST_ID (vars) · site raporu açınca tam metni indirir · test btrapor + btrapor-io (sahte ağ)
 - 2026-12-13 #93 (Gemini denetimi): onay kaydı `bot/kural.mjs` ONAYLI/OLAY_RULES/autoOk — evx (ev*), VIX (vixher/vixbitti/vixkisa → run.mjs vixGate), sektör, tutuş, kontratev canlı yolu onaylı ∪ /kural ac − kapat; yeni aile onay bekler, /kural listesinde "Olay / seçim" bölümü · hacimli ani hareket FAST_TAIL kuyruk uyarısı (#74: medyan −%11, en iyi %5 hariç −%2.6) · openinsider insPageOk: tablo var + 0 satır = gerçek boş gün (yeniden deneme yok), hata sayfası saatlik yeniden · DIST_N: canlı push yok (dagitim VK_NEG, onaysız; karnede ℹ satırı) → değişiklik yok · ölü kod: paper.closePosition (DELETE /positions, safeSell sonrası kullanılmıyor) + vixbw.secDue silindi
 - 2026-12-13 #94 veri bekçisi staleLines zaten liveAudit'e bağlıydı (liveaudit.mjs:77; ölü kod taraması yanlış pozitif) → test/phase94 eklendi
+- 2026-12-13 #95 sahte kırılım PUT başlığı haftalık ölçüme bağlı: research/brk.mjs → gist abd_brk.json (yeni brk-research.yml, Pazar 11:00 UTC) · bot fmtFalseBr ✅/ℹ (dosya yokken 12-12 yerel ölçüm etiketli) · ONAYLI sahte · VIX kısa vade süreklilik st.vixK (son ≤3 ölçüm hepsi ✓; ✗ → 3 art arda geçişe kadar kapalı)

@@ -12,6 +12,9 @@ export const FIBS = [0.382, 0.5, 0.618, 0.786], FIB_EXT = [1.272, 1.618];
 export function fibExt(rows, br, k) { let L = Infinity, H = -Infinity; for (let j = br.z.i0; j <= br.b; j++) L = Math.min(L, rows[j].low);
   for (let j = br.b; j <= Math.min(k, rows.length - 1); j++) H = Math.max(H, rows[j].high); return H > L ? FIB_EXT.map(f => +(L + f * (H - L)).toFixed(2)) : null; }
 // R:R = (ölçülen hareket hedefi − giriş) / (giriş − stop) · yalnız girişi olan olaylarda (onay / konsolidasyon)
+// #95 sahte kırılım → PUT haftalık ölçümü (research/brk.mjs → gist) · dosya yokken son bilinen YEREL ölçüm (12-12) gösterilir, açıkça etiketli
+export const BRK_FILE = "abd_brk.json", BRK_SEED = { ok: true, d: "2026-12-12 yerel", put: { ok: true, m: 0.0134, p: 0.015, d3: [true, true, true] } };
+export const brPut = f => { const r = f?.put ? f : BRK_SEED; return { ok: !!r.put?.ok, d: r.d, m: r.put?.m ?? null, c: r.put?.c ?? null, p: r.put?.p ?? null, d3: r.put?.d3 || [] }; };
 export const brRR = (entry, stop, tg) => (entry > stop && tg > entry ? +((tg - entry) / (entry - stop)).toFixed(1) : null);
 
 // i. gün bilinen yatay direnç bölgeleri: [{ lo, hi, n, i0, i1 }] (yalnız teyitli tepeler, henüz yukarı kapanılmamış)

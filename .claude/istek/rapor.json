@@ -1095,7 +1095,7 @@
    "id": 68,
    "t": "2026-12-11",
    "ozet": "Ani hareket opsiyon betiği iyileştirme: varyant ölçümü (vade/delta/yön/tutuş) + momentum ailesi teşhisi (Hisse AL, tutuş, Model 10, kurulumlar)",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 2,
    "commits": [
     "eb8e839",
@@ -1111,7 +1111,7 @@
    "id": 69,
    "t": "2026-12-11",
    "ozet": "Ani hareket haftalık ATM kontrat + Hisse AL kamu hizmetleri uyarısı + ani hareket uzun ölçüm (Şubat 2024'ten)",
-   "durum": "acik",
+   "durum": "bilincli",
    "kabul": 3,
    "commits": [
     "8994e5c",
@@ -1121,9 +1121,7 @@
     "ani hareket haftalık ATM"
    ],
    "canli": [],
-   "eksik": [
-    "test yok: ani hareket haftalık ATM"
-   ]
+   "eksik": []
   },
   {
    "id": 70,
@@ -1266,7 +1264,7 @@
    "id": 79,
    "t": "2026-12-12",
    "ozet": "Öneri seti 12-12 (1–10): formasyon opsiyonu ℹ, gerçek opsiyon ölçümü, PIT üyelik, Hisse AL yeniden kurulum, kanıt karnesi, paper kanıtlı, aylık ölçüm, defter aracı",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 5,
    "commits": [
     "0628eec",
@@ -1282,7 +1280,7 @@
    "id": 80,
    "t": "2026-12-12",
    "ozet": "Swing/zirve koruma promptu (Gemini, 2 video): çelişen/paralel/yeni ayrımı + yenileri ölç (QQQ EMA kapısı, ATR50 katı, ADR, hacim kuruma/patlama, %25+%25 BE + EMA8/21 iz)",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 2,
    "commits": [
     "97c84bb"
@@ -1297,7 +1295,7 @@
    "id": 81,
    "t": "2026-12-12",
    "ozet": "Karar 12-12: dürüst ℹ etiketleri, paper tüm kaynaklarla sürer, iki evren ölçümü, sahte kırılım çift sayım, endeks/ETF opsiyon ölçümü, küçük hisse 10X trade mantığı",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 3,
    "commits": [
     "2f71027",
@@ -1343,7 +1341,7 @@
    "id": 84,
    "t": "2026-12-12",
    "ozet": "Geç giriş (lodx) kapı+BH geçince onaysız otomatik canlı (ℹ not), /kural kapat düşürür",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [],
    "test": [
@@ -1358,7 +1356,7 @@
    "id": 85,
    "t": "2026-12-12",
    "ozet": "VIX ters yapı CALL sağlamlık (2008+ dayanak + 3 vade opsiyon) → ok ise canlı endeks CALL fikri; sektör lideri büyük vuruş tespiti ölçümü",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
     "2d4f83a"
@@ -1373,7 +1371,7 @@
    "id": 86,
    "t": "2026-12-12",
    "ozet": "ai-trading-desk önerileri P1–P3 hepsi: kapı sağlığı (embargo, DSR, PBO, deneme defteri), ileriye bakma testi, HY OAS/COT/FOMC-NFP rejim kuralları, devre kesici gölge, meta-etiket, PEAD, parabolik PUT, haber tepkisi, kayıp otopsisi, Kalshi satırı, Alpaca MCP şablonu, eklenti taraması",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 5,
    "commits": [
     "4b4e349"
@@ -1392,7 +1390,7 @@
    "id": 87,
    "t": "2026-12-12",
    "ozet": "Kontrat seçimi EV motoru + IV/GARCH ölçümü; HMM rejim; portföy ES gölgesi; kanıt karnesi şans eşiği; etkin bağımsız bahis (PCA); Bayes kazanma olasılığı → Kelly alt sınırı",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 6,
    "commits": [
     "e3a853e"
@@ -1508,13 +1506,28 @@
    "id": 94,
    "t": "2026-12-13",
    "ozet": "Veri bekçisi staleLines günlük canlı denetime bağlansın",
+   "durum": "tamam",
+   "kabul": 1,
+   "commits": [
+    "46655bf"
+   ],
+   "test": [
+    "#94"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 95,
+   "t": "2026-12-13",
+   "ozet": "Sahte kırılım PUT haftalık yeniden ölçüm + dinamik başlık · VIX kısa vade haftalık süreklilik",
    "durum": "acik",
    "kabul": 1,
    "commits": [
     "bu"
    ],
    "test": [
-    "#94"
+    "#95"
    ],
    "canli": [],
    "eksik": []

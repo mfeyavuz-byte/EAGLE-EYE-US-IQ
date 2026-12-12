@@ -7,9 +7,9 @@ import { VK_RULES, VK_NEG, VK_AUTO } from "./video.mjs";
 // Bunlar ölçüm kapısını geçtikçe /kural'sız canlı; LİSTEDE OLMAYAN her yeni kural/tür kapıyı geçse de 🔔 ONAY BEKLİYOR → yalnız /kural KOD ac.
 // Hepsi /kural KOD kapat ile düşer. Listeye ekleme = kullanıcı kararı (test/phase93 listeyi sabitler).
 export const OLAY_RULES = { evpead: "PEAD (kazanç sonrası sürüklenme) CALL", evparab: "Parabolik yükseliş PUT", evnfail: "Haber tepkisi ters", vixher: "VIX ters yapı → endeks CALL",
-  vixbitti: "VIX ters yapı bitti → endeks CALL", vixkisa: "VIX ters yapı kısa vade CALL (yarım boyut)", sektor: "Sektör lideri geri çekilmede", tutus: "Orta vade tutuş (momentum lideri)", kontratev: "Kontrat EV seçici" };
+  vixbitti: "VIX ters yapı bitti → endeks CALL", vixkisa: "VIX ters yapı kısa vade CALL (yarım boyut)", sektor: "Sektör lideri geri çekilmede", tutus: "Orta vade tutuş (momentum lideri)", kontratev: "Kontrat EV seçici", sahte: "Sahte kırılım → PUT (başlık ✅)" };
 export const ONAYLI = { ...Object.fromEntries([...VK_AUTO].map(k => [k, k === "lodx" ? "12-12 #84" : "12-12 #86"])), evpead: "12-12 #86", evparab: "12-12 #86", evnfail: "12-12 #86",
-  vixher: "12-12 #85", vixbitti: "12-12 #86", vixkisa: "12-13 #92", sektor: "12-12 #86", tutus: "12-11 tutuş", kontratev: "12-12 #87" };
+  vixher: "12-12 #85", vixbitti: "12-12 #86", vixkisa: "12-13 #92", sektor: "12-12 #86", tutus: "12-11 tutuş", kontratev: "12-12 #87", sahte: "12-13 #92" };
 export const RULE_LBL = { ...ZS_RULES, ...VK_RULES, ...OLAY_RULES };
 export const ruleOff = st => new Set(st?.ruleOff || []);
 export const dropOff = (set, off) => new Set([...set].filter(k => !off.has(k)));

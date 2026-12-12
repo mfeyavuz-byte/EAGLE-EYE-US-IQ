@@ -16,7 +16,7 @@ import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeT
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { chainAlive } from "./ghlimit.mjs";
-import { brCompact, brMA, fmtBr } from "./breakout.mjs";
+import { brCompact, brMA, fmtBr, BRK_FILE, brPut } from "./breakout.mjs";
 // aynı mum dizisi için tek hazırlık (tarama satırında taOf + brOf)
 const prepMemo = new WeakMap(), prepOf = r => { let P = prepMemo.get(r); if (!P) { P = prep(r); prepMemo.set(r, P); } return P; };
 import { gapShStep } from "./gapsh.mjs";
@@ -185,11 +185,14 @@ async function reboundStep(st, today, all) {
 }
 // 🌡️ VIX TERS YAPI → ENDEKS CALL (#85): research/etfdeep.mjs ok iken, tamamlanmış gün VIX ≥ VIX3M → SPY/QQQ/IWM CALL fikri (ilk gün + sürerse ≤ 7 günde bir)
 // #93 onay kapısı: ölçüm bayrakları yalnız onaylı (ONAYLI ∪ /kural ac − kapat) ailede kalır · dayanak geçtiyse ve onaysızsa kısa vade de devreye girmez
-export const vixGate = (r, st) => (!r ? r : { ...r, ok: !!r.ok && autoOk(st, "vixher"), okB: !!r.okB && autoOk(st, "vixbitti"),
-  opt: r.ok || !autoOk(st, "vixkisa") ? { ...(r.opt || {}), "kısa": null } : r.opt });
+// #95 kısa vade sonradan seçildi (3 vadeden biri) → haftalık yeniden ölçümde SÜREKLİLİK: son ≤ 3 ölçümün hepsi geçmeli; bir ✗ → 3 art arda geçişe kadar kapalı
+export const vixKRec = (st, r) => { if (!r?.d) return; const h = (st.vixK ||= []); if (h.at(-1)?.d !== r.d) { h.push({ d: r.d, ok: !!r.opt?.["kısa"]?.ok }); if (h.length > 8) h.splice(0, h.length - 8); } };
+export const vixKOk = h => { const t = (h || []).slice(-3); return t.length > 0 && t.every(x => x.ok) && (t.length === 3 || (h || []).every(x => x.ok)); };
+export const vixGate = (r, st) => (!r ? r : { ...r, ok: !!r.ok && autoOk(st, "vixher"), okB: !!r.okB && autoOk(st, "vixbitti"), kN: (st.vixK || []).length,
+  opt: r.ok || !autoOk(st, "vixkisa") || !vixKOk(st.vixK) ? { ...(r.opt || {}), "kısa": null } : r.opt });
 async function vixBwStep(st, today) {
   st.vbwDay = today;
-  const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED), res = vixGate(f === READ_FAILED ? null : f[VIXBW.FILE], st);
+  const f = await loadFiles([VIXBW.FILE]).catch(() => READ_FAILED), raw = f === READ_FAILED ? null : f[VIXBW.FILE]; vixKRec(st, raw); const res = vixGate(raw, st);
   if (!res?.ok && !res?.okB && !vixHalf(res)) return;
   const done = rows => (rows || []).filter(r => nyParts(new Date(r.ts)).date < today);
   const vx = done(await fetchDaily("^VIX").catch(() => [])), v3r = done(await fetchDaily("^VIX3M").catch(() => []));
@@ -848,7 +851,10 @@ export const RISK_SPOT = +(process.env.RISK_SPOT || 0.01), MAX_POS = +(process.e
 export const BR_SRC = { O: "Kırılım retest", C: "Kırılım konsol.", X: "Sahte kırılım" };
 // 🧱 SAHTE KIRILIM → ℹ bilgi mesajı (#78, kullanıcı 12-12: "bilgi olsun · elde varsa sat · opsiyonda PUT"): 2015+ 1080 kırılım, PUT +%1.17 ↔ plasebo 0.90,
 // p 0.03, 3 dönem ✓ ama BH'de kaldı → ✅ değil ℹ · günde bir, kapanışa yakın (15:45+) · en çok 6 hisse · yalnız ALIM (PUT alımı, spot için "elde varsa sat")
-export const fmtFalseBr = list => (list?.length ? ["🧱 SAHTE KIRILIM → PUT AL (✅ ölçümle kanıtlı: 2017+ ort +%1.3 · p 0.015 · 3 dönem ✓)",
+const pcB = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
+export const fmtFalseBr = (list, b = brPut(null), on = true) => (list?.length ? [b.ok && on
+    ? `🧱 SAHTE KIRILIM → PUT AL (✅ ölçümle kanıtlı · ${b.d}: 20g fazla ${pcB(b.m)}${b.c != null ? ` ↔ rastgele ${pcB(b.c)}` : ""} · p ${b.p ?? "—"} · dönem ${b.d3.map(x => (x ? "✓" : "✗")).join("")})`
+    : `🧱 SAHTE KIRILIM · ℹ bilgi (${!on ? "/kural ile kapalı" : `son ölçüm ${b.d}: kapıyı geçmedi`})`,
   ...list.map(x => `🔴 ${x.sym} ~${x.p.toFixed(2)} · direnç ${x.lo}–${x.hi} kırıldı, geri döndü · elde varsa SAT · PUT alım fikri${x.contract ? `: ${x.contract}` : ""}${x.st ? ` · stop ${x.st}` : ""}`),
   "Ufuk ~20 işlem günü · stop kırılım tepesinin üstünde kapanış"].join("\n") : null);
 export async function brFalseStep(st, rows, today, mins) {
@@ -858,7 +864,7 @@ export async function brFalseStep(st, rows, today, mins) {
   const r = await riskFreeRate().catch(() => 0.04), out = [];
   for (const x of xs) { const o = await pickOpt(st, "Sahte kırılım", x.s, "P", r, 20, 45, 30, today).catch(() => null);
     out.push({ sym: x.s, p: x.p, lo: x.br.lo, hi: x.br.hi, st: x.br.st ?? null, contract: o?.txt || null, opt: o }); }
-  const txt = fmtFalseBr(out);
+  const bf = await loadFiles([BRK_FILE]).catch(() => READ_FAILED), txt = fmtFalseBr(out, brPut(bf === READ_FAILED ? null : bf[BRK_FILE]), autoOk(st, "sahte"));
   if (txt && await sendTG(txt, { panel: "kirilim" })) for (const x of out) if (x.opt)
     await oi(st, { src: "Sahte kırılım", hz: "swing", sym: x.sym, dir: "P", contract: x.contract, S: x.p, target: null, stop: x.st, why: "sahte kırılım (2 kapanışla dirence geri döndü)", d: today }, x.opt);
   return out.length;

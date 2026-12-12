@@ -4,12 +4,14 @@
 //   E TLB doğrudan ↔ F TLB + retest/onay · kaçan oranı (retest/konsol. gelmeyen kırılımlar) ve kaçanların A getirisi
 //   kesişim skoru (B'de 1–3) · stop/hedef: 2R ↔ ölçülen hareket · 1:3 süzgeci kaç işlemi bırakıyor
 // Kapı: 20 gün SPY-dışı fazla getiri (evren ortalamasına göre) ↔ rastgele gün kontrolü (plasebo) + 3 dönem + BH. Canlıya geçiş YOK.
+// #95: D (sahte kırılım → PUT) sonucu haftalık gist abd_brk.json → canlı mesaj başlığı ✅ (geçti) / ℹ (geçmedi) — bot/run.mjs fmtFalseBr
 import { fetchHistory } from "../data/yahoo.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
 import { holdUniverse } from "../bot/hold.mjs";
 import { prep, taSignals, taOutcome } from "../bot/ta.mjs";
-import { breakoutAt, followUp, mmTarget, confluence, fibExt, BR } from "../bot/breakout.mjs";
+import { breakoutAt, followUp, mmTarget, confluence, fibExt, BR, BRK_FILE } from "../bot/breakout.mjs";
 import { gate, rng, bhKeys } from "../bot/gate.mjs";
+import { saveFiles, gistEnabled } from "../bot/state.mjs";
 import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const H = 20, NU = +(process.env.BRK_NU || 150), U = loadUniverse(), syms = holdUniverse(U, +(process.env.BRK_N || 600));
@@ -81,6 +83,7 @@ for (const [k, xs] of Object.entries(R)) {
   res.push({ k, xs, g, m: am(xs.map(q => q.v)), c: am(ctl(dir).map(q => q.v)) });
 }
 const bh = bhKeys(res.map(q => [q.k, q.g.p]));
+console.log("SONUÇ");
 for (const q of res.sort((a, b) => a.k.localeCompare(b.k))) {
   const dn = (q.g.d || []).map(v => (v == null ? "·" : v ? "✓" : "✗")).join(""), ok = q.g.t3 === true && q.g.pl != null && q.m - q.c > q.g.pl && q.m > 0 && bh.has(q.k);
   const r2 = q.xs.map(z => z.r2), mmv = q.xs.filter(z => z.rmm != null).map(z => z.rmm);
@@ -101,5 +104,9 @@ for (const k of ["A kırılım günü al", "B retest + onay al", "C konsolidasyo
 for (const k of ["B retest + onay al", "C konsolidasyon kırılımı al"]) { const a = (R[k] || []).filter(q => q.fxR?.[0] != null && q.fxR?.[1] != null && q.rmm != null); if (!a.length) continue;
   const hr = xs => Math.round(xs.filter(v => v > 0).length / xs.length * 100), col = f => { const xs = a.map(f); return `${rf(am(xs))} (kazanan %${hr(xs)})`; };
   console.log(`Hedef seçimi ${k.slice(0, 1)} (${a.length} işlem, ${H} gün): 2R ${col(q => q.r2)} · ölçülen hareket ${col(q => q.rmm)} · Fib 1.272 ${col(q => q.fxR[0])} · Fib 1.618 ${col(q => q.fxR[1])}`); }
-console.log(`(${res.length} varyant, BH %10 · ✅ = kapı geçti, onay gerekir · canlıya geçiş YOK)`);
+console.log(`(${res.length} varyant, BH %10 · ✅ = kapı geçti · canlı etkisi yalnız D: sahte kırılım mesaj başlığı)`);
+{ const q = res.find(x => x.k.startsWith("D ")), ok = !!q && q.g.t3 === true && q.g.pl != null && q.m - q.c > q.g.pl && q.m > 0 && bh.has(q.k);
+  const put = q ? { ok, n: q.xs.length, m: +q.m.toFixed(4), c: +q.c.toFixed(4), p: q.g.p ?? null, d3: q.g.d || [] } : { ok: false, n: 0 };
+  console.log(`Sahte kırılım → PUT: ${ok ? "✅ geçti" : "✗ geçmedi"} → canlı başlık ${ok ? "PUT AL ✅" : "ℹ bilgi"}`);
+  if (nBr && gistEnabled()) { const w = await saveFiles({ [BRK_FILE]: { v: 1, d: new Date().toISOString().slice(0, 10), put } }); console.log(w ? "Gist'e yazıldı." : "❌ Gist'e yazılamadı."); if (!w) process.exit(1); } }
 process.exit(nBr ? 0 : 1);
