@@ -3,7 +3,7 @@
 //    çıkış 1: sabit 1:3 / stop / 60 dk · çıkış 2 (spec): +1R'de başabaş → son 3 mumun dibi izi → ilk kırmızı HA · aşırı işlem kilidi: gün içinde +2R sonrası yeni giriş yok
 //    PUT tarafı aynanın tersi (yalnız ALIM: dayanakta düşüş = PUT fikri). Kontrol: aynı gün rastgele dakika, aynı yön/stop/çıkış. Getiri R cinsinden, maliyet düşülmüş.
 // B) Boşluk taraması: açılış ≥ +%5 (fiyat 5–2000 $) → açılıştan alış · gün sonu ve 5 gün · ≤ −%5 aynası · kontrol: aynı hissenin rastgele günleri.
-import { intradayBars, alpacaEnabled } from "../data/alpaca.mjs";
+import { stockBarsRange, alpacaEnabled } from "../data/alpaca.mjs";
 import { fetchHistory } from "../data/yahoo.mjs";
 import { nyParts } from "../data/market.mjs";
 import { loadUniverse } from "../spot/scan.mjs";
@@ -64,9 +64,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // ── A) gün içi 5 dk + 1 dk
   const syms = (process.env.DT_SYMS || "SPY,QQQ,IWM,NVDA,AAPL,MSFT,AMZN,META,TSLA,AMD,GOOGL,AVGO").split(","), rnd = rng(17), T = [];
   if (alpacaEnabled()) for (const sym of syms) {
-    const raw = (await intradayBars([sym], TRAIN_FROM + "T13:00:00Z", "1Min", { feed: "sip", maxPages: 400 }).catch(() => null))?.[sym] || [];
-    const m1 = []; for (const x of raw) { const p = nyParts(new Date(x.ts)); if (p.mins >= 570 && p.mins < 960) m1.push({ ...x, day: p.date, mn: p.mins - 570 }); }
-    raw.length = 0; if (m1.length < 1e4) { L.push(`  ${sym}: veri yok (${m1.length})`); continue; }
+    const m1 = [], y1 = new Date().getUTCFullYear(); let part = 0;   // yıl yıl çek (sayfa/hız sınırı), yalnız seans içi tut
+    for (let y = +TRAIN_FROM.slice(0, 4); y <= y1; y++) {
+      const raw = await stockBarsRange(sym, `${y}-01-01T00:00:00Z`, y === y1 ? new Date(Date.now() - 20 * 60e3).toISOString() : `${y + 1}-01-01T00:00:00Z`, "1Min").catch(() => null);
+      if (!raw || raw._part) part++;
+      for (const x of raw || []) { const p = nyParts(new Date(x.ts)); if (p.mins >= 570 && p.mins < 960) m1.push({ ...x, day: p.date, mn: p.mins - 570 }); }
+      await new Promise(r => setTimeout(r, 500)); }
+    if (m1.length < 1e4) { L.push(`  ${sym}: veri yok (${m1.length})`); continue; }
+    if (part) L.push(`  ⚠ ${sym}: ${part} yıl eksik/yarım veri`);
     const I1 = ind(m1), { b5, k5 } = to5(m1), I5 = ind(b5), cost = (DT.COST[sym] ?? DT.COST0) * 2, sg = signalsOf(m1, I1, I5, k5);
     let busy = -1, lockDay = "", nS = 0;
     for (const s of sg) { if (s.j <= busy) continue; const d = m1[s.j].day;
@@ -80,7 +85,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const k = dayIdx[Math.floor(rnd() * dayIdx.length)], w = m1.slice(k - DT.SWING, k).filter(y => y.day === d);
       if (k && w.length >= 5) { const st = s.dir > 0 ? Math.min(...w.map(y => y.low)) : Math.max(...w.map(y => y.high)), r = exits(m1, k, s.dir, st, I1);
         if (r && r.R >= DT.MIN_R) { const c2 = cost / r.R; T.push({ t: m1[k].ts, d, sym, dir: s.dir, tag: 0, fx: r.fx - c2, dy: r.dy - c2 }); } } }
-    L.push(`  ${sym}: ${m1.length} dk mum · ${nS} sinyal`);
+    L.push(`  ${sym}: ${m1.length} dk mum (${m1[0].day} → ${m1.at(-1).day}) · ${nS} sinyal`);
   }
   else L.push("A) Alpaca anahtarı yok — gün içi atlandı");
   if (T.length) {

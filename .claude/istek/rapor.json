@@ -1207,7 +1207,8 @@
    "durum": "acik",
    "kabul": 4,
    "commits": [
-    "dad9b26"
+    "dad9b26",
+    "bu"
    ],
    "test": [
     "2017"
@@ -1237,7 +1238,7 @@
    "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "eabe4e4"
    ],
    "test": [
     "ani hareket güçlü hacim"

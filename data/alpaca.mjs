@@ -147,6 +147,27 @@ export async function intradayBars(symbols, startIso, timeframe = "5Min", { feed
 
 // Seans saatleri (erken kapanış dahil): { open: "09:30", close: "13:00" } | null (işlem günü değil) | undefined (bilinmiyor)
 const calCache = new Map();
+// Uzun aralık hisse mumu (araştırma): start–end arası tüm sayfalar · 429/ağ hatasında beklemeli 6 deneme · ilk sayfa yoksa null, sonradan kesilirse _part
+export async function stockBarsRange(sym, startIso, endIso, timeframe = "1Min", { feed = "sip", maxPages = 400 } = {}) {
+  if (!alpacaEnabled()) return null;
+  const out = []; let token = null, pages = 0;
+  do {
+    const u = `https://data.alpaca.markets/v2/stocks/bars?symbols=${encodeURIComponent(sym)}&timeframe=${timeframe}&start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}&limit=10000&feed=${feed}&adjustment=split${token ? "&page_token=" + token : ""}`;
+    let j = null;
+    for (let at = 0; at < 6 && !j; at++) {
+      const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 30000);
+      try { const r = await fetch(u, { headers: HDR, signal: ctrl.signal });
+        if (r.status === 429 || r.status >= 500) { await new Promise(res => setTimeout(res, 4000 * (at + 1))); continue; }
+        if (!r.ok) { console.error("[Alpaca aralık]", r.status, sym); break; }
+        j = await r.json(); }
+      catch { await new Promise(res => setTimeout(res, 3000 * (at + 1))); } finally { clearTimeout(tid); }
+    }
+    if (!j) { if (!pages) return null; Object.defineProperty(out, "_part", { value: true }); return out; }
+    for (const b of j.bars?.[sym] || []) out.push({ ts: Date.parse(b.t), open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v || 0 });
+    token = j.next_page_token;
+  } while (token && ++pages < maxPages);
+  return out;
+}
 export async function calendarDay(dateIso) {
   if (!alpacaEnabled()) return undefined;
   if (calCache.has(dateIso)) return calCache.get(dateIso);
