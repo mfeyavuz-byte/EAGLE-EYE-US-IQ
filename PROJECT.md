@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-12** — kullanıcı: test mesajları Telegram'a gelmesin, Backtest'e mutlaka yazılsın · 21 araştırma iş akışı · hata alarmı Telegram'da kalır
 - **2026-12-12** — eski çıktı örtüşen binlerce işlemi %10'ar sayıp +%114 milyar basıyordu; ağırlık = min(%10, 1/açık işlem)
 - **2026-12-12** — Gemini 4 paket denetiminin 1–5 maddeleri; yeni etiketler ve gölge çıkış ölçüme girer (canlıya yalnız kapı + BH ile)
 - **2026-12-12** — qtmath işlevleri level01–10 alt modüllerinde; ilk koşu AttributeError ile düştü
@@ -155,3 +156,4 @@ Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endek
 - 2026-12-12 #88: parabolik PUT geniş evren (2010+, ~3000 hisse, önceden yazılı karar) + opsiyon likit 400 · haber verisi sembol×yıl parça + 429 geri çekilme (2016+) · Fama-French 5+MOM alfa (bot/ff.mjs, hold araştırması) · tek karar panosu (bot/karar.mjs → kanıt karnesi + pazar Telegram) · qtmath çapraz kontrolü (tools/qt, yalnız elle iş akışı) · Yahoo zinciri 3 dk bellek (EV seçici 9 hücre)
 - 2026-12-12 #90 denetim aksiyonları: kellyLo kaldırıldı (Kelly tek kaynak kellyFrac) · kırılım Fib uzatma 1.272/1.618 + R:R (brCompact/fmtBr/site, brk.mjs hedef karşılaştırması) · ema9 tam dizilim + rsineg (VK_NEG) etiketleri (VKBF_V 14) · gölge çıkış ls = min(giriş, önceki gün dibi) · effBets koşul sayısı ≤ 1e6 + bozuk veri koruması
 - 2026-12-12 #90 devre kesici gölgesi kaldıraçsız (işlem ağırlığı = min(%10, 1/açık işlem)) + yıllık bileşik; eski çıktı +%114 milyar basıyordu (site eski biçimi göstermez)
+- 2026-12-12 #91 araştırma/test sonuçları Telegram'a gitmez: options/send-report.mjs + research/rebound.mjs → bot/btrapor.mjs (gist abd_btrapor.json, ad başına son rapor, 30) · 21 araştırma iş akışının sonucu site Backtest → 🧪 Test raporları · hata alarmları Telegram'da kalır

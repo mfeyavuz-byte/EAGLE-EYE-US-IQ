@@ -8,7 +8,7 @@ import { loadUniverse } from "../spot/scan.mjs";
 import { indicators, holdPick } from "../bot/hold.mjs";
 import { series, sigAt, simTrade, optEst, rebStudy, fmtReb, REB_FILE, RB, rebDay } from "../bot/rebstudy.mjs";
 import { saveFiles, gistEnabled } from "../bot/state.mjs";
-import { sendTG, tgEnabled } from "../bot/telegram.mjs";
+import { btSave } from "../bot/btrapor.mjs";
 import { TRAIN_FROM, SPLIT_FROM, warmFrom } from "./period.mjs";
 
 const N = +(process.env.REB_N || 100), U = loadUniverse(), today = rebDay(Date.now());
@@ -44,5 +44,5 @@ console.log(`Sınırlar: bugünkü en hacimli ${N} (hayatta kalan yanlılığı)
 if (gistEnabled()) {
   if (!out.C && !out.P) { console.error("❌ işlem yok — yazılmadı"); process.exit(1); }
   const ok = await saveFiles({ [REB_FILE]: out }); console.log(ok ? "Gist'e yazıldı." : "❌ Gist'e yazılamadı."); if (!ok) process.exit(1);
-  if (tgEnabled()) await sendTG(L.join("\n"), { panel: "karne" });
+  await btSave("Dönüş testi", L.join("\n"));   // #91: Telegram yerine site Backtest
 }

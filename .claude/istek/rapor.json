@@ -1430,7 +1430,7 @@
    "id": 89,
    "t": "2026-12-12",
    "ozet": "Gemini 4 paket denetimi (kod değişikliği yok): day trade+5 indikatör, swing+uzama koruması, kırılım-retest, qtmath",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [],
    "test": [],
@@ -1447,11 +1447,26 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
-    "b381286",
-    "bu"
+    "8619975",
+    "b381286"
    ],
    "test": [
     "#90"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 91,
+   "t": "2026-12-12",
+   "ozet": "Araştırma/test sonuç mesajları Telegram'a gitmesin, yalnız sitede Backtest'e yazılsın",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "#91"
    ],
    "canli": [],
    "eksik": []

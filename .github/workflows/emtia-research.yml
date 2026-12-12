@@ -24,10 +24,10 @@ jobs:
           set -o pipefail
           node research/emtia.mjs | tee out.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Sonucu Telegram'a gönder
+      - name: Sonucu site Backtest'e yaz
         if: always()
         env:
-          TG_TOKEN: ${{ secrets.TG_TOKEN }}
-          TG_CHAT: ${{ secrets.TG_CHAT }}
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
           BT_INFO: "Emtia kuralı ölçümü · commit ${{ github.sha }}"
         run: node options/send-report.mjs out.txt

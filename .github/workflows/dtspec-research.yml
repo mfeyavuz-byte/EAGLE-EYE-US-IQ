@@ -23,3 +23,9 @@ jobs:
           set -o pipefail
           node research/dtspec.mjs | tee out.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sonucu site Backtest'e yaz
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          BT_INFO: "Spec ölçümü (gün içi 5dk+1dk, boşluk taraması, 2017+) · commit ${{ github.sha }}"
+        run: '[ -s out.txt ] && node options/send-report.mjs out.txt || true'

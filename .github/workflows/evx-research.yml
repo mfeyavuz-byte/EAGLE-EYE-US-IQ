@@ -25,3 +25,9 @@ jobs:
           set -o pipefail
           node research/evx.mjs | tee out.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sonucu site Backtest'e yaz
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          BT_INFO: "Hisse olay sinyalleri ölçümü (PEAD · parabolik PUT · haber tepkisi) · commit ${{ github.sha }}"
+        run: '[ -s out.txt ] && node options/send-report.mjs out.txt || true'

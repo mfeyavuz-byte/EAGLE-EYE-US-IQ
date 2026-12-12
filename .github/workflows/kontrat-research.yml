@@ -25,3 +25,9 @@ jobs:
           set -o pipefail
           node research/kontrat.mjs | tee out.txt
           { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sonucu site Backtest'e yaz
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          BT_INFO: "Kontrat seçimi ölçümü (EV · IV/GARCH · en iyi hücre) · commit ${{ github.sha }}"
+        run: '[ -s out.txt ] && node options/send-report.mjs out.txt || true'
