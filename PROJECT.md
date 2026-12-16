@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-16** — 9 BIST göstergesi + 5 risk kuralı ölçülür; yalnız rapor
 - **2026-12-13** — başlık ölçüme bağlı; kısa vade ✗ olunca düşer
 - **2026-12-13** — ölü kod taraması yanlış pozitifi düzeltildi, ders kod-inceleme'de
 - **2026-12-13** — ONAYLI listesi kullanıcının sohbette onayladığı aileler; diğerleri /kural ac

@@ -1,0 +1,38 @@
+name: Hisse AL portföy ölçümü (#97)
+
+# Canlı AL kuralı gerçekçi portföyde: o gün S&P evreni, rastgele portföy, BIST göstergeleri, risk kuralları, aday hunisi. Yalnız rapor.
+# Eşikler: research/ON-KAYIT-97.md
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "Bugünün evreni: en hacimli N"
+        default: "500"
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ölçüm
+        env:
+          RB_N: ${{ inputs.n || '500' }}
+          NODE_OPTIONS: "--max-old-space-size=6144"
+        run: |
+          set -o pipefail
+          node research/olcum.mjs | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sonucu site Backtest'e yaz
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
+          BT_INFO: "Hisse AL portföy ölçümü · commit ${{ github.sha }}"
+        run: node options/send-report.mjs out.txt   # #91: yazılamazsa kırmızı (hata bastırılmaz)

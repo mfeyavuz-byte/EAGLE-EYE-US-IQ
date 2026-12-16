@@ -1,5 +1,5 @@
 {
- "d": "2026-12-13",
+ "d": "2026-12-16",
  "items": [
   {
    "id": 1,
@@ -1459,7 +1459,7 @@
    "id": 91,
    "t": "2026-12-12",
    "ozet": "Araştırma/test sonuç mesajları Telegram'a gitmesin, yalnız sitede Backtest'e yazılsın",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
     "bd58ff5",
@@ -1521,13 +1521,28 @@
    "id": 95,
    "t": "2026-12-13",
    "ozet": "Sahte kırılım PUT haftalık yeniden ölçüm + dinamik başlık · VIX kısa vade haftalık süreklilik",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
+   "commits": [
+    "ad6bcef"
+   ],
+   "test": [
+    "#95"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 97,
+   "t": "2026-12-16",
+   "ozet": "Ölçüm altyapısı (Hisse AL): canlı kural kodu + gerçekçi portföy simülatörü (o gün S&P evreni), eşleştirilmiş fark, yıllık kapı, rastgele portföy plasebosu, aday hunisi, ön kayıt · BIST göstergeleri ve risk frenleri ABD'de ölçülür; canlı değişmez",
+   "durum": "acik",
+   "kabul": 3,
    "commits": [
     "bu"
    ],
    "test": [
-    "#95"
+    "olcum"
    ],
    "canli": [],
    "eksik": []
