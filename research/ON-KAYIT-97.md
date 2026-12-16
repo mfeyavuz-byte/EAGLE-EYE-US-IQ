@@ -44,3 +44,19 @@ Canlı "Hisse AL": aday `analyze` + `pickOf` (spot/scan.mjs, canlı kodun kendis
 - Temettü ve nakit faizi dahil değil.
 - Fiyatlar bölünmeye göre düzeltilmiş: bugünün büyük kazananları geçmişte $10 altında görünür. Hunide "fiyat ≥ 10" satırı bu yüzden yorumlanmaz.
 - Kod, küçük bir örneklemde (111 + 57 hisse) çalışıyor mu diye denendi ve o çıktı görüldü; tanım ve eşikler ondan sonra DEĞİŞMEDİ.
+
+## SONUÇ · 2026-12-16 · koşu 49882521221 · commit 23d6377 (eşikler değişmedi)
+Veri: S&P üyeliği 719 hisse, fiyatı bulunan 585 (eksik 134 → sonuç hâlâ biraz iyimser olabilir).
+
+| | Yıllık | Sharpe | En kötü düşüş |
+|---|---|---|---|
+| Taban (o gün S&P) | +%5,2 | 0,34 | −%38,6 |
+| Rastgele portföy ort. (200) | +%6,1 | 0,47 | −%28,4 |
+| SPY | +%12,1 | 0,72 | −%34,1 |
+| Taban (bugünün evreni, karar değil) | +%24,5 | 0,91 | −%40,0 |
+
+- Seçim kenarı KANITLANMADI: taban getiride rastgelenin %34'lük, Sharpe'ta %21'lik diliminde.
+- 14 varyantın 14'ü kapıdan geçmedi (STG2, SKER, KES15, RSI63, RR3, SEK, BE1, UZ8, Z52, GARCH, FREN, REJ, ISI, POS5).
+- Eşiğe en yakın ISI (açık risk ≤ %6): düşüş −%24,8, yıllık +%5,7; p 0,287, yıl 5/10 → geçmedi.
+- Huni: "hacimli şok yok" ve "zirveye %5+ uzak" işe yarıyor; momentum süzgeci fark yaratmıyor.
+- Canlıyla uyum sağlanmadı: son bir ayda simülatör 6 kapanan işlem ort +%3,1; canlı kayıt zararda. Evren farkı (500 ↔ 3000) olası neden, doğrulanmadı.

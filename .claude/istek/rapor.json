@@ -1536,9 +1536,10 @@
    "id": 97,
    "t": "2026-12-16",
    "ozet": "Ölçüm altyapısı (Hisse AL): canlı kural kodu + gerçekçi portföy simülatörü (o gün S&P evreni), eşleştirilmiş fark, yıllık kapı, rastgele portföy plasebosu, aday hunisi, ön kayıt · BIST göstergeleri ve risk frenleri ABD'de ölçülür; canlı değişmez",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 3,
    "commits": [
+    "23d6377",
     "bu"
    ],
    "test": [
