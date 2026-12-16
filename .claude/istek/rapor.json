@@ -1539,13 +1539,30 @@
    "durum": "tamam",
    "kabul": 3,
    "commits": [
-    "23d6377",
-    "bu"
+    "96f3f6c",
+    "23d6377"
    ],
    "test": [
     "olcum"
    ],
    "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 98,
+   "t": "2026-12-16",
+   "ozet": "Sahipsiz kalan sanal opsiyonlar: fikri biten ama satılamayan pozisyon her seansta yeniden satılır, kaydı olmayan yalnız raporlanır; site her açık opsiyonun durumunu gösterir",
+   "durum": "acik",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "yetim"
+   ],
+   "canli": [
+    "paper.yetim"
+   ],
    "eksik": []
   }
  ]

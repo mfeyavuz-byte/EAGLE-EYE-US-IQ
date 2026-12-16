@@ -63,6 +63,26 @@ export async function paperClose(occ) {
   return o;
 }
 
+// 🧹 YETİM OPSİYON: fikir bitti ama satış emri geçmedi (gün içi çıkış tek deneme, karne 5 gün) → pozisyon hesapta sahipsiz kalıyordu.
+// Durum: "izleniyor" açık fikri var (dokunma) · "bitti" fikri kapanmış (satılmalı) · "kayitsiz" kaydı yok (yalnız raporla, otomatik satma)
+export function optOwners(pos, { karne = [], fast = [], exits = {}, earn = [] } = {}, now = Date.now()) {
+  return (pos || []).filter(p => p.asset_class === "us_option" && +p.qty > 0).map(p => {
+    const occ = p.symbol, k = karne.filter(o => o.occ === occ && o.pq), f = fast.filter(i => i.occ === occ && i.paper);
+    const acik = k.some(o => !o.res) || f.some(i => !exits[i.id] && now - i.ts < 6 * 3600e3) || earn.some(e => e.paper && (e.occC === occ || e.occP === occ));
+    const son = k.filter(o => o.res).at(-1), s = f.at(-1);
+    return { occ, durum: acik ? "izleniyor" : son || s ? "bitti" : "kayitsiz", src: (k.at(-1) || s)?.src || null, end: son?.end || (s ? new Date(s.ts).toISOString().slice(0, 10) : null) };
+  });
+}
+// Biten fikirlerin pozisyonunu kapat: seans içinde, pozisyon başına günde bir. y = { OCC: { d, n, err } } (kalıcı). Dönüş: satış emri geçenler
+export async function closeOrphans(owners, y, today, { acik, close = paperClose, hata = () => null }) {
+  const out = [], var_ = new Set(owners.map(o => o.occ)); for (const k of Object.keys(y)) if (!var_.has(k)) delete y[k];
+  if (!acik) return out;
+  for (const o of owners) { if (o.durum !== "bitti" || y[o.occ]?.d === today) continue;
+    const r = await close(o.occ).catch(() => null); y[o.occ] = { d: today, n: (y[o.occ]?.n || 0) + 1, err: r?.id ? null : String(hata() || "yanıt yok").replace(/[^\w .:/()-]/g, "").slice(0, 80) };
+    if (r?.id) out.push(o.occ); }
+  return out;
+}
+
 // Saf hesap: dolmuş opsiyon emirleri → kapanmış tur (alış → satış, FIFO) istatistiği
 export function roundTrips(orders) {
   const fills = (orders || []).filter(o => o.asset_class === "us_option" && o.status === "filled" && +o.filled_qty > 0)

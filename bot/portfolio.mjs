@@ -3,8 +3,9 @@
 import { dailyCache } from "../spot/scan.mjs";
 import { fetchDaily, valuationQuotes, optionChain, qualityStats, riskFreeRate } from "../data/yahoo.mjs";
 import { alpacaEnabled, liveQuotes } from "../data/alpaca.mjs";
+import { isRegularHours } from "../data/market.mjs";
 import { reportDates } from "../data/nasdaq.mjs";
-import { optPaperEnabled, paperBuy, paperClose, paperFill, roundTrips, optRecon, fillStats } from "./optpaper.mjs";
+import { optPaperEnabled, paperBuy, paperClose, paperFill, roundTrips, optRecon, fillStats, optOwners, closeOrphans } from "./optpaper.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW, emRecord, emSettle, emStats } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
@@ -215,7 +216,10 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
           st.paperBk = { n: hs.length, ok: hs.filter(s => bracketOk(s, L(s))).length, st: hs.filter(s => L(s).some(o => +o.stop_price > 0)).length, tp: hs.filter(s => L(s).some(o => +o.limit_price > 0)).length }; } }   // tanı: stop / hedef ayrı
       const mu = (st.paperMu ||= { n: 0, ok: 0 });                                // ⚙️ dolum kayması: her Hisse AL paper pozisyonu bir kez
       for (const p of pos || []) { const q = st.paper?.pos?.[p.symbol]; if (q && q.mu == null) { q.mu = mechOk(q.px, +p.avg_entry_price) ? 1 : 0; mu.n++; mu.ok += q.mu; } }
-      paper = { ts: Date.now(), equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity, m: st.paperM || null, mu, tier: (st.paperTier = tierOf(st)), led: st.paperL || null, attr: st.paperL ? attrOf(st.paperL, st.optRec) : null, mc: st.paperL ? Object.fromEntries(Object.entries(st.paperL).filter(([, g]) => g.cum?.length).map(([k, g]) => [k, g.cum])) : null, rec: st.optRec || null, bk: st.paperBk || null,
+      let sahip = []; if (Array.isArray(pos)) {                                // 🧹 fikri biten ama satılamamış opsiyon → her seans yeniden dene; kayıtsız olan yalnız görünür
+        sahip = optOwners(pos, { karne: st.optKarne || [], fast: ideaBooks?.fast?.ideas || [], exits: ideaBooks?.fast?.exits || {}, earn: st.earn?.open || [] });
+        if (optPaperEnabled()) { const ok = await closeOrphans(sahip, (st.yetim ||= {}), today, { acik: isRegularHours(), hata: () => paperState.lastErr }).catch(() => []); if (ok.length) console.log(`[Opsiyon paper] yetim satış: ${ok.join(" ")}`); } }
+      paper = { ts: Date.now(), yetim: { izleniyor: sahip.filter(o => o.durum === "izleniyor").length, bitti: sahip.filter(o => o.durum === "bitti").map(o => ({ ...o, ...(st.yetim?.[o.occ] || {}) })), kayitsiz: sahip.filter(o => o.durum === "kayitsiz").map(o => o.occ) }, equity: +acc.equity, cash: +acc.cash, day: +acc.equity - +acc.last_equity, m: st.paperM || null, mu, tier: (st.paperTier = tierOf(st)), led: st.paperL || null, attr: st.paperL ? attrOf(st.paperL, st.optRec) : null, mc: st.paperL ? Object.fromEntries(Object.entries(st.paperL).filter(([, g]) => g.cum?.length).map(([k, g]) => [k, g.cum])) : null, rec: st.optRec || null, bk: st.paperBk || null,
         pos: (pos || []).slice(0, 30).map(p => ({ sym: p.symbol, avg: +p.avg_entry_price, px: +p.current_price, plp: +p.unrealized_plpc, opt: p.asset_class === "us_option" })),
         risk: await paperRisk(st, pos, +acc.equity, today).catch(() => null) };
       if (st.paperWk?.wk !== weekKey(today)) st.paperWk = { wk: weekKey(today), eq: paper.equity };
