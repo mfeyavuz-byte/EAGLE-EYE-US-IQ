@@ -18,3 +18,11 @@ Eşik sonuçtan sonra değişirse yeni numara ve yeni deneme sayılır. Canlıya
 ## Sınırlar
 - Evren bugünün S&P 500'ü (iyimser). Canlı kalıplar bugünkü hisse ölçümüyle seçildi, o ölçüm 2024 sonrasını da görüyor.
 - Fiyat günlük kapanıştan; gerçek alış-satış farkı %3'ten büyük olabilir. Canlı bot çıkışı 15 dakikada bir denetler.
+
+## SONUÇ · 2026-12-17 · koşu 50120472046
+6.936 fikir fiyatlandı (2024-02-20 → 2026-11-17). Rapor sitede, Backtest bölümünde.
+- **Asıl küme (canlı kalıplar, 2.220 sınanan): ÖLÇÜLEMEDİ → kapı açılmaz.** Üçüncü dönemde karşılaştıracak kayıt yetmedi. Yön de ters: kapı açıkken +%3,7, kapalıyken +%8,6.
+- Tüm formasyonlar: fark +%9,1 (p 0,001) ama 3 dönem tutmadı ve açık hâl kapısız hâlin çok üstünde olsa da asıl küme değil. Fark büyük ölçüde PUT'ların elenmesinden; PUT formasyonu canlıda zaten yok.
+- ABC CALL: 472 fikirde +%4,6. Bu ölçümü doğuran −%8,3 (123 fikir) küçük örnek gürültüsüydü.
+- EW2 PUT: −%18,6 (963 fikir), kanıtlı kötü. Canlıda yok.
+- Canlı kalıplar maliyete çok duyarlı: yön başına %3 maliyetle ortalama +%4,3, %6 ile −%1,8.
