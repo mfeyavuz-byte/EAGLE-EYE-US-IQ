@@ -1,0 +1,41 @@
+name: Opsiyon kapısı ölçümü (#99)
+
+# Formasyonun kendi geçmiş opsiyon sonucuna bağlı kapı işe yarar mı? Yalnız rapor, yalnız elle başlatılır.
+# Canlı liste (abd_ta.json) yazılmaz: sinyal adımına Gist anahtarı verilmez ve TA_SAVE=0. Eşikler: research/ON-KAYIT-99.md
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Formasyon sinyalleri (Gist'e yazmaz)
+        env:
+          TA_SAVE: "0"
+          TA_DUMP: ta_signals.json
+          TA_DUMP_ALL: ta_all.json
+          NODE_OPTIONS: "--max-old-space-size=6144"
+        run: node research/ta.mjs | tail -5
+      - name: Opsiyon kapısı (Alpaca geçmiş fiyatları)
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          set -o pipefail
+          node research/opt-kapi.mjs ta_all.json | tee out.txt
+          { echo '```'; sed -n '/^SONUÇ/,$p' out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sonucu site Backtest'e yaz
+        env:
+          GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          PANEL_GIST_ID: ${{ vars.PANEL_GIST_ID }}
+          BT_INFO: "Opsiyon kapısı ölçümü · commit ${{ github.sha }}"
+        run: node options/send-report.mjs out.txt   # #91: yazılamazsa kırmızı

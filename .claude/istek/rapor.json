@@ -1,5 +1,5 @@
 {
- "d": "2026-12-16",
+ "d": "2026-12-17",
  "items": [
   {
    "id": 1,
@@ -1552,10 +1552,10 @@
    "id": 98,
    "t": "2026-12-16",
    "ozet": "Sahipsiz kalan sanal opsiyonlar: fikri biten ama satılamayan pozisyon her seansta yeniden satılır, kaydı olmayan yalnız raporlanır; site her açık opsiyonun durumunu gösterir",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 2,
    "commits": [
-    "bu"
+    "53e818f"
    ],
    "test": [
     "yetim"
@@ -1563,6 +1563,21 @@
    "canli": [
     "paper.yetim"
    ],
+   "eksik": []
+  },
+  {
+   "id": 99,
+   "t": "2026-12-17",
+   "ozet": "Formasyon opsiyon kapısı ölçümü: opsiyon fikri, formasyonun o güne kadar KAPANMIŞ gerçek opsiyon sonuçlarına göre elenirse işe yarıyor mu · yalnız ölçüm, canlı liste değişmez",
+   "durum": "acik",
+   "kabul": 2,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "opsiyon kapısı"
+   ],
+   "canli": [],
    "eksik": []
   }
  ]

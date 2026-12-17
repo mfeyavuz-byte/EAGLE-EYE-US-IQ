@@ -122,5 +122,7 @@ console.log(["ÖZET", `🧪 Teknik formasyon testi (${Object.keys(D).length} bü
   ...Object.entries(wma).map(([ev, x]) => `📏 ${WMA_LABEL[ev]}: 13 haftada piyasadan ${p(x.x13)} (${x.n} olay) → ${x.x13 > 0 ? "işe yarıyor" : "zayıf, ihtiyatlı"}`)].join("\n"));
 if (DUMP) writeFileSync(DUMP, JSON.stringify(recs.filter(r => r.sym && slim.some(a => a.name === r.name && a.dir === r.dir && tfMatch(a.tf, r, r.fl)))
   .map(r => ({ ...r, tf: slim.find(a => a.name === r.name && a.dir === r.dir && tfMatch(a.tf, r, r.fl)).tf }))));
+// Opsiyon kapısı ölçümü (research/opt-kapi.mjs): TÜM formasyonlar, canlı = bugün canlıya alınan kalıba uyuyor mu
+if (process.env.TA_DUMP_ALL) writeFileSync(process.env.TA_DUMP_ALL, JSON.stringify(recs.filter(r => r.sym).map(({ sym, d, ed, name, dir, S, hv, r, fl, ...q }) => ({ sym, d, ed, name, dir, S, hv, r, live: slim.some(x => x.name === name && x.dir === dir && tfMatch(x.tf, { name, dir, ...q }, fl)) }))));
 if (gistEnabled() && process.env.TA_SAVE !== "0")
   console.log((await saveFiles({ [TA_FILE]: { d: new Date().toISOString().slice(0, 10), allow: slim, wma, regime } })) ? "Sonuç Gist'e yazıldı." : "⚠️ Sonuç yazılamadı.");
