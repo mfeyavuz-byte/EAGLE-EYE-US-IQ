@@ -360,7 +360,7 @@ export function nedenText(st, sym, a, M = {}) {
     if (a.waitReasons?.length) L.push(`Bekleme nedeni: ${a.waitReasons.slice(0, 2).join(" · ")}`);
   } else L.push("Veri alınamadı.");
   const m = st.aim?.picks?.find(p => p.sym === sym);
-  if (m) L.push(`🧠 Model 10'da (${st.aim.d}, giriş $${m.px0.toFixed(2)})${m.why ? ` — ${m.why}` : ""}`);
+  if (m) L.push(`🧠 Model 10'da (${st.aim.d}, giriş $${m.px0.toFixed(2)})`);   // 🛡 #96: AI gerekçesi gösterilmez (doğrulanamaz)
   for (const t of (st.tradeBook || []).filter(t => t.sym === sym && !t.res)) L.push(`📊 Trade: ${HZ[t.hz]?.lab} · ${t.src} · giriş ${t.entry}${t.target ? ` · hedef ${t.target}` : ""}${t.stop ? ` · stop ${t.stop}` : ""}`);
   const ops = Object.values(M.opts || {}).flat().filter(z => z?.sym === sym);
   for (const z of ops.slice(0, 3)) L.push(`🎯 ${z.dir === "P" ? "PUT" : "CALL"}${z.contract ? " " + z.contract : ""} — ${z.why}`);

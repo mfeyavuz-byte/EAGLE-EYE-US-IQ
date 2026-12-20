@@ -7,6 +7,11 @@
             "type": "command",
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && if [ -n \"$(git status --porcelain -- bot spot options research core data panel tools test .github .claude CLAUDE.md 2>/dev/null)\" ]; then out=$(node tools/check.mjs 2>&1) || { echo \"KANCA: tools/check.mjs başarısız — bitirmeden önce düzelt:\" >&2; echo \"$out\" | grep '✗' | head -15 >&2; exit 2; }; fi; exit 0",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node .claude/hooks/kanit-tamam.mjs",
+            "timeout": 15
           }
         ]
       }

@@ -31,7 +31,7 @@ for (const f of [...mjs, "panel/index.html", "panel/sw.js", ...readdirSync(R + "
   { const m = readFileSync(R + f, "utf8").match(SECRET); if (m) ok(false, `${f}: sır olabilecek değer (${m[0].slice(0, 8)}…)`); }
 // .claude (skill'ler + kancalar artık depoda): kanca sözdizimi, ayar JSON'u, sır + e-posta (kişisel veri) taraması
 if (existsSync(R + ".claude")) {
-  const walk = d => readdirSync(R + d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? (e.name === "panelprev" ? [] : walk(d + "/" + e.name)) : [d + "/" + e.name]));
+  const walk = d => readdirSync(R + d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? (e.name === "panelprev" || d + "/" + e.name === ".claude/worktrees" ? [] : walk(d + "/" + e.name)) : [d + "/" + e.name]));
   const cf = walk(".claude").filter(f => !/launch\.json$|serve\.mjs$|settings\.local\.json$/.test(f));
   cf.filter(f => f.endsWith(".mjs")).forEach(f => syn(R + f, f));
   cf.filter(f => f.endsWith(".json")).forEach(f => { try { JSON.parse(readFileSync(R + f, "utf8")); ok(true, f); } catch (e) { ok(false, `${f} JSON bozuk: ${e.message}`); } });

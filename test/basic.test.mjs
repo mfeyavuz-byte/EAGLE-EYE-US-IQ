@@ -198,16 +198,23 @@ test("yapay zekâ yorumu: anahtar yoksa kapalı, yanıt ayrıştırılır, hata/
   delete process.env.ANTHROPIC_API_KEY;
   assert.deepEqual(await ai.aiComments([{ sym: "X" }]), {});                // anahtarsız → istek yok
   process.env.ANTHROPIC_API_KEY = "test";
+  // 🛡 #96: yanıt kanıt paketi + JSON şemasıyla; serbest "SEMBOL: yorum" biçimi artık reddedilir
+  const now = Date.now(), V = { ts: { X: now - 6e4, Y: now - 6e4 }, maxYasMs: 30 * 60e3, bayat: null };
+  const X = { sym: "X", signal: "AL", price: 182.4, rsi14: 61 }, Y = { sym: "Y", signal: "SAT", price: 40 };
   let req = null;
-  ai._setClient({ beta: { messages: { create: async r => { req = r; return { stop_reason: "end_turn", content: [{ type: "text", text: "X: Momentum güçlü.\nY: Risk yüksek.\nZZZ: uydurma" }] }; } } } });
-  const out = await ai.aiComments([{ sym: "X" }, { sym: "Y" }]);
-  assert.deepEqual(out, { X: "Momentum güçlü.", Y: "Risk yüksek." });       // listede olmayan sembol atılır
+  const yanit = t => ({ beta: { messages: { create: async r => { req = r; return { stop_reason: "end_turn", content: [{ type: "text", text: t }] }; } } } });
+  ai._setClient(yanit(JSON.stringify({ iddialar: [{ metin: "Momentum güçlü, RSI 61.", kanit: ["x.rsi14"] }, { metin: "Motor SAT veriyor.", kanit: ["y.sinyal"] }] })));
+  assert.deepEqual(await ai.aiComments([X, Y], V), { X: "Momentum güçlü, RSI 61.", Y: "Motor SAT veriyor." });
   assert.equal(req.fallbacks, "default");
   assert.ok(req.betas.includes("server-side-fallback-2026-07-01"));
+  assert.match(req.messages[0].content, /KANIT PAKETİ/);
+  ai._setClient(yanit("X: Momentum güçlü.\nY: Risk yüksek.\nZZZ: uydurma"));
+  assert.deepEqual(await ai.aiComments([X, Y], V), {});                      // eski serbest biçim → yorum yok
+  assert.match(ai.aiState.lastErr, /doğrulanamadı/);
   ai._setClient({ beta: { messages: { create: async () => ({ stop_reason: "refusal", stop_details: { category: "x" }, content: [] }) } } });
-  assert.deepEqual(await ai.aiComments([{ sym: "X" }]), {});
+  assert.deepEqual(await ai.aiComments([X], V), {});
   ai._setClient({ beta: { messages: { create: async () => { throw new Error("ağ"); } } } });
-  assert.deepEqual(await ai.aiComments([{ sym: "X" }]), {});
+  assert.deepEqual(await ai.aiComments([X], V), {});
   ai._setClient(null);
   if (saved == null) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = saved;
 });

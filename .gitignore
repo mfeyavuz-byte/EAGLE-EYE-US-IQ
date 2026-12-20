@@ -6,6 +6,7 @@ node_modules/
 # Claude: yalnız bu makineye özel (önizleme kopyası, yerel ayar)
 .claude/launch.json
 .claude/panelprev/
+.claude/worktrees/
 .claude/serve.mjs
 .claude/settings.local.json
 CLAUDE.local.md

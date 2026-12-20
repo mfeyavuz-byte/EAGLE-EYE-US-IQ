@@ -29,7 +29,11 @@ import { SETUPS_FILE, setupTeOk, setupsSum } from "./setuplive.mjs";
 import { REB_FILE } from "./rebstudy.mjs";
 import { kanitRows, fmtKanit, kanitTag, rebOk, measTag, KANIT } from "./kanit.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
-import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState } from "./ai.mjs";
+import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState, CANLI_YAS_DK } from "./ai.mjs";
+import { GUVENLI, ESLESTI } from "./ai-koruma.mjs";   // 🛡 #96 kanıta dayalı AI koruması
+// AI yorumu için veri yaşı sınırı yalnız seans içinde tanımlı (dataHealth kuralı); dışında null → yorum gösterilmez
+const aiVeri = (st, ts) => ({ ts, maxYasMs: isRegularHours() ? CANLI_YAS_DK * 60e3 : null, bayat: st?.data?.problem || null });
+const aiGuvenli = () => `🧠 ${GUVENLI}${aiState.lastErr ? ` Neden: ${aiState.lastErr}` : ""}`;
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
 import { calibrate, fmtCalib } from "./calib.mjs";
 import { initModel, stepModel, equity, fmtModel, dueReports, prevMonthEnd, prevQuarterEnd, shiftDays, MCFG, periodStats } from "./model.mjs";
@@ -1106,7 +1110,7 @@ export function dataHealth(liveMap, of, open = true, now = Date.now()) {
   let problem = null;
   if (open && alpacaEnabled()) {
     if (live < of * 0.5) problem = `canlı fiyat yalnız ${live}/${of} hissede geldi`;
-    else if (med > 30) problem = `canlı fiyatlar bayat (medyan ${med} dk · ${ages.filter(a => a > 30).length}/${live} hisse 30 dk'dan eski)`;
+    else if (med > CANLI_YAS_DK) problem = `canlı fiyatlar bayat (medyan ${med} dk · ${ages.filter(a => a > CANLI_YAS_DK).length}/${live} hisse ${CANLI_YAS_DK} dk'dan eski)`;
   }
   return { at: fmtTR(), src, live, of, medAgeMin: med, problem };
 }
@@ -1192,9 +1196,9 @@ async function handleCommands(st, ivStore, ctx) {
       const live = (await liveQuotes([sym]))[sym] || null;
       const spy = await ctx.spy();
       const [a, nw] = await Promise.all([analyze(sym, { live, spyRet60: spy.ret60 }).catch(() => null), news(sym, 5).catch(() => [])]);
-      const ai = a ? await aiComments([aiItem(a, { news: nw.map(n => n.headline).slice(0, 5) })]) : {};
+      const ai = a ? await aiComments([aiItem(a)], aiVeri(st, { [sym]: live?.ts })) : {};   // haber başlıkları kanıt paketine girmez (#96)
       const brRows = dailyCache.get(sym) || await fetchDaily(sym).catch(() => []), brL = brRows.length >= 260 ? fmtBr(brCompact(brRows, prep(brRows), brMA(brRows, prep(brRows)))) : null;
-      await sendTG(fmtDetail(a, nw) + (brL ? `\n${brL}` : "") + (ai[sym] ? `\n\n🧠 Yorum (yapay zekâ): ${ai[sym]}` : ""), { buttons: a ? [[{ text: "📊 Opsiyon analizi", data: `/opsiyon ${sym}` }, { text: "👁️ Takip et", data: `/takip ${sym}` }]] : null });
+      await sendTG(fmtDetail(a, nw) + (brL ? `\n${brL}` : "") + (ai[sym] ? `\n\n🧠 ${ESLESTI}: ${ai[sym]}` : a && aiEnabled() ? `\n\n${aiGuvenli()}` : ""), { buttons: a ? [[{ text: "📊 Opsiyon analizi", data: `/opsiyon ${sym}` }, { text: "👁️ Takip et", data: `/takip ${sym}` }]] : null });
       if (a && chartsEnabled() && dailyCache.get(sym)?.length > 30) await sendPhoto(chartUrl(sym, dailyCache.get(sym), { stop: a.stopLoss, target: a.target1 }), `${sym} · son ~6 ay · 50g/200g ortalama${a.pick ? " · stop/hedef" : ""}`);
     } else if (cmd === "/zincir") {
       if (!sym) { await sendTG("Kullanım: /zincir SEMBOL (örn. /zincir NVDA)"); continue; }
@@ -1539,8 +1543,9 @@ export async function main() {
     if (sat.length) m += `\nSAT (${sat.length})\n` + sat.map(fmtSignal).join("\n") + "\n";
     if (analyzed === 0) m += "\n⚠️ Hiçbir sembol analiz edilemedi — veri kaynağı sorunu olabilir.\n";
     if (held) m += `\n+${held} sinyal daha: /sinyaller\n`;
-    const ai = await aiComments(fresh.map(x => aiItem(x, { sector: UNI.meta?.[x.sym]?.sec })));
-    if (Object.keys(ai).length) m += `\n🧠 Yorum (yapay zekâ · ${AI_MODEL} · yalnız yukarıdaki metriklere dayanır)\n` + Object.entries(ai).map(([k, v]) => `• ${k}: ${v}`).join("\n") + "\n";
+    const ai = await aiComments(fresh.map(x => aiItem(x, { sector: UNI.meta?.[x.sym]?.sec })), aiVeri(st, Object.fromEntries(fresh.map(x => [x.sym, liveMap[x.sym]?.ts]))));
+    if (Object.keys(ai).length) m += `\n🧠 ${ESLESTI} (${AI_MODEL})\n` + Object.entries(ai).map(([k, v]) => `• ${k}: ${v}`).join("\n") + "\n";
+    else if (aiEnabled() && fresh.length) m += `\n${aiGuvenli()}\n`;
     const btn = fresh.slice(0, 16).map(s => ({ text: `${s.signal === "AL" ? "🟢" : "🔴"} ${s.sym}`, data: `/hisse ${s.sym}` }));
     if (await sendTG(m, { panel: "hisse", buttons: Array.from({ length: Math.ceil(btn.length / 4) }, (_, k) => btn.slice(k * 4, k * 4 + 4)) })) {
       st.lastHeaderDay = today;

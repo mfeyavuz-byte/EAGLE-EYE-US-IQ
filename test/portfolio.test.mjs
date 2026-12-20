@@ -177,7 +177,8 @@ test("Model 10 uyarıları bir kez; /neden ve haftalık özet metni", () => {
   assert.equal(aimAlertLines(aim, s => ({ A: 90, B: 51 })[s], { "2026-12-02": [{ sym: "B" }] }, "2026-11-30").length, 0);
   const st = { aim: { d: "2026-11-30", picks: [{ sym: "A", px0: 100, why: "güçlü büyüme" }] }, tradeBook: [{ hz: "w", src: "Formasyon EW2", sym: "A", entry: 99, res: null }], watch: { A: {} } };
   const t = nedenText(st, "A", { signal: "AL", confidence: 70, price: 101, a200: 0.1, mom12: 0.4, rs60: 5, rsi: 55, adx: 25, htf: "YUKARI", hi52: 0.95 }, { opts: { swing: [{ sym: "A", dir: "C", contract: "16.01 105C", why: "Elliott" }], off: false, paused: [] } });
-  for (const k of ["🟢 AL", "Model 10", "güçlü büyüme", "Haftalık · Formasyon EW2", "CALL 16.01 105C", "Takipte"]) assert.ok(t.includes(k), k);
+  for (const k of ["🟢 AL", "Model 10", "Haftalık · Formasyon EW2", "CALL 16.01 105C", "Takipte"]) assert.ok(t.includes(k), k);
+  assert.ok(!t.includes("güçlü büyüme"), "🛡 #96: doğrulanamayan AI gerekçesi gösterilmez");
   const w = fmtWeekly({ aim: {}, perf: { ret: 0.02, spy: 0.01 }, trades: { w: { lab: "Haftalık", open: [{}] }, week: [{ ret: 0.05 }, { ret: -0.01 }] }, optk: { all: { n: 0 }, open: 3 }, paper: null, today: "2026-12-04" });
   assert.match(w, /Model 10: \+%2\.0 · SPY \+%1\.0 · fark \+%1\.0/); assert.match(w, /kapanan 2 · kazanan %50 · ort \+%2\.0 · açık 1/);
 });

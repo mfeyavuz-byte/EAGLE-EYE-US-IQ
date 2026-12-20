@@ -46,7 +46,7 @@ export function fmtAim(m, perf = null, prev = null) {
   if (!m?.picks?.length) return null;
   return [`🧠 MODEL PORTFÖY · 10 hisse (${m.by === "ai" ? "yapay zekâ seçimi · " : ""}ileri F/K + momentum + büyüme)`,
     ...(m.by !== "ai" && m.aiErr ? [`(yapay zekâ kullanılamadı: ${m.aiErr} — nicel sıralama kullanıldı)`] : []),
-    ...m.picks.map(p => `${p.sym} ~$${p.px0.toFixed(2)} · ileri F/K ${p.fpe?.toFixed(1) ?? "—"} · büyüme ${p.gr > AIM.GR_CAP ? "+%60+" : P(p.gr ?? 0)}${p.why ? ` — ${p.why}` : ""}`),
+    ...m.picks.map(p => `${p.sym} ~$${p.px0.toFixed(2)} · ileri F/K ${p.fpe?.toFixed(1) ?? "—"} · büyüme ${p.gr > AIM.GR_CAP ? "+%60+" : P(p.gr ?? 0)}`),   // 🛡 #96: AI gerekçesi (p.why) gösterilmez — aday verisi zaman damgasız, doğrulanamaz
     ...(prev ? [`Geçen hafta: portföy ${P(prev.ret)} · SPY ${prev.spy != null ? P(prev.spy) : "—"}`] : []),
     ...(perf ? [`Bu dönem: portföy ${P(perf.ret)} · SPY ${perf.spy != null ? P(perf.spy) : "—"}`] : [])].join("\n");
 }
