@@ -10,7 +10,7 @@
 import { scanAll, analyze, spyReturn60, loadUniverse, dailyCache, CFG, setMomCuts } from "../spot/scan.mjs";
 import { logSignals, score, fmtSpotReport, checkExits, fmtExits, tradingDays, HOLD_DAYS } from "./spotbook.mjs";
 import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
-import { paperEnabled, runPaper, paperSummary, tierOf, account as paperAccount, paperState } from "./paper.mjs";
+import { paperEnabled, runPaper, paperSummary, tierOf, account as paperAccount, paperState, setRiskGate } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
 import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs, sonKapanis } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
@@ -1343,7 +1343,7 @@ export async function commandsOnly() {
   if (off != null) { const peek = await fetchCommands(off); if (!peek.updates.length) { if (peek.offset !== off) writeTgOff(peek.offset); return 0; } }
   const files = await loadFiles([STATE_FILE, IVHIST_FILE, IDEA_FILES.fast]);
   if (files === READ_FAILED) return 0;
-  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore; setTgSade(st.prefs);
+  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore; setTgSade(st.prefs); setRiskGate(st.paperRisk);   /* 🛑 #104 risk tavanı: son ölçülen ES */
   setMomCuts(st.momCuts); writeFav(st.fav || []);
   const ideaBooks = { fast: files[IDEA_FILES.fast] }; CUR_FAST = ideaBooks.fast?.ideas || []; CUR_EXITS = ideaBooks.fast?.exits || {};
   let _r = null, _spy = null;
@@ -1363,7 +1363,7 @@ export async function main() {
     console.log("⚠️ Gist okunamadı (geçici) — bu run atlandı, durum korunuyor.");
     return 0;
   }
-  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore; setTgSade(st.prefs);
+  const st = files[STATE_FILE], ivStore = files[IVHIST_FILE]; IVS = ivStore; setTgSade(st.prefs); setRiskGate(st.paperRisk);   /* 🛑 #104 risk tavanı: son ölçülen ES */
   writeFav(st.fav || []);
   if (!st.botUser) st.botUser = await botUsername().catch(() => null);
   if (st.botUser) writeMarket({ botUser: st.botUser });

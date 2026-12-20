@@ -64,7 +64,12 @@ export function pendingOf(orders, est = {}) {
   return s;
 }
 export const openOrders = (nested = false) => call("GET", `/v2/orders?status=open&limit=500${nested ? "&nested=true" : ""}`).then(r => (Array.isArray(r) ? r : [])).catch(() => []);
-export const freeCash = async () => { const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), loadEst())) : 0; };
+// 🛑 PORTFÖY RİSK TAVANI (#104, kullanıcı 2026-12-21 "hepsini yap"): hesabın %95 beklenen kaybı (ES, bot/quant.mjs portRisk) RISKG.ES_MAX'ı
+// aşınca YENİ alım yok (üç model); satış/stop sürer. ESC.ES_MAX (%3) gölge kaydı ayrı kalır. Durum st.paperRisk'ten (günde bir hesap) gelir.
+export const RISKG = { ES_MAX: +(process.env.PAPER_ES_MAX || 0.05), es: null };
+export const setRiskGate = k => { RISKG.es = k && isFinite(+k.es) ? +k.es : null; return RISKG; };
+export const riskBlocked = (g = RISKG) => g.es != null && g.es > g.ES_MAX;
+export const freeCash = async () => { if (riskBlocked()) return 0; const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), loadEst())) : 0; };
 // 🪜 ÖLÇEKLEME MERDİVENİ (Sosnoff "kanıtla, sonra büyüt"): Hisse AL karnesinin son 100 sonucu — ≥ 30 sonuç, ortalama > 0 ve hesap
 // etkisiyle (pozisyon ≈ %10) birikimli düşüş > −%15 → ×1.5 · ortalama ≤ 0 → ×0.5 · aksi ×1. Paper işlem riski bu çarpanla.
 export const LADDER = { N: 100, MIN: 30, DD: -0.15, W: 0.1, UP: 1.5, DOWN: 0.5 };
@@ -159,7 +164,7 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
   st.paper ||= { pos: {} };
   st.paper.start ||= { d: today, equity: +acc.equity };
   const held = new Set((await positions()).map(p => p.symbol));
-  let cash = freeOf(acc, BPR.GROSS, pendingOf(await openOrders(), loadEst()));   // alım gücü tavanı (bekleyen emir + brüt tavan)
+  let cash = riskBlocked() ? 0 : freeOf(acc, BPR.GROSS, pendingOf(await openOrders(), loadEst()));   // alım gücü tavanı (bekleyen emir + brüt tavan) · 🛑 risk tavanı aşıldıysa 0
   const lines = [];
   // Süre dolanlar (braket hâlâ açıksa) → kapat
   for (const [sym, p] of Object.entries(st.paper.pos)) {

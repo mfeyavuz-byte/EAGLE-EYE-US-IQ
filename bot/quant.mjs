@@ -124,4 +124,4 @@ export function portRisk(pos, spyR, equity) {
   const R = varEs(spyR.map(pnl), ESC.A); if (!R) return null;
   return { n: pos.length, var: +R.var.toFixed(4), es: +R.es.toFixed(4), s3: +pnl(Math.log(1 + ESC.S3)).toFixed(4), over: R.es > ESC.ES_MAX };
 }
-export const fmtRisk = k => (k ? `🧯 Kuyruk riski (paper ${k.n} pozisyon, SPY'ın son ${k.days ?? "~6"} yıl günleri): en kötü %5 günde ortalama ${(k.es * 100).toFixed(1)}% · SPY −%3 olursa ${(k.s3 * 100).toFixed(1)}%${k.over ? ` · ⚠ bütçe (%${ESC.ES_MAX * 100}) aşıldı (gölge, ${k.od || 1} gün)` : ""}` : null);
+export const fmtRisk = k => (k ? `🧯 Kuyruk riski (paper ${k.n} pozisyon, SPY'ın son ${k.days ?? "~6"} yıl günleri): en kötü %5 günde ortalama ${(k.es * 100).toFixed(1)}% · SPY −%3 olursa ${(k.s3 * 100).toFixed(1)}%${k.es > 0.05 ? " · 🛑 %5 tavanı aşıldı: yeni paper alımı yok, satış ve stoplar sürer (#104)" : k.over ? ` · ⚠ bütçe (%${ESC.ES_MAX * 100}) aşıldı (gölge, ${k.od || 1} gün)` : ""}` : null);
