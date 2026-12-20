@@ -53,3 +53,14 @@ test("ai-koruma maxYasKurali seans içi/dışı", () => {
   const now = Date.parse("2026-12-20T12:00:00Z"), close = Date.parse("2026-12-18T21:00:00Z");
   assert.ok(maxYasKurali({ seansAcik: false, simdi: now, sonKapanisMs: close }) > now - close);
 });
+
+test("ai tazelik kuralı bağlı: seans dışında son kapanış fiyatı geçer, eskisi bayat", async () => {
+  const { sonKapanis } = await import("../data/market.mjs"), { readFileSync } = await import("node:fs"), { paketKur } = await import("../bot/ai-koruma.mjs");
+  const cum = Date.parse("2026-12-18T21:00:00Z");
+  for (const z of ["2026-12-20T12:00:00Z", "2026-12-19T03:00:00Z", "2026-12-21T13:00:00Z"]) assert.equal(sonKapanis(Date.parse(z)), cum, z);
+  assert.equal(sonKapanis(Date.parse("2026-12-21T21:30:00Z")), Date.parse("2026-12-21T21:00:00Z"));
+  const simdi = Date.parse("2026-12-20T12:00:00Z"), y = maxYasKurali({ simdi, sonKapanisMs: sonKapanis(simdi) });
+  assert.ok(simdi - (cum - 60e3) <= y && simdi - (cum - 3600e3) > y);
+  assert.ok(paketKur([], { simdi, maxYasMs: y }) && !JSON.stringify(paketKur([], { simdi, maxYasMs: y })).includes("veri yaşı sınırı tanımlı değil"));
+  assert.match(readFileSync(new URL("../bot/run.mjs", import.meta.url), "utf8"), /maxYasMs: maxYasKurali\(/);
+});

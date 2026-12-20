@@ -1632,10 +1632,25 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
-    "bu"
+    "5869b36"
    ],
    "test": [
     "eslesme: değişen işlem 0"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 103,
+   "t": "2026-12-20",
+   "ozet": "AI veri tazeliği kuralı bağlandı: seans dışında son kapanış fiyatı (en çok 30 dk önceki) geçerli",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "ai tazelik kuralı bağlı"
    ],
    "canli": [],
    "eksik": []

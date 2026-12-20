@@ -12,7 +12,7 @@ import { logSignals, score, fmtSpotReport, checkExits, fmtExits, tradingDays, HO
 import { addWatch, removeWatch, checkWatch, fmtWatch } from "./watch.mjs";
 import { paperEnabled, runPaper, paperSummary, tierOf, account as paperAccount, paperState } from "./paper.mjs";
 import { liveQuotes, alpacaEnabled, news, isTradingDay } from "../data/alpaca.mjs";
-import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs } from "../data/market.mjs";
+import { isMarketOpen, isRegularHours, nyDate, nyParts, fmtTR, sessionOf, closeTsOf, nyTs, sonKapanis } from "../data/market.mjs";
 import { riskFreeRate, fetchDaily, fetchHistory, optionChain, quoteNow, valuationQuotes, qualityStats, premarketQuotes, fetchChart, etfHoldings } from "../data/yahoo.mjs";
 import { loadFG, fgLabel } from "../spot/feargreed.mjs";
 import { chainAlive } from "./ghlimit.mjs";
@@ -30,9 +30,9 @@ import { REB_FILE } from "./rebstudy.mjs";
 import { kanitRows, fmtKanit, kanitTag, rebOk, measTag, KANIT } from "./kanit.mjs";
 import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState, CANLI_YAS_DK } from "./ai.mjs";
-import { GUVENLI, ESLESTI } from "./ai-koruma.mjs";   // 🛡 #96 kanıta dayalı AI koruması
+import { GUVENLI, ESLESTI, maxYasKurali } from "./ai-koruma.mjs";   // 🛡 #96 kanıta dayalı AI koruması
 // AI yorumu için veri yaşı sınırı yalnız seans içinde tanımlı (dataHealth kuralı); dışında null → yorum gösterilmez
-const aiVeri = (st, ts) => ({ ts, maxYasMs: isRegularHours() ? CANLI_YAS_DK * 60e3 : null, bayat: st?.data?.problem || null });
+const aiVeri = (st, ts) => ({ ts, maxYasMs: maxYasKurali({ seansAcik: isRegularHours(), sonKapanisMs: sonKapanis() }), bayat: st?.data?.problem || null });
 const aiGuvenli = () => `🧠 ${GUVENLI}${aiState.lastErr ? ` Neden: ${aiState.lastErr}` : ""}`;
 import { analyzeOptions, OCFG, setEdges } from "../options/engine.mjs";
 import { calibrate, fmtCalib } from "./calib.mjs";

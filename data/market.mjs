@@ -78,3 +78,12 @@ export async function closeTsOf(dateIso) {
   if (c?.close) { const [h, m] = c.close.split(":").map(Number); return nyTs(dateIso, h, m); }
   return nyTs(dateIso, earlyCloseRule(dateIso) ? 13 : 16, 0);
 }
+
+// Son normal seans kapanışı (16:00 NY, hafta sonu atlanır) → UTC ms. Tatili bilmez: tatil akşamı eski fiyat bayat sayılır (güvenli taraf).
+export function sonKapanis(now = Date.now()) {
+  for (let i = 0; i < 5; i++) {
+    const p = nyParts(new Date(now - i * 864e5)); if (p.wd === "Sat" || p.wd === "Sun") continue;
+    const t = nyTs(p.date, 16, 0); if (t <= now) return t;
+  }
+  return null;
+}
