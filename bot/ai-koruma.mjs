@@ -8,6 +8,12 @@ export const ESLESTI = "AI açıklaması · sayı/sembol/tarih kanıt paketiyle 
 // Veri yaşı sınırı: run.mjs dataHealth() seans içinde canlı fiyatı 30 dk'dan eskiyse bayat sayar (medyan kuralı). Tek kaynak burası; dataHealth
 // aynı sabiti kullanır. Seans dışı için projede yaş kuralı YOK → çağıran null verir → AI yorumu gösterilmez (sayı uydurulmaz).
 export const CANLI_YAS_DK = 30;
+// Açık tazelik kuralı: seans içi 30 dk; seans dışında çağıran son kapanış zamanını verirse yalnız o günün verisi kabul edilir (sayı uydurulmaz).
+export function maxYasKurali({ seansAcik = false, simdi = Date.now(), sonKapanisMs = null } = {}) {
+  if (seansAcik) return CANLI_YAS_DK * 60e3;
+  if (sonKapanisMs > 0 && simdi >= sonKapanisMs) return Math.max(CANLI_YAS_DK * 60e3, simdi - sonKapanisMs + 6 * 3600e3);
+  return null;
+}
 
 const ID = /^[A-Za-z0-9_.:-]{1,48}$/, SYM = /^[A-Z0-9][A-Z0-9._^=-]{0,14}$/;
 const SINYAL = new Set(["AL", "SAT", "TUT", "NÖTR", "BEKLE"]);

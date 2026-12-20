@@ -10,13 +10,23 @@ const order = (symbol, qty, side, id) => call("POST", "/v2/orders", { symbol, qt
 // Yeni Model 10: eski lotları sat (yalnız kendi adedi), yenileri al. pxOf: canlı/son fiyat · spotHeld: Hisse AL modelinin sembolleri
 export async function aimRebalance(st, picks, pxOf, today, spotHeld = new Set()) {
   if (!paperEnabled() || !picks?.length) return [];
-  const ap = (st.aimPaper ||= { lots: [], closed: [] }), keep = new Set(picks.map(p => p.sym)), lines = [];
-  for (const l of ap.lots.filter(l => !keep.has(l.sym))) {
+  const ap = (st.aimPaper ||= { lots: [], closed: [] }), keep = new Set(picks.map(p => p.sym)), lines = [], nextLots = [], yetim = [];
+  for (const l of ap.lots) {
+    if (keep.has(l.sym)) { nextLots.push(l); continue; }
     const o = await safeSell(l.sym, l.qty, `m10-s-${l.sym}-${today}`.slice(0, 48));        // adet pozisyondaki serbest adetle sınırlı → açığa satış olmaz
-    if (o) { ap.closed.push({ ...l, qty: o.qty, sellId: o.id, sd: today, sx: pxOf(l.sym) }); lines.push(`📕 ${l.sym} ×${o.qty} satıldı`); }
-    else if (!(await call("GET", `/v2/positions/${encodeURIComponent(l.sym)}`).catch(() => null))) lines.push(`ℹ️ ${l.sym} pozisyonu yok — satılmadı (açığa satış yok)`);
+    if (o) {
+      ap.closed.push({ ...l, qty: o.qty, sellId: o.id, sd: today, sx: pxOf(l.sym) });
+      lines.push(`📕 ${l.sym} ×${o.qty} satıldı`);
+      const rem = l.qty - o.qty;
+      if (rem > 0) { nextLots.push({ ...l, qty: rem }); yetim.push({ sym: l.sym, qty: rem, why: "kismi" }); lines.push(`⚠️ ${l.sym} ×${rem} kalan (kısmi satış)`); }
+    } else if (!(await call("GET", `/v2/positions/${encodeURIComponent(l.sym)}`).catch(() => null))) {
+      lines.push(`ℹ️ ${l.sym} pozisyonu yok — satılmadı (açığa satış yok)`);
+    } else {
+      nextLots.push(l); yetim.push({ sym: l.sym, qty: l.qty, why: "satilamadi" }); lines.push(`⚠️ ${l.sym} ×${l.qty} satılamadı — lot korundu`);
+    }
   }
-  ap.lots = ap.lots.filter(l => keep.has(l.sym));
+  ap.lots = nextLots;
+  st.aimYetim = yetim;
   let cash = await freeCash().catch(() => 0);                                 // alım gücü tavanı (bekleyen emir + brüt tavan)
   for (const p of picks) {
     if (ap.lots.some(l => l.sym === p.sym) || spotHeld.has(p.sym)) continue;

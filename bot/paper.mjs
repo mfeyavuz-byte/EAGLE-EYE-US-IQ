@@ -5,12 +5,35 @@
 // • Giriş: piyasa emri + braket (stop ve hedef emirleri otomatik). Boyut: hesabın RISK_SPOT'u stop'a kadar riske,
 //   tek hisse en çok MAX_POS. Çıkış: braket (stop/hedef) ya da 21 işlem günü dolunca pozisyon kapatılır.
 import "./net.mjs";                                        // varsayılan ağ zaman aşımı
+import { readFileSync, writeFileSync } from "node:fs";
 import { alpacaEnabled } from "../data/alpaca.mjs";
 import { PAPER_SRC } from "./optpaper.mjs";   // döngüsel ama yalnız çağrı anında okunur
 
 const BASE = "https://paper-api.alpaca.markets";
 const HDR = () => ({ "APCA-API-KEY-ID": process.env.ALPACA_KEY_ID || "", "APCA-API-SECRET-KEY": process.env.ALPACA_SECRET_KEY || "", "content-type": "application/json" });
 export const paperEnabled = () => process.env.PAPER_TRADE === "1" && alpacaEnabled();
+
+// Çok süreçli (run/fast/idx15) bekleyen emir tahmin paylaşımı: RUNNER_TEMP varsa 2 saatlik kısa JSON
+const EST_TTL = 2 * 3600e3;
+const estFile = () => (process.env.RUNNER_TEMP ? process.env.RUNNER_TEMP + "/eagle_paper_est.json" : null);
+export function loadEst(now = Date.now()) {
+  const f = estFile(); if (!f) return paperState.est;
+  try {
+    const j = JSON.parse(readFileSync(f, "utf8")), m = { ...paperState.est };
+    for (const [k, v] of Object.entries(j || {})) if (v && typeof v === "object" && now - v.t <= EST_TTL && v.v > 0 && !(k in m)) m[k] = v.v;
+    return m;
+  } catch { return paperState.est; }
+}
+export function saveEst(id, val, now = Date.now()) {
+  if (!id || !(val > 0)) return;
+  paperState.est[id] = val;
+  const f = estFile(); if (!f) return;
+  try {
+    let j = {}; try { j = JSON.parse(readFileSync(f, "utf8")) || {}; } catch {}
+    for (const [k, v] of Object.entries(j)) if (!v || now - v.t > EST_TTL) delete j[k];
+    j[id] = { v: val, t: now }; writeFileSync(f, JSON.stringify(j));
+  } catch {}
+}
 
 export const paperState = { lastErr: null, est: {} };   // est: verdiğimiz piyasa emirlerinin tahmini tutarı (emir no → $) — bekleyen emir ayrımı                       // son Alpaca hata metni (tanı için)
 export async function call(method, path, body) {
@@ -41,7 +64,7 @@ export function pendingOf(orders, est = {}) {
   return s;
 }
 export const openOrders = (nested = false) => call("GET", `/v2/orders?status=open&limit=500${nested ? "&nested=true" : ""}`).then(r => (Array.isArray(r) ? r : [])).catch(() => []);
-export const freeCash = async () => { const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), paperState.est)) : 0; };
+export const freeCash = async () => { const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), loadEst())) : 0; };
 // 🪜 ÖLÇEKLEME MERDİVENİ (Sosnoff "kanıtla, sonra büyüt"): Hisse AL karnesinin son 100 sonucu — ≥ 30 sonuç, ortalama > 0 ve hesap
 // etkisiyle (pozisyon ≈ %10) birikimli düşüş > −%15 → ×1.5 · ortalama ≤ 0 → ×0.5 · aksi ×1. Paper işlem riski bu çarpanla.
 export const LADDER = { N: 100, MIN: 30, DD: -0.15, W: 0.1, UP: 1.5, DOWN: 0.5 };
@@ -136,7 +159,7 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
   st.paper ||= { pos: {} };
   st.paper.start ||= { d: today, equity: +acc.equity };
   const held = new Set((await positions()).map(p => p.symbol));
-  let cash = freeOf(acc, BPR.GROSS, pendingOf(await openOrders(), paperState.est));   // alım gücü tavanı (bekleyen emir + brüt tavan)
+  let cash = freeOf(acc, BPR.GROSS, pendingOf(await openOrders(), loadEst()));   // alım gücü tavanı (bekleyen emir + brüt tavan)
   const lines = [];
   // Süre dolanlar (braket hâlâ açıksa) → kapat
   for (const [sym, p] of Object.entries(st.paper.pos)) {
@@ -153,7 +176,7 @@ export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, h
     if (qty < 1) continue;
     cash -= qty * s.price;
     const o = await buyBracket(s.sym, qty, s.stopLoss, s.target1, `hs-b-${s.sym}-${today}`.slice(0, 48));
-    if (o?.id) paperState.est[o.id] = qty * s.price;
+    if (o?.id) saveEst(o.id, qty * s.price);
     if (o) { st.paper.pos[s.sym] = { d: today, qty, px: s.price }; lines.push(`🟢 ${s.sym} ${qty} adet alındı (~$${Math.round(qty * s.price).toLocaleString("en-US")}) · stop $${s.stopLoss} · hedef $${s.target1}`); }
   }
   return lines;

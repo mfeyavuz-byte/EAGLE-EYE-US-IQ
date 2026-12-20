@@ -4,7 +4,7 @@
 // • Uç nokta SABİT: paper-api.alpaca.markets → gerçek hesaba/paraya dokunamaz. PAPER_OPT=0 ile kapatılır.
 // • Boyut: fikir başına OPT_PAPER_BUDGET (vars. $1.000) → adet = bütçe ÷ (prim × 100), en az 1; tek kontrat bütçenin
 //   3 katını aşıyorsa alınmaz.
-import { call, paperState, freeCash } from "./paper.mjs";
+import { call, paperState, freeCash, saveEst } from "./paper.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +45,7 @@ export async function paperBuy(occ, prem, id, qtyIn = null) {
   const body = lim => ({ symbol: occ, qty: String(qty), side: "buy", ...(lim ? { type: "limit", limit_price: String(lim) } : { type: "market" }), time_in_force: "day", client_order_id: orderId(id) });
   let lim = prem > 0 ? limitOf(prem) : null, o = await call("POST", "/v2/orders", body(lim));
   if (!o?.id && lim && /^422/.test(paperState.lastErr || "") && limitOf(prem, true) !== lim) { lim = limitOf(prem, true); paperState.lastErr = null; o = await call("POST", "/v2/orders", body(lim)); }   // adım reddi → kaba adım
-  if (o?.id) { paperState.est[o.id] = qty * (lim || prem) * 100; console.log(`[Opsiyon paper] AL ${occ} ×${qty}${lim ? ` limit $${lim} (prim $${prem})` : ""}`); }
+  if (o?.id) { saveEst(o.id, qty * (lim || prem) * 100); console.log(`[Opsiyon paper] AL ${occ} ×${qty}${lim ? ` limit $${lim} (prim $${prem})` : ""}`); }
   return o?.id ? { id: o.id, qty, lim } : null;
 }
 
