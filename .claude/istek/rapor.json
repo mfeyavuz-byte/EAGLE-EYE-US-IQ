@@ -1609,6 +1609,21 @@
    ],
    "canli": [],
    "eksik": []
+  },
+  {
+   "id": 101,
+   "t": "2026-12-20",
+   "ozet": "Klasör kilidi: oturumlar yalnız abd-bot + bist-bot klasörlerine erişir",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "klasör kilidi"
+   ],
+   "canli": [],
+   "eksik": []
   }
  ]
 }

@@ -12,6 +12,7 @@ Kurallar: `AGENTS.md`. Kontrol: `node tools/check.mjs && npm test && node tools/
 Alpaca (IEX canlı fiyat, SIP günlük mum, paper hesap) · Yahoo (zincir, endeks/emtia, temel veri, yedek mum) · Nasdaq (bilanço tarihi) · Alpaca/Benzinga haber.
 
 ## Geliştirme günlüğü (son → ilk)
+- **2026-12-20** — #101 .claude/hooks/klasor-kilidi.mjs tüm araçlarda; Desktop'un kalanı, ev klasörü ve başka projeler reddedilir
 - **2026-12-20** — #100 ghlimit testi paralel süreçlerin ortak sayaç dosyası yüzünden rastgele düşüp zinciri durdurmuştu (20.12 04:55–11:37)
 - **2026-12-20** — #96 AI yorumu bot/ai-koruma.mjs kanıt paketinden; Model 10 gerekçesi gösterilmez; check.mjs .claude/worktrees atlar
 - **2026-12-16** — kök neden: gün içi çıkış satışı tek kez deneniyordu, karne 5 gün
