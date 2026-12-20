@@ -804,7 +804,7 @@
     "tick yenileme"
    ],
    "canli": [
-    "tick"
+    "health.fast"
    ],
    "eksik": []
   },
@@ -1070,9 +1070,7 @@
    "test": [
     "gece/hacim sınırları"
    ],
-   "canli": [
-    ""
-   ],
+   "canli": [],
    "eksik": []
   },
   {
@@ -1118,7 +1116,7 @@
     "66e4c89"
    ],
    "test": [
-    "ani hareket haftalık ATM"
+    "ani hareket yakın vade"
    ],
    "canli": [],
    "eksik": []
@@ -1343,14 +1341,14 @@
    "ozet": "Geç giriş (lodx) kapı+BH geçince onaysız otomatik canlı (ℹ not), /kural kapat düşürür",
    "durum": "tamam",
    "kabul": 1,
-   "commits": [],
+   "commits": [
+    "2d4f83a"
+   ],
    "test": [
     "geç giriş otomatik canlı (#84)"
    ],
    "canli": [],
-   "eksik": [
-    "commit"
-   ]
+   "eksik": []
   },
   {
    "id": 85,
@@ -1431,19 +1429,20 @@
    "ozet": "Gemini 4 paket denetimi (kod değişikliği yok): day trade+5 indikatör, swing+uzama koruması, kırılım-retest, qtmath",
    "durum": "tamam",
    "kabul": 1,
-   "commits": [],
-   "test": [],
+   "commits": [
+    "088c76d"
+   ],
+   "test": [
+    "#90"
+   ],
    "canli": [],
-   "eksik": [
-    "commit",
-    "doğrulama yolu"
-   ]
+   "eksik": []
   },
   {
    "id": 90,
    "t": "2026-12-12",
    "ozet": "Denetim aksiyonları 1–5: kellyLo ölü kod · kırılım Fib 1.272/1.618 + R:R≥3 · EMA9 + negatif RSI uyumsuzluk etiketi · swing stop min(LOD) gölge · etkin bahis koşul sayısı",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
     "8619975",
@@ -1476,7 +1475,7 @@
    "id": 92,
    "t": "2026-12-13",
    "ozet": "Canlı: sahte kırılım PUT kanıtlı · VIX ters yapı kısa vade CALL yarım boyut · kırılım hedefi Fib 1.272",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
     "3903921"
@@ -1491,7 +1490,7 @@
    "id": 93,
    "t": "2026-12-13",
    "ozet": "Gemini denetimi: yeni otomatik canlı → ONAY BEKLİYOR (mevcut 6 aile kullanıcı onaylı listede) · ani hareket hacimli kuyruk uyarısı · DIST_N gürültü · openinsider boş sayfa · ölü kod",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
     "91dba47"
@@ -1536,7 +1535,7 @@
    "id": 96,
    "t": "2026-12-14",
    "ozet": "Kanıta dayalı AI koruma katmanı (ABD): Claude yorumu yalnız uygulamanın doğruladığı kanıt paketinden; eksik/bayat/çelişkili veri, kanıtsız iddia, yanlış sayı-sembol → 'veri doğrulanamadı' güvenli yanıt; sinyal/risk/veri kaynağı değişmez; commit/push yok",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
     "10e188f"
@@ -1600,10 +1599,10 @@
    "id": 100,
    "t": "2026-12-20",
    "ozet": "Rastgele düşen test bot zincirini durdurmasın: her test süreci kendi geçici klasöründe",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "d99424f"
    ],
    "test": [
     "testler ortak geçici klasör paylaşmaz"
