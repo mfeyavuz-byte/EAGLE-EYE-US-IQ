@@ -1539,7 +1539,7 @@
    "durum": "acik",
    "kabul": 1,
    "commits": [
-    "bu"
+    "10e188f"
    ],
    "test": [
     "test/ai-koruma.test.mjs"
@@ -1592,6 +1592,21 @@
    ],
    "test": [
     "opsiyon kapısı"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 100,
+   "t": "2026-12-20",
+   "ozet": "Rastgele düşen test bot zincirini durdurmasın: her test süreci kendi geçici klasöründe",
+   "durum": "acik",
+   "kabul": 1,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "testler ortak geçici klasör paylaşmaz"
    ],
    "canli": [],
    "eksik": []
