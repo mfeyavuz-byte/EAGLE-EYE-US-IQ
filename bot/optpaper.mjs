@@ -35,11 +35,15 @@ export const OPT_LIM = 0.01, OPT_LIM_MAX = 0.03;
 export const tickOf = (x, coarse = false) => (coarse ? (x < 3 ? 0.05 : 0.1) : x < 3 ? 0.01 : 0.05);
 export const limitOf = (prem, coarse = false) => { const t = tickOf(prem, coarse), up = Math.ceil(prem * (1 + OPT_LIM) / t - 1e-9) * t, cap = prem * (1 + OPT_LIM_MAX);
   return +(up <= cap + 1e-9 ? up : Math.max(t, Math.floor(cap / t + 1e-9) * t)).toFixed(2); };
-export async function paperBuy(occ, prem, id, qtyIn = null) {
+// 💵 #106 HACİM PAYI (kullanıcı 2026-12-21): karnenin en iyi kaynağı hesap geneli risk tavanı (ES) aşıkken de alınır, ama kendi payı içinde:
+// açık Hacim primleri toplamı ≤ varlığın PAY'ı (uzun opsiyonda en çok kayıp = prim). Nakit ve brüt tavan aynen sürer (marjin yok).
+export const HACIM_PAY = +(process.env.PAPER_HACIM_PAY || 0.03);
+export const hacimKalan = (book, eq, pay = HACIM_PAY) => Math.max(0, (+eq || 0) * pay - (book || []).filter(o => /^Hacim/.test(o.src) && o.pq && !o.res && !o.pc).reduce((s, o) => s + o.pq * o.prem * 100, 0));
+export async function paperBuy(occ, prem, id, qtyIn = null, { pay = null } = {}) {
   if (!optPaperEnabled() || !occ) return null;
-  const qty = qtyIn ?? paperQty(prem);
+  const qty = qtyIn ?? (pay != null && paperQty(prem) * prem * 100 > pay ? Math.floor(pay / (prem * 100)) : paperQty(prem));
   if (!qty) { console.log(`[Opsiyon paper] ${occ}: kontrat bütçeye göre pahalı, alınmadı`); return null; }
-  const cash = await freeCash().catch(() => 0);                                           // alım gücü tavanı: marjine ve bekleyen emre girme
+  const cash = await freeCash({ kapi: pay == null }).catch(() => 0);                                           // alım gücü tavanı: marjine ve bekleyen emre girme
   if (cash < qty * prem * 100) { console.log(`[Opsiyon paper] ${occ}: nakit yetersiz ($${Math.round(cash)}), alınmadı`); return null; }
   paperState.lastErr = null;
   const body = lim => ({ symbol: occ, qty: String(qty), side: "buy", ...(lim ? { type: "limit", limit_price: String(lim) } : { type: "market" }), time_in_force: "day", client_order_id: orderId(id) });
@@ -80,6 +84,16 @@ export async function closeOrphans(owners, y, today, { acik, close = paperClose,
   for (const o of owners) { if (o.durum !== "bitti" || y[o.occ]?.d === today) continue;
     const r = await close(o.occ).catch(() => null); y[o.occ] = { d: today, n: (y[o.occ]?.n || 0) + 1, err: r?.id ? null : String(hata() || "yanıt yok").replace(/[^\w .:/()-]/g, "").slice(0, 80) };
     if (r?.id) out.push(o.occ); }
+  return out;
+}
+
+// ⏳ #106 VADE GÜNÜ SATIŞI: açık fikrin opsiyonu kapanışa ≤ VADE_DK kala satılır; yoksa kârda biten CALL kullanılıp hisseye döner (MSFT 2026-12-18: nakit −$37 bin).
+// Satış emri geçmezse her turda yeniden denenir. Değersiz (alıcısız) kontratta emir reddedilebilir: kullanılmayacağı için zararsız.
+export const VADE_DK = 90;
+export const occVade = occ => { const m = String(occ).match(/^[A-Z.]{1,6}(\d{2})(\d{2})(\d{2})[CP]\d{8}$/); return m ? `20${m[1]}-${m[2]}-${m[3]}` : null; };
+export async function vadeSat(pos, today, dkKala, { close = paperClose } = {}) {
+  if (!(dkKala > 0 && dkKala <= VADE_DK)) return [];
+  const out = []; for (const p of pos || []) if (p.asset_class === "us_option" && +p.qty > 0 && +(p.qty_available ?? p.qty) > 0 && occVade(p.symbol) === today) { const r = await close(p.symbol).catch(() => null); if (r?.id) out.push(p.symbol); }
   return out;
 }
 

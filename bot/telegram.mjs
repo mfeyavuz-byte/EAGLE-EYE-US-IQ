@@ -86,12 +86,15 @@ export function favHits(text, fav) {
   for (const s of fav || []) if (new RegExp(`(^|[^A-Z.])${s.replace(".", "\\.")}(?![A-Z])`).test(text)) out.push(s);
   return out;
 }
+// 📵 #106 aboneliği biten cihaz listeden silinir → sessiz kalmasın, Telegram'a bir kez haber (abonelik gönderimde silindiği için ikinci kez gelmez)
+export const cihazMetin = res => { const n = (res || []).filter(x => x.status === 404 || x.status === 410).length; return n ? `📵 ${n} cihazda telefon bildirimi kapandı (abonelik bitti)\nKalan cihaz: ${res.length - n}. Yeniden açmak için sitede 🔔 düğmesine dokun.` : null; };
+async function cihazHaber(res) { const m = cihazMetin(res); if (m) await sendTG(m).catch(e => console.error("[cihaz]", e?.message || e)); }
 async function pushFav(cat, text) {
   if (!FAV_CATS.has(cat)) return;
   let fav = []; try { fav = JSON.parse(readFileSync(FAV_FILE, "utf8")); } catch { return; }
   const hits = favHits(sanitize(text), fav); if (!hits.length) return;
   const t = sanitize(text).split("\n"), body = t.filter(l => hits.some(h => l.includes(h))).slice(0, 4).join("\n") || t.slice(1, 3).join("\n");
-  await sendPush(`⭐ ${hits.slice(0, 3).join(", ")} · ${t[0].slice(0, 80)}`, body, { tag: "izle" }).catch(e => console.error("[⭐ push]", e?.message || e));
+  const pr = await sendPush(`⭐ ${hits.slice(0, 3).join(", ")} · ${t[0].slice(0, 80)}`, body, { tag: "izle" }).catch(e => console.error("[⭐ push]", e?.message || e)); await cihazHaber(pr);
 }
 let _me;
 export async function botUsername() {
@@ -105,7 +108,7 @@ const NTFY = process.env.NTFY_TOPIC || "", PUSH_CATS = new Set(["fikir", "cikis"
 async function pushPhone(cat, text) {
   if (!PUSH_CATS.has(cat)) return;
   const t = sanitize(text), [title, ...rest] = t.split("\n");
-  await sendPush(title, rest.join("\n"), { tag: cat, urgent: cat === "cikis" }).catch(e => console.error("[push]", e?.message || e));   // telefona kurulu site
+  const pr = await sendPush(title, rest.join("\n"), { tag: cat, urgent: cat === "cikis" }).catch(e => console.error("[push]", e?.message || e)); await cihazHaber(pr);   // telefona kurulu site
   if (!NTFY) return;
   try {
     await fetch(`https://ntfy.sh/${encodeURIComponent(NTFY)}`, { method: "POST", body: rest.join("\n").slice(0, 3500) || title,

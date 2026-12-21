@@ -69,7 +69,7 @@ export const openOrders = (nested = false) => call("GET", `/v2/orders?status=ope
 export const RISKG = { ES_MAX: +(process.env.PAPER_ES_MAX || 0.05), es: null };
 export const setRiskGate = k => { RISKG.es = k && isFinite(+k.es) ? +k.es : null; return RISKG; };
 export const riskBlocked = (g = RISKG) => g.es != null && g.es > g.ES_MAX;
-export const freeCash = async () => { if (riskBlocked()) return 0; const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), loadEst())) : 0; };
+export const freeCash = async ({ kapi = true } = {}) => { if (kapi && riskBlocked()) return 0; const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), loadEst())) : 0; };
 // 🪜 ÖLÇEKLEME MERDİVENİ (Sosnoff "kanıtla, sonra büyüt"): Hisse AL karnesinin son 100 sonucu — ≥ 30 sonuç, ortalama > 0 ve hesap
 // etkisiyle (pozisyon ≈ %10) birikimli düşüş > −%15 → ×1.5 · ortalama ≤ 0 → ×0.5 · aksi ×1. Paper işlem riski bu çarpanla.
 export const LADDER = { N: 100, MIN: 30, DD: -0.15, W: 0.1, UP: 1.5, DOWN: 0.5 };
@@ -106,6 +106,14 @@ export async function safeSell(sym, own, cid) {
   const o = await call("POST", "/v2/orders", { symbol: sym, qty: String(q), side: "sell", type: "market", time_in_force: "day", ...(cid ? { client_order_id: cid } : {}) });
   return o?.id ? { id: o.id, qty: q } : null;
 }
+// 🔁 #106 HİSSEYE DÖNÜŞEN OPSİYON: kullanım (OPEXC) sonrası hesapta kalan, hiçbir modele ait olmayan lot. Adet = pozisyon − modellerin lotları, en çok kullanılan kontrat × 100.
+// acts: OPEXC kayıtları (yalnız CALL → uzun hisse). lots: { SYM: modellerin adedi }. Satış: safeSell (yalnız bu adet; braket bacaklarına dokunmaz).
+export function kullanimLot(pos, acts, lots = {}) {
+  const kul = {}; for (const a of acts || []) { if (a?.activity_type !== "OPEXC") continue; const m = String(a.symbol || "").match(/^([A-Z.]{1,6})\d{6}C\d{8}$/); if (m) kul[m[1]] = (kul[m[1]] || 0) + 100 * Math.max(1, Math.abs(+a.qty) || 1); }
+  return (pos || []).filter(p => p.asset_class !== "us_option" && kul[p.symbol] && +p.qty > 0)
+    .map(p => ({ sym: p.symbol, qty: Math.min(kul[p.symbol], Math.floor(+p.qty - (lots[p.symbol] || 0))) })).filter(x => x.qty >= 1);
+}
+
 // Kendi braket bacaklarımızı iptal et (yalnız bu sembolün açık SATIŞ emirleri, adet bizim adedimize eşit) → adet serbest kalır
 async function cancelLegs(sym, qty) {
   for (const o of await openOrders()) if (o.symbol === sym && o.side === "sell" && +o.qty === +qty) await call("DELETE", `/v2/orders/${encodeURIComponent(o.id)}`).catch(() => null);

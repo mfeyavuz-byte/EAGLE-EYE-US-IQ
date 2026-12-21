@@ -16,6 +16,7 @@ import { metaSplit, cbShadow } from "../bot/metalabel.mjs";
 import { dsr } from "../bot/gate.mjs";
 import { logTrials } from "./trials.mjs";
 import { wilderKars } from "./atrwilder.mjs";
+import { yasTablo } from "../bot/esli.mjs";
 
 const DAY = 864e5, iso = ts => new Date(ts).toISOString().slice(0, 10), today = iso(Date.now());
 const U = loadUniverse(), syms = process.env.VKBF_SYMS ? process.env.VKBF_SYMS.split(",") : U.symbols, from = warmFrom(450);   // 📅 2017+ eğitim (period.mjs) · 450 gün ısınma (12 ay momentum + 260 mum)
@@ -94,7 +95,7 @@ const srOf = xs => { const m = xs.reduce((s, v) => s + v, 0) / xs.length, sd = M
 const famSR = Object.keys(VK_RULES).map(k => done.filter(x => (x.vt || []).includes(k)).map(x => x.ret)).filter(a => a.length >= 30).map(srOf);
 const srV = famSR.length > 1 ? famSR.reduce((s, v) => s + (v - famSR.reduce((a, b) => a + b, 0) / famSR.length) ** 2, 0) / (famSR.length - 1) : 0;
 const DSR = Object.fromEntries(Object.keys(VK_RULES).map(k => [k, done.filter(x => (x.vt || []).includes(k)).map(x => x.ret)]).filter(([, a]) => a.length >= 30).map(([k, a]) => [k, +(dsr(a, famSR.length, srV) ?? 0).toFixed(3)]));
-const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, hb: K.hb, sx: K.sx, calib: confCalib(done), comp: compSplit(done), cs: compScore(done), mo: moSplit(done), sh: healthSplit(done), dist, ew: ewS, am: AM, da: DA, meta: META_R, cb: CB_R, dsr: DSR, trials: famSR.length, v: VKBF_V, cov: { got: Object.keys(R).length, of: syms.length, ...COV } };   // koşudan koşuya oynaklık teşhisi   // v2: plasebo (tarih bloğu) + 3 dönem + dağıtım eşiği son testi — v1 dosyası kapıda ölçülemez
+const out = { d: today, n: done.length, from: done[0]?.d || null, to: done.at(-1)?.d || null, split: K.split, so: K.so, tr: K.tr, hb: K.hb, sx: K.sx, calib: confCalib(done), yas: yasTablo(done, R), comp: compSplit(done), cs: compScore(done), mo: moSplit(done), sh: healthSplit(done), dist, ew: ewS, am: AM, da: DA, meta: META_R, cb: CB_R, dsr: DSR, trials: famSR.length, v: VKBF_V, cov: { got: Object.keys(R).length, of: syms.length, ...COV } };   // koşudan koşuya oynaklık teşhisi   // v2: plasebo (tarih bloğu) + 3 dönem + dağıtım eşiği son testi — v1 dosyası kapıda ölçülemez
 const p = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`);
 console.log(`SONUÇ\n🔁 Eğitim kuralları geriye dönük: ${done.length} Hisse AL fikri (${out.from} → ${out.to}) · ${Object.keys(R).length} hisse (veri gelmeyen ${COV.nofetch}, kısa geçmiş ${COV.short})`);
 for (const [k, lab] of Object.entries(VK_RULES)) { const s = K.split[k]; console.log(`${lab}: ${s.y.n} ${p(s.y.avg)} ↔ ${s.n.n} ${p(s.n.avg)} · plasebo ${p(s.pl)} · 3 dönem ${s.t3 ?? "—"}`); }
