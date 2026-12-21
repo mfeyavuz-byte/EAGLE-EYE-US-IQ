@@ -69,7 +69,7 @@ export const openOrders = (nested = false) => call("GET", `/v2/orders?status=ope
 export const RISKG = { ES_MAX: +(process.env.PAPER_ES_MAX || 0.05), es: null };
 export const setRiskGate = k => { RISKG.es = k && isFinite(+k.es) ? +k.es : null; return RISKG; };
 export const riskBlocked = (g = RISKG) => g.es != null && g.es > g.ES_MAX;
-export const freeCash = async ({ kapi = true } = {}) => { if (kapi && riskBlocked()) return 0; const a = await account(); return a ? freeOf(a, BPR.GROSS, pendingOf(await openOrders(), loadEst())) : 0; };
+export const freeCash = async ({ kapi = true, gross = BPR.GROSS } = {}) => { if (kapi && riskBlocked()) return 0; const a = await account(); return a ? freeOf(a, gross, pendingOf(await openOrders(), loadEst())) : 0; };
 // 🪜 ÖLÇEKLEME MERDİVENİ (Sosnoff "kanıtla, sonra büyüt"): Hisse AL karnesinin son 100 sonucu — ≥ 30 sonuç, ortalama > 0 ve hesap
 // etkisiyle (pozisyon ≈ %10) birikimli düşüş > −%15 → ×1.5 · ortalama ≤ 0 → ×0.5 · aksi ×1. Paper işlem riski bu çarpanla.
 export const LADDER = { N: 100, MIN: 30, DD: -0.15, W: 0.1, UP: 1.5, DOWN: 0.5 };

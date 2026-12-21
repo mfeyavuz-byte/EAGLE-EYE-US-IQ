@@ -81,6 +81,7 @@ import { optBest, fmtOptBest } from "./optbest.mjs";
 import { optStats, fmtOptKarne, ivRank, srcGate } from "./optbook.mjs";
 import { hvC2C } from "../options/vol.mjs";
 // Trade portföyü (tb) + opsiyon fikri/karnesi (oi) + Model 10 + site yazımı → bot/portfolio.mjs. hz: intra|d3|w|m|q · ohz: intra|idx|swing|long
+import { kaynakCarpan } from "./karartakvim.mjs";
 import { tb, oi, portfolioStep, nedenText, fmtWeekly, withMarks, hisseFren } from "./portfolio.mjs";
 import { tpStudy, chainSnap } from "./optwatch.mjs";
 import { join } from "node:path";
@@ -1606,7 +1607,7 @@ export async function main() {
   if (paperEnabled()) {
     const newAls = (fresh || []).filter(s => s.signal === "AL" && st.sent.map[s.sym] === "AL");
     const tier = tierOf(st); st.paperTier = tier;   // kanıtla → büyüt
-    const lines = await runPaper(st, today, hisseFren(st.esli) ? [] : newAls, tradingDays, { ayir: hacimKalan(st.optKarne, st.paperEq), risk: RISK_SPOT * tier.mult, maxPos: MAX_POS, hold: HOLD_DAYS });
+    const lines = await runPaper(st, today, hisseFren(st.esli) ? [] : newAls, tradingDays, { ayir: hacimKalan(st.optKarne, st.paperEq), risk: RISK_SPOT * tier.mult * kaynakCarpan(st.paperR?.hisse), maxPos: MAX_POS * kaynakCarpan(st.paperR?.hisse), hold: HOLD_DAYS });
     if (lines.length) await sendTG("💼 MODEL PORTFÖY (paper)\n" + lines.join("\n"));
   }
 

@@ -36,14 +36,14 @@ export const tickOf = (x, coarse = false) => (coarse ? (x < 3 ? 0.05 : 0.1) : x 
 export const limitOf = (prem, coarse = false) => { const t = tickOf(prem, coarse), up = Math.ceil(prem * (1 + OPT_LIM) / t - 1e-9) * t, cap = prem * (1 + OPT_LIM_MAX);
   return +(up <= cap + 1e-9 ? up : Math.max(t, Math.floor(cap / t + 1e-9) * t)).toFixed(2); };
 // 💵 #106 HACİM PAYI (kullanıcı 2026-12-21): karnenin en iyi kaynağı hesap geneli risk tavanı (ES) aşıkken de alınır, ama kendi payı içinde:
-// açık Hacim primleri toplamı ≤ varlığın PAY'ı (uzun opsiyonda en çok kayıp = prim). Nakit ve brüt tavan aynen sürer (marjin yok).
+// açık Hacim primleri toplamı ≤ varlığın PAY'ı (uzun opsiyonda en çok kayıp = prim). #108: %90 brüt tavan da bu payı engellemez (12-21: hisse + eski opsiyon tavanı doldurdu, Hacim'e $162 kaldı); nakit sınırı sürer (marjin yok).
 export const HACIM_PAY = +(process.env.PAPER_HACIM_PAY || 0.03);
 export const hacimKalan = (book, eq, pay = HACIM_PAY) => Math.max(0, (+eq || 0) * pay - (book || []).filter(o => /^Hacim/.test(o.src) && o.pq && !o.res && !o.pc).reduce((s, o) => s + o.pq * o.prem * 100, 0));
 export async function paperBuy(occ, prem, id, qtyIn = null, { pay = null, ayir = 0 } = {}) {
   if (!optPaperEnabled() || !occ) return null;
   const qty = qtyIn ?? (pay != null && paperQty(prem) * prem * 100 > pay ? Math.floor(pay / (prem * 100)) : paperQty(prem));
   if (!qty) { console.log(`[Opsiyon paper] ${occ}: kontrat bütçeye göre pahalı, alınmadı`); return null; }
-  const cash = await freeCash({ kapi: pay == null }).catch(() => 0) - ayir;   // ayir: Hacim'in kalan payı (öncelik, #107)
+  const cash = await freeCash({ kapi: pay == null, ...(pay != null ? { gross: 1 } : {}) }).catch(() => 0) - ayir;   // ayir: Hacim'in kalan payı (öncelik, #107)
                                             // alım gücü tavanı: marjine ve bekleyen emre girme
   if (cash < qty * prem * 100) { console.log(`[Opsiyon paper] ${occ}: nakit yetersiz ($${Math.round(cash)}), alınmadı`); return null; }
   paperState.lastErr = null;
