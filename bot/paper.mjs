@@ -165,14 +165,15 @@ export async function buyBracket(sym, qty, stop, target, cid = null) {
 
 // Bir run: yeni AL'leri al, süresi dolanları kapat. st.paper = { pos: {SYM: {d, qty, px}}, start: {d, equity} }
 // tradingDays(from, to) dışarıdan verilir (spotbook). Dönüş: Telegram satırları.
-export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, hold }) {
+export async function runPaper(st, today, newAls, tradingDays, { risk, maxPos, hold, ayir = 0 }) {
   if (!paperEnabled()) return [];
   const acc = await account();
   if (!acc) return ["⚠️ Model portföy: Alpaca paper hesabına erişilemedi."];
   st.paper ||= { pos: {} };
   st.paper.start ||= { d: today, equity: +acc.equity };
   const held = new Set((await positions()).map(p => p.symbol));
-  let cash = riskBlocked() ? 0 : freeOf(acc, BPR.GROSS, pendingOf(await openOrders(), loadEst()));   // alım gücü tavanı (bekleyen emir + brüt tavan) · 🛑 risk tavanı aşıldıysa 0
+  let cash = riskBlocked() ? 0 : freeOf(acc, BPR.GROSS, pendingOf(await openOrders(), loadEst())) - ayir;   // ayir: Hacim payı önce (#107)
+    // alım gücü tavanı (bekleyen emir + brüt tavan) · 🛑 risk tavanı aşıldıysa 0
   const lines = [];
   // Süre dolanlar (braket hâlâ açıksa) → kapat
   for (const [sym, p] of Object.entries(st.paper.pos)) {

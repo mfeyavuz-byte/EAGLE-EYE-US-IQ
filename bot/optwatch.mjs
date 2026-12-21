@@ -6,8 +6,9 @@
 import { atmStraddle, realizedMoves, earnDay, earnTimeKnown } from "./earnings.mjs";
 import { pairBoot } from "./gate.mjs";
 import { nyParts } from "../data/market.mjs";
+import { OB } from "./optbook.mjs";
 
-export const OW = { EVERY_MS: 14 * 60e3, TP1: 0.5, TP2: 1.0, SL: -0.5, DTE_WARN: 7, EARN_DAYS: 7, MAX_EARN_SYMS: 40 };
+export const OW = { EVERY_MS: 14 * 60e3, TP1: 0.5, TP2: 1.0, SL: -0.5, DTE_WARN: 7, EARN_DAYS: 7, SURE_DK: 45, MAX_EARN_SYMS: 40 };
 const dd = d => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
 const P = x => `${x >= 0 ? "+" : "−"}%${Math.abs(Math.round(x * 100))}`;
 export const expTsOf = exp => Date.parse(exp + "T00:00:00Z") / 1e3;
@@ -43,11 +44,13 @@ export async function watchIdeas(book, today, deps) {
   const chOf = async o => (cache[o.sym + o.exp] ??= await deps.chain(o.sym, expTsOf(o.exp)).catch(() => null));
   for (const o of late) { o.pcD = today; if ((await deps.paperClose(o.occ).catch(() => null))?.id) o.pc = 1; }   // gerçek değer SONRAKİ günün zincirinden YAZILMAZ (çıkış anı değil)
   for (const o of open) {
-    const ch = await chOf(o), v = exitValue(o, ch), S = px[o.sym] ?? ch?.quote?.price ?? null;
+    const ch = await chOf(o), v = exitValue(o, ch), S = o.hc?.S ?? px[o.sym] ?? ch?.quote?.price ?? null;   // hc: hızlı döngünün sattığı andaki fiyat
     if (v != null) { const r = +(v / o.prem - 1).toFixed(4); o.mk = { ts: deps.now ?? Date.now(), v: +v.toFixed(2), r }; o.peak = Math.max(o.peak ?? r, r); }
     const ed = earnDay(ch?.quote?.earningsTs);
-    const j = judge(o, { v, S, today, earnD: ed, tp: TP });
-    if (j.close) { o.res = j.close; o.end = today; o.Sx = S; o.ret = o.rret = v != null ? +(v / o.prem - 1).toFixed(4) : null; if (v != null) o.rk = "an"; if (o.pq && (await deps.paperClose(o.occ).catch(() => null))?.id) o.pc = 1; }
+    let j = judge(o, { v, S, today, earnD: ed, tp: TP });
+    // ⏱ #107 SÜRE ÇIKIŞI AYNI SEANSTA: son gün gece kapanıp ertesi gün satılıyordu ("geç kapanış") → son 45 dk'da gerçek fiyatla kapanır. Fiyat yoksa eski yol (gece)
+    if (!j.close && v != null && deps.sonDk > 0 && deps.sonDk <= OW.SURE_DK && (deps.seansNo?.(o.d) >= OB.HOLD[o.hz] || today >= o.exp) && today > o.d) j = { close: "SÜRE", alerts: [{ key: "x", text: `⏱ ${o.sym} ${o.K}${o.dir} ${dd(o.exp)} süresi doldu · prim ${P(v / o.prem - 1)} → KAPAT (fikir kapandı)` }] };
+    if (j.close) { o.res = j.close; o.end = today; o.Sx = S; o.ret = o.rret = v != null ? +(v / o.prem - 1).toFixed(4) : null; if (v != null) o.rk = "an"; if (o.pq && !o.pc && (await deps.paperClose(o.occ).catch(() => null))?.id) o.pc = 1; }
     if (o.shadow) continue;                                                        // gölge kayıt: yalnız ölçüm, uyarı yok
     for (const a of j.alerts) { (o.al ||= {})[a.key] = 1; lines.push(a.text); }
   }

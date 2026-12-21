@@ -1692,10 +1692,25 @@
    "durum": "acik",
    "kabul": 6,
    "commits": [
-    "bu"
+    "55933a9"
    ],
    "test": [
     "denetim-s #106"
+   ],
+   "canli": [],
+   "eksik": []
+  },
+  {
+   "id": 107,
+   "t": "2026-12-21",
+   "ozet": "Son build (ABD): Hacim önceliği + kanıtsız kaynak yalnız kayıtta, hızlı opsiyon çıkışı, Hisse AL freni, uç kazanç testi, stop kalitesi, haftalık hakem mesajı, Param Nerede kartı, bakım uyarısı + devir notu, undefined kontrat metni",
+   "durum": "acik",
+   "kabul": 4,
+   "commits": [
+    "bu"
+   ],
+   "test": [
+    "son build #107"
    ],
    "canli": [],
    "eksik": []

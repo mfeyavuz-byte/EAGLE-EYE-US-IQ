@@ -17,7 +17,7 @@ const fmtExp = d => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : "");
 export function optBest({ fast = [], exits = {}, morning = [], ideas = [], learn = {}, secOf = () => null, off = false, zs = null }, now = Date.now(), today = new Date(now).toISOString().slice(0, 10)) {
   const out = { intra: [], idx: [], swing: [], long: [] }, paused = new Set();
   for (const it of fast) {
-    if (now - it.ts > 6 * 3600e3 || exits[it.id] || it.res) continue;
+    if (!(now - it.ts <= 6 * 3600e3) || !/^[CP]$/.test(it.dir || "") || (it.exp && it.exp < today) || exits[it.id] || it.res) continue;   // #107: zamanı/yönü boş ya da vadesi geçmiş kayıt gösterilmez ("97undefined")
     if (isLottery({ prem: it.prem, K: it.K, S: it.S, exp: it.exp, today })) continue;                  // piyango opsiyonu önerilmez
     const x = { sym: it.sym, dir: it.dir, contract: it.K ? `${fmtExp(it.exp)} ${it.K}${it.dir}${it.prem ? ` ~$${it.prem}` : ""}` : null, S: it.S, target: it.target, stop: it.stop,
       K: it.K ?? null, exp: it.exp ?? null, prem: it.prem ?? null, iv: it.iv ?? null, kind: it.kind, src: it.src === "setup" ? "Kurulum" : "Ani hareket", zs: it.zs, sp: it.sp ?? null,

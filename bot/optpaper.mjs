@@ -39,11 +39,12 @@ export const limitOf = (prem, coarse = false) => { const t = tickOf(prem, coarse
 // açık Hacim primleri toplamı ≤ varlığın PAY'ı (uzun opsiyonda en çok kayıp = prim). Nakit ve brüt tavan aynen sürer (marjin yok).
 export const HACIM_PAY = +(process.env.PAPER_HACIM_PAY || 0.03);
 export const hacimKalan = (book, eq, pay = HACIM_PAY) => Math.max(0, (+eq || 0) * pay - (book || []).filter(o => /^Hacim/.test(o.src) && o.pq && !o.res && !o.pc).reduce((s, o) => s + o.pq * o.prem * 100, 0));
-export async function paperBuy(occ, prem, id, qtyIn = null, { pay = null } = {}) {
+export async function paperBuy(occ, prem, id, qtyIn = null, { pay = null, ayir = 0 } = {}) {
   if (!optPaperEnabled() || !occ) return null;
   const qty = qtyIn ?? (pay != null && paperQty(prem) * prem * 100 > pay ? Math.floor(pay / (prem * 100)) : paperQty(prem));
   if (!qty) { console.log(`[Opsiyon paper] ${occ}: kontrat bütçeye göre pahalı, alınmadı`); return null; }
-  const cash = await freeCash({ kapi: pay == null }).catch(() => 0);                                           // alım gücü tavanı: marjine ve bekleyen emre girme
+  const cash = await freeCash({ kapi: pay == null }).catch(() => 0) - ayir;   // ayir: Hacim'in kalan payı (öncelik, #107)
+                                            // alım gücü tavanı: marjine ve bekleyen emre girme
   if (cash < qty * prem * 100) { console.log(`[Opsiyon paper] ${occ}: nakit yetersiz ($${Math.round(cash)}), alınmadı`); return null; }
   paperState.lastErr = null;
   const body = lim => ({ symbol: occ, qty: String(qty), side: "buy", ...(lim ? { type: "limit", limit_price: String(lim) } : { type: "market" }), time_in_force: "day", client_order_id: orderId(id) });
@@ -140,11 +141,11 @@ export function optRecon(trips, karne, fast = []) {
   }
   if (!rows.length) return { n: 0, un: (trips || []).length, by };
   const f = k => rows.map(r => r[k]).filter(v => v != null);
-  return { n: rows.length, un: (trips || []).length - rows.length, by, pr: avg(f("pr")), kr: avg(f("kr")), krn: f("kr").length, km: avg(f("km")), es: avg(f("es")), xg: avg(f("xg")), gec: rows.filter(r => r.gec).length };
+  return { n: rows.length, un: (trips || []).length - rows.length, by, prk: avg(rows.filter(r => r.kr != null).map(r => r.pr)), pr: avg(f("pr")), kr: avg(f("kr")), krn: f("kr").length, km: avg(f("km")), es: avg(f("es")), xg: avg(f("xg")), gec: rows.filter(r => r.gec).length };
 }
 const SRC = { karne: "opsiyon karnesi", gunici: "gün içi (ani hareket / kurulum)", diger: "diğer (straddle / eski)" };
 export const fmtReconBy = r => (r?.by && Object.keys(r.by).length ? `🧾 Paper opsiyon kaynağa göre: ${Object.entries(r.by).map(([k, g]) => `${SRC[k]} ${g.n} işlem · isabet %${Math.round(g.win / g.n * 100)} · ort ${P0(g.ret)} · ${g.pnl >= 0 ? "+" : "−"}$${Math.abs(g.pnl)}`).join(" | ")}` : "");
-export const fmtRecon = r => (r?.n ? `🔍 Karne ↔ paper (${r.n} eşleşen opsiyon): paper ort ${P0(r.pr)} ↔ karne ${r.krn ? `${P0(r.kr)} (${r.krn} gerçek fiyatlı)` : "—"}${r.km != null ? ` · model ${P0(r.km)}` : ""} · giriş kayması ${P0(r.es)}${r.xg != null ? ` · çıkış farkı ${P0(r.xg)}` : ""}${r.gec ? ` · ${r.gec} geç kapanış` : ""}` : "");
+export const fmtRecon = r => (r?.n ? `🔍 Karne ↔ paper (${r.n} eşleşen opsiyon): paper ort ${P0(r.pr)}${r.krn ? ` · gerçek fiyatlı ${r.krn} işlemde paper ${P0(r.prk)} ↔ karne ${P0(r.kr)}` : " ↔ karne —"}${r.km != null ? ` · model ${P0(r.km)}` : ""} · giriş kayması ${P0(r.es)}${r.xg != null ? ` · çıkış farkı ${P0(r.xg)}` : ""}${r.gec ? ` · ${r.gec} geç kapanış` : ""}` : "");
 const P0 = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(0)}`);
 // 🎯 Limit giriş dolumu (kapanmış opsiyon ALIM emirleri): dolan / dolmayan (iptal / süre doldu) · dolum fiyatı ↔ limit (limit altı dolum = kazanç)
 const OCC = /^[A-Z]{1,6}\d{6}[CP]\d{8}$/;

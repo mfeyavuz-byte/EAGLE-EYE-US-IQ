@@ -57,7 +57,7 @@ import { BTR, btrMarket } from "./btrapor.mjs";
 import { KON, CELLS as KON_CELLS, konChoose } from "./kontrat.mjs";
 import { logRets, garch11, garchVol, effBets, fmtBets, RISK, fmtRisk } from "./quant.mjs";
 import { liveAudit, freshPrice } from "./liveaudit.mjs";
-import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips, PAPER_SRC } from "./optpaper.mjs";
+import { paperOptReport, paperBuy, paperClose, paperQty, paperUnwind, warnPaperFail, paperTrips, PAPER_SRC, hacimKalan } from "./optpaper.mjs";
 import { tuneAll, fmtTune, TUNE_FILE } from "./tune.mjs";
 import { buildEarnings, straddleValue, fmtEarnBook, ER, earnDay } from "./earnings.mjs";
 import { reboundSignal, fmtRebound, REB } from "./rebound.mjs";
@@ -81,7 +81,7 @@ import { optBest, fmtOptBest } from "./optbest.mjs";
 import { optStats, fmtOptKarne, ivRank, srcGate } from "./optbook.mjs";
 import { hvC2C } from "../options/vol.mjs";
 // Trade portföyü (tb) + opsiyon fikri/karnesi (oi) + Model 10 + site yazımı → bot/portfolio.mjs. hz: intra|d3|w|m|q · ohz: intra|idx|swing|long
-import { tb, oi, portfolioStep, nedenText, fmtWeekly, withMarks } from "./portfolio.mjs";
+import { tb, oi, portfolioStep, nedenText, fmtWeekly, withMarks, hisseFren } from "./portfolio.mjs";
 import { tpStudy, chainSnap } from "./optwatch.mjs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -1606,7 +1606,7 @@ export async function main() {
   if (paperEnabled()) {
     const newAls = (fresh || []).filter(s => s.signal === "AL" && st.sent.map[s.sym] === "AL");
     const tier = tierOf(st); st.paperTier = tier;   // kanıtla → büyüt
-    const lines = await runPaper(st, today, newAls, tradingDays, { risk: RISK_SPOT * tier.mult, maxPos: MAX_POS, hold: HOLD_DAYS });
+    const lines = await runPaper(st, today, hisseFren(st.esli) ? [] : newAls, tradingDays, { ayir: hacimKalan(st.optKarne, st.paperEq), risk: RISK_SPOT * tier.mult, maxPos: MAX_POS, hold: HOLD_DAYS });
     if (lines.length) await sendTG("💼 MODEL PORTFÖY (paper)\n" + lines.join("\n"));
   }
 

@@ -50,6 +50,7 @@ import { panelEnabled, PANEL, TICK, readFeed, seedFeed, loadPanel, buildSnapshot
 import { macroEvents, nearEvent, fmtNear } from "./macro.mjs";
 import { freshPrice, ageTxt } from "./liveaudit.mjs";
 import { paperBuy, paperClose, warnPaperFail, paperQty, PAPER_SRC } from "./optpaper.mjs";
+import { hizliCikis } from "./optcikis.mjs";
 import { GUARD, guardDecision, corrRet, computeLead, pausedList, keyLabel } from "./guard.mjs";
 import { TUNE_FILE, tunedValue } from "./tune.mjs";
 import { dayFeatures, setupsAt, breadthSeries, dayType, features } from "./setups.mjs";
@@ -511,6 +512,10 @@ async function main() {
       if ((open || process.env.FORCE === "1") && isOn(prefs, "cikis")) {
         if (await monitorExits(st, book, Date.now(), toClose).catch(e => { console.error("[çıkış]", e?.message || e); return 0; }) && book) await saveFiles({ [IDEA_FILES.fast]: book });
         saveSt(st);
+      }
+      if (open && toClose > 0 && alpacaEnabled()) {                                  // ⚡ #107 karne opsiyonları: stop/hedef geçişinde paper satışı burada (mesajı ana tarama yazar)
+        const c = await hizliCikis(st, { live: liveQuotes, taze: (q, n) => freshPrice(q, n, 120e3), close: paperClose }).catch(e => { console.error("[hızlı çıkış]", e?.message || e); return []; });
+        if (c.length) console.log(`[hızlı çıkış] ${c.map(x => `${x.occ} ${x.why}`).join(" ")}`); saveSt(st);
       }
     } catch (e) { console.error("[⚡] hata:", e?.message || e); }
     if (once) break;

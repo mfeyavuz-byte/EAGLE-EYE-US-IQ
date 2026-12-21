@@ -35,6 +35,6 @@ test("denetim-p #104: eksi nakit kökü ve karne↔paper tablosu", () => {
   const u = uzOf([{ src: "Hacim", res: "TP", rret: 1 }, { src: "Hacim ⚡", res: "SL", rret: -0.5 }, { src: "Dönüş · OTM", res: "SL", rret: -1, shadow: true },
     { src: "Dönüş", res: "SL", rret: -0.6, pq: 1 }, { src: "Piyango (uzak, ucuz, ≤1 gün)", res: "SL", rret: -1, shadow: true }]);
   const g = Object.fromEntries(u.map(x => [x.src, x]));
-  assert.equal(g["Hacim"].paper, "≤3/gün"); assert.equal(g["Dönüş"].n, 1); assert.equal(g["Dönüş"].pavg, -0.6); assert.equal(g["Dönüş"].paper, "alır");
+  assert.equal(g["Hacim"].paper, "≤3/gün"); assert.equal(g["Dönüş"].n, 1); assert.equal(g["Dönüş"].pavg, -0.6); assert.equal(g["Dönüş"].paper, "yalnız kayıt");   // #107: kanıtsız kaynak paper almaz
   assert.equal(g["Piyango (uzak, ucuz, ≤1 gün)"].paper, "gölge");
 });
