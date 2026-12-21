@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: "30 8 * * 0"
   workflow_dispatch:
+    inputs:
+      atr:
+        description: "ATR tanımı (#105): motor = normal ölçüm · wilder = aynı seçimleri Wilder ATR stop/hedefle kıyasla (yalnız rapor, gist'e yazmaz)"
+        type: choice
+        options: [motor, wilder]
+        default: motor
 
 jobs:
   research:
@@ -47,6 +53,7 @@ jobs:
         env:
           GH_GIST_TOKEN: ${{ secrets.GH_GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          ATR_TANIM: ${{ inputs.atr || 'motor' }}
         run: |
           set -o pipefail
           node research/vkbf.mjs | tee out.txt

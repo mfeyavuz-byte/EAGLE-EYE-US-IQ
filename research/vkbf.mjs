@@ -15,6 +15,7 @@ import { loadMacro } from "../bot/rejim2.mjs";
 import { metaSplit, cbShadow } from "../bot/metalabel.mjs";
 import { dsr } from "../bot/gate.mjs";
 import { logTrials } from "./trials.mjs";
+import { wilderKars } from "./atrwilder.mjs";
 
 const DAY = 864e5, iso = ts => new Date(ts).toISOString().slice(0, 10), today = iso(Date.now());
 const U = loadUniverse(), syms = process.env.VKBF_SYMS ? process.env.VKBF_SYMS.split(",") : U.symbols, from = warmFrom(450);   // 📅 2017+ eğitim (period.mjs) · 450 gün ısınma (12 ay momentum + 260 mum)
@@ -57,6 +58,8 @@ for (const d of step) {
 }
 for (const x of book.filter(b => !b.res)) if (settleTrade(x, R[x.sym], today) && x.res) { x.ret3 = scaleOut(x, R[x.sym]); x.ret4 = trailOut(x, R[x.sym]); x.ret5 = haTrail(x, R[x.sym]); }
 const done = book.filter(x => x.res && x.res !== "YOK" && x.ret != null);
+// 📐 #105 ATR_TANIM=wilder (iş akışı elle seçeneği): aynı seçimler Wilder ATR stop/hedefiyle → eşli kıyas, rapor, ÇIKIŞ (canlı abd_vkbf.json'a yazılmaz)
+if (process.env.ATR_TANIM === "wilder") { console.log(wilderKars(done, R, today, settleTrade, upTo)); process.exit(0); }
 for (const x of done) { const s = shadowExits(x, R[x.sym]); if (s) x.sx = s; }      // gölge çıkışlar: 3R hedef · gap dibi stop · MACD zayıflama
 // Dağıtım günü eşiği (5/6/7): etiketli en çok kötüleşen eşik seçilir (her iki taraf ≥ 20) → canlı VK.DIST_N
 // SEÇİM ↔ SON TEST: eşik ilk 2/3'te (tarih sırası) seçilir, son 1/3 yalnız rapor (ho) — test seçime girmez · 3 deneme
