@@ -1,6 +1,6 @@
 // ÖNEMLİ VERİ GÜNLERİ (makro takvim) — yüksek etkili ABD verileri (CPI, istihdam, FOMC, PCE, GDP…).
 // Kaynak: Forex Factory haftalık takvimi (herkese açık JSON, yalnız USD + "High" etki). Erişilemezse yalnız FOMC (sabit
-// 2026 takvimi, karar 14:00 NY) yedeği kullanılır. Aynı makinedeki süreçler (tarama, 15 dk fikri, ani hareket) tek dosya
+// 2026–2027 takvimi, federalreserve.gov, karar 14:00 NY) yedeği kullanılır. Aynı makinedeki süreçler (tarama, 15 dk fikri, ani hareket) tek dosya
 // önbelleği paylaşır → günde ~birkaç istek. O gün/saatlerde 0DTE ve ani hareket fikirlerine "yüksek risk" uyarısı eklenir.
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,11 @@ import { nyParts } from "../data/market.mjs";
 
 const URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json";
 const CACHE = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_macro.json");
-const FOMC = ["2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09"];
+// 2027-10-26/27 toplantısı federalreserve.gov takviminde strateji toplantısıdır (faiz kararı yok).
+const FOMC = [
+  "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
+  "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17"
+];
 const TTL = 6 * 3600e3;
 
 // Ham takvim → [{ ts, title }] (yalnız USD + High), FOMC yedeğiyle birleştirilmiş
