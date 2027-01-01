@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { paperCloseLimit } from "../bot/optpaper.mjs";
+import { kriptoHafta, fmtHakem } from "../bot/hakem.mjs";
 import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon } from "../bot/yeni-ozellik.mjs";
+
+test("hakem 3. sütun: kriptoHafta ve fmtHakem", () => {
+  const t0 = Date.parse("2026-12-20T00:00:00Z"), t1 = Date.parse("2027-01-01T00:00:00Z");
+  const k = kriptoHafta({ defter: { kasa: { egri: [[t0, 10000], [t1, 10400]] }, kapali: [{ t1: t1 - 36e5, net: 0.02 }] }, rej: { durum: "RİSK AÇIK" } }, "2027-01-01");
+  assert.equal(k.n, 1); assert.equal(k.kaz, 1); assert.ok(k.getiri > 0.03);
+  assert.match(fmtHakem({ paper: null, paperWk: null, spy: 0.01, a: null, b: null, k }), /kriptoIQ: hafta \+%4\.0/);
+});
 
 test("paperCloseLimit: limit dolarsa piyasa satışı atmaz; dolmazsa iptal + piyasa", async () => {
   const calls1 = [];

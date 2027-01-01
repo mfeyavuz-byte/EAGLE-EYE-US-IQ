@@ -12,7 +12,7 @@ import { ucTest, fmtUc } from "./uctest.mjs";
 import { yol, stopKalite, fmtStopK } from "./stopk.mjs";
 import { gecikmeOlc, gecOzet, fmtGec } from "./gecikme.mjs";
 import { kararlar, kararStep, kaynakCarpan, hacimKiyas } from "./karartakvim.mjs";
-import { abdHafta, bistHafta, bistOku, fmtHakem, bakim, paraNerede } from "./hakem.mjs";
+import { abdHafta, bistHafta, bistOku, kriptoHafta, kriptoOku, fmtHakem, bakim, paraNerede } from "./hakem.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW, emRecord, emSettle, emStats } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
@@ -420,8 +420,8 @@ async function weeklySummary(st, today, mins, wd, priceOf, spyNow, paper) {
   st.wsumDay = today;
   const trades = tradeSummary(st.tradeBook || [], priceOf);
   trades.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end && t.end > shiftDays(today, -7)).map(t => ({ ret: t.ret }));
-  const bp = await bistOku(), spyD = (dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => [])).filter(b => b.close > 0), spy = spyD.length > 5 ? spyD.at(-1).close / spyD.at(-6).close - 1 : null;
-  const hk = fmtHakem({ paper, paperWk: st.paperWk, spy, a: abdHafta(st, today), b: bistHafta(bp, st.hakem, today) }), olc = [fmtUc(ucTest(st.optKarne || [])), fmtGec(gecOzet(st.optKarne)), fmtStopK(st.stopK)].filter(Boolean);
+  const [bp, kp] = await Promise.all([bistOku(), kriptoOku()]), spyD = (dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => [])).filter(b => b.close > 0), spy = spyD.length > 5 ? spyD.at(-1).close / spyD.at(-6).close - 1 : null;
+  const hk = fmtHakem({ paper, paperWk: st.paperWk, spy, a: abdHafta(st, today), b: bistHafta(bp, st.hakem, today), k: kriptoHafta(kp, today) }), olc = [fmtUc(ucTest(st.optKarne || [])), fmtGec(gecOzet(st.optKarne)), fmtStopK(st.stopK)].filter(Boolean);
   if (bp?.intEarned != null) st.hakem = { d: today, faiz: bp.intEarned };
   await sendTG(fmtWeekly({ aim: st.aim, perf: st.aim ? aimPerf(st.aim, priceOf, spyNow) : null, trades, optk: optStats(st.optKarne || []), paper, paperWk: st.paperWk, today }) + weekExtra(st, readMarket()) + "\n" + hk + (olc.length ? "\n" + olc.join("\n") : ""), { panel: "haftaozet" });
 }

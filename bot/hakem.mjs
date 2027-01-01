@@ -2,6 +2,7 @@
 // BIST verisi herkese açık bistIQ yayınından yalnız OKUNUR (sanal hesap). Okunamazsa "okunamadı" yazılır, sayı uydurulmaz.
 import { shiftDays } from "./model.mjs";
 export const BIST_URL = "https://gist.githubusercontent.com/mfeyavuz-byte/1ed22561b2f2803380f3dfb99cda53e7/raw/feybot_paper.json";
+export const KRIPTO_URL = "https://raw.githubusercontent.com/mfeyavuz-byte/EAGLE-EYE-kripto-IQ/durum/panel.json";
 const P = v => (v == null || !isFinite(v) ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`), tl = v => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v)).toLocaleString("tr-TR")}₺`;
 const usd = v => `${v >= 0 ? "+" : "−"}$${Math.abs(Math.round(v)).toLocaleString("en-US")}`;
 const uclar = (g, f) => { const a = Object.entries(g).filter(([, x]) => x.n).map(([k, x]) => ({ k, n: x.n, v: f(x) })).sort((x, y) => y.v - x.v); return a.length ? [a[0], a.length > 1 ? a.at(-1) : null] : [null, null]; };
@@ -18,15 +19,23 @@ export function bistHafta(p, onceki, today) {
   const [iyi, kotu] = uclar(g, x => x.s), faiz = onceki?.faiz != null && p.intEarned >= onceki.faiz ? p.intEarned - onceki.faiz : null;
   return { getiri: a ? b.eq / a.eq - 1 : null, eq: b.eq, n, pl, faiz, iyi, kotu };
 }
-export function fmtHakem({ paper, paperWk, spy, a, b }) {
+export function kriptoHafta(p, today) {
+  const E = p?.defter?.kasa?.egri; if (!E?.length) return null;
+  const d0 = Date.parse(shiftDays(today, -7) + "T00:00:00Z"), a = [...E].reverse().find(x => x[0] <= d0) || E[0], b = E.at(-1);
+  const kap = (p?.defter?.kapali || []).filter(k => k.t1 > d0);
+  return { getiri: a?.[1] > 0 ? b[1] / a[1] - 1 : null, eq: b[1], n: kap.length, kaz: kap.filter(k => k.net > 0).length, rej: p?.rej?.durum || null };
+}
+export function fmtHakem({ paper, paperWk, spy, a, b, k = null }) {
   const L = ["", "⚖️ HAFTALIK HAKEM", `🇺🇸 Paper: hafta ${paper?.equity && paperWk?.eq ? P(paper.equity / paperWk.eq - 1) : "—"} · SPY ${P(spy)}${paper?.led ? ` · toplam gerçekleşen ${Object.entries({ hisse: "Hisse AL", m10: "Model 10", opsiyon: "opsiyon" }).filter(([k]) => paper.led[k]?.n).map(([k, l]) => `${l} ${usd(paper.led[k].pnl)}`).join(", ")}` : ""}`];
   if (a?.iyi) L.push(`   en iyi ${a.iyi.k} ${P(a.iyi.v)} (${a.iyi.n})${a.kotu ? ` · en kötü ${a.kotu.k} ${P(a.kotu.v)} (${a.kotu.n})` : ""}`);
   if (!b) L.push("🇹🇷 Eagle Trader: veri okunamadı");
   else { L.push(`🇹🇷 Eagle Trader: hafta ${P(b.getiri)} · kapanan ${b.n} işlem ${tl(b.pl)}${b.faiz != null ? ` · faiz ${tl(b.faiz)}` : ""}`);
     if (b.iyi) L.push(`   en iyi ${b.iyi.k} ${tl(b.iyi.v)} (${b.iyi.n})${b.kotu ? ` · en kötü ${b.kotu.k} ${tl(b.kotu.v)} (${b.kotu.n})` : ""}`); }
+  if (k) L.push(`🪙 kriptoIQ: hafta ${P(k.getiri)} · kasa $${Math.round(k.eq || 0)} · kapanan ${k.n} (${k.kaz} kârlı)${k.rej ? ` · ${k.rej}` : ""}`);
   return L.join("\n");
 }
 export const bistOku = async (f = fetch) => { try { const r = await f(`${BIST_URL}?t=${Date.now()}`, { signal: AbortSignal.timeout(15e3) }); return r.ok ? await r.json() : null; } catch { return null; } };
+export const kriptoOku = async (f = fetch) => { try { const r = await f(`${KRIPTO_URL}?t=${Date.now()}`, { signal: AbortSignal.timeout(15e3) }); return r.ok ? await r.json() : null; } catch { return null; } };
 
 // 🔧 BAKIM: kendiliğinden düzelmeyen eskimeler. Boş liste = mesaj yok. TAKVIM_SON: sitedeki NYSE_OFF listesinin son günü (testte eşitlik kilitli)
 export const BAKIM = { TAKVIM_SON: "2027-12-24", OLCUM_GUN: 10, ESLI_GUN: 7 };
