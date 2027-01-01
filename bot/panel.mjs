@@ -10,6 +10,7 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { seal, unseal, sealOn, statusOf, SEAL } from "./seal.mjs";
+import { istekEval, readIstek } from "./istek.mjs";
 
 export const PANEL_FEED = join(process.env.RUNNER_TEMP || tmpdir(), "eagle_panel_feed.jsonl");
 export const PANEL_FILE = "panel.json";
@@ -63,9 +64,11 @@ export function seedFeed(items, file = PANEL_FEED) {
 }
 
 export function buildSnapshot({ feed, internals = null, lead = null, karne = null, paused = [], open = [], recent = [], market = null, tape = null, health = null, push = null, now = Date.now() }) {
+  const hOut = health ? { ...Object.fromEntries(["run", "idx", "fast", "cmd"].filter(k => health[k]).map(k => [k, { ts: health[k].ts, ok: health[k].ok, ...(health[k].err ? { err: health[k].err } : {}) }])), ...(health.gh ? { gh: { w: health.gh.w, r: health.gh.r } } : {}) } : null;
+  const mOut = market && (hOut || push) && readIstek() ? { ...market, istek: istekEval(readIstek(), { ...market, ...(hOut ? { health: hOut } : {}), ...(push ? { push } : {}) }) } : market;
   return {
-    v: 1, ts: now, feed, recent, market, ...(tape?.length ? { tape } : {}),
-    ...(health ? { health: { ...Object.fromEntries(["run", "idx", "fast", "cmd"].filter(k => health[k]).map(k => [k, { ts: health[k].ts, ok: health[k].ok, ...(health[k].err ? { err: health[k].err } : {}) }])), ...(health.gh ? { gh: { w: health.gh.w, r: health.gh.r } } : {}) } } : {}),   // gh: GitHub bütçesi (12-11: süzgeçte düşüyordu)
+    v: 1, ts: now, feed, recent, market: mOut, ...(tape?.length ? { tape } : {}),
+    ...(hOut ? { health: hOut } : {}),   // gh: GitHub bütçesi (12-11: süzgeçte düşüyordu)
     ...(push ? { push } : {}),
     internals: internals ? { dt: internals.dt ?? null, mb: internals.mb ?? null, br: internals.br ?? null, up: internals.up ?? null, ts: internals.ts ?? null } : null,
     lead: lead?.rel ? { ts: lead.ts, spy: lead.spy, rel: lead.rel, ret: lead.ret } : null,

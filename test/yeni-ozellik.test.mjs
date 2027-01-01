@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { paperCloseLimit } from "../bot/optpaper.mjs";
 import { kriptoHafta, caprazKalpAtisi, fmtHakem } from "../bot/hakem.mjs";
-import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon, haftaSonuBtcKoprusu, volHedefCarpan, uzunRollOlcum, kaymaKaydet, kaymaKarne, kiyasKomut } from "../bot/yeni-ozellik.mjs";
+import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon, haftaSonuBtcKoprusu, volHedefCarpan, uzunRollOlcum, kaymaKaydet, kaymaKarne, kiyasKomut, limitGirisOlcum } from "../bot/yeni-ozellik.mjs";
 
 test("hakem 3. sütun: kriptoHafta, caprazKalpAtisi ve fmtHakem", () => {
   const t0 = Date.parse("2026-12-20T00:00:00Z"), t1 = Date.parse("2027-01-01T00:00:00Z");
@@ -25,6 +25,11 @@ test("haftaSonuBtcKoprusu, volHedefCarpan, uzunRollOlcum, kayma, kiyasKomut", ()
   const rA = Array.from({ length: 70 }, (_, i) => ({ close: 100 + i + Math.sin(i) }));
   const rB = Array.from({ length: 70 }, (_, i) => ({ close: 200 + i * 2 + Math.sin(i) * 2 }));
   assert.match(kiyasKomut("AAPL", "MSFT", rA, rB), /AAPL vs MSFT.*korelasyon/s);
+  const lg = limitGirisOlcum([
+    { bid: 2.0, ask: 2.2, sonraLow: 2.05, kovalaPx: 2.35, cikis: 2.6 },
+    { bid: 2.0, ask: 2.2, sonraLow: 2.25, kovalaPx: 2.30, cikis: 1.8 }
+  ]);
+  assert.equal(lg.dol, 1); assert.ok(lg.limitOrt > lg.kovalaOrt && lg.tasarrufBps > 0);
 });
 
 test("paperCloseLimit: limit dolarsa piyasa satışı atmaz; dolmazsa iptal + piyasa", async () => {

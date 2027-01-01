@@ -215,3 +215,28 @@ export function kiyasKomut(aSym, bSym, rowsA, rowsB, sigA = null, sigB = null) {
     `• 60g korelasyon: ${corr != null ? corr.toFixed(2) : "—"}`
   ].join("\n");
 }
+
+// 15) Uzun opsiyon pasif limit giriş (bid-mid) gölge ölçümü: kovalamadan girişin dolum ve getiriye etkisi (yalnız ALIM)
+export function limitGirisOlcum(kayitlar, { pay = 0.5, maksSpread = 0.15 } = {}) {
+  const L = (kayitlar || []).filter(x => x?.bid > 0 && x?.ask >= x.bid && x?.cikis > 0 && x?.kovalaPx > 0);
+  if (!L.length) return null;
+  let dol = 0, kovTop = 0, limTop = 0, tasarrufBps = 0;
+  for (const x of L) {
+    const mid = (x.bid + x.ask) / 2, sp = mid > 0 ? (x.ask - x.bid) / mid : 1;
+    const limPx = x.bid + (x.ask - x.bid) * pay;
+    const kovRet = x.cikis / x.kovalaPx - 1;
+    kovTop += kovRet;
+    const doldu = sp <= maksSpread && (x.sonraLow > 0 ? x.sonraLow <= limPx : x.kovalaPx <= limPx);
+    if (doldu) {
+      dol++;
+      limTop += x.cikis / limPx - 1;
+      tasarrufBps += ((x.kovalaPx - limPx) / x.kovalaPx) * 10000;
+    }
+  }
+  return {
+    n: L.length, dol, dolumOran: +(dol / L.length).toFixed(2),
+    kovalaOrt: +(kovTop / L.length).toFixed(4),
+    limitOrt: dol ? +(limTop / dol).toFixed(4) : null,
+    tasarrufBps: dol ? +(tasarrufBps / dol).toFixed(1) : null
+  };
+}

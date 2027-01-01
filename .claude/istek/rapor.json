@@ -1,5 +1,5 @@
 {
- "d": "2026-12-22",
+ "d": "2027-01-02",
  "items": [
   {
    "id": 1,
@@ -1689,7 +1689,7 @@
    "id": 106,
    "t": "2026-12-21",
    "ozet": "Paper: vadesi gelen opsiyon kapanıştan önce satılır, hisseye dönüşen lot satılır; Hacim opsiyonuna ayrı risk payı; canlı↔geçmiş eşli kıyas; güven puanı ölçümü; cihaz düşünce Telegram; tek kontrol komutu",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 6,
    "commits": [
     "55933a9"
@@ -1704,7 +1704,7 @@
    "id": 107,
    "t": "2026-12-21",
    "ozet": "Son build (ABD): Hacim önceliği + kanıtsız kaynak yalnız kayıtta, hızlı opsiyon çıkışı, Hisse AL freni, uç kazanç testi, stop kalitesi, haftalık hakem mesajı, Param Nerede kartı, bakım uyarısı + devir notu, undefined kontrat metni",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 4,
    "commits": [
     "893c6bd",
@@ -1720,10 +1720,10 @@
    "id": 108,
    "t": "2026-12-22",
    "ozet": "ABD 6 geliştirme: Hacim ayrı risk kapısı, sinyalden 1-3-5 dk sonraki gerçek alış fiyatı testi, riskin kaynağa göre dağılımı, Hacim ↔ Hacim ⚡ ayrı karşılaştırma, karar takvimi",
-   "durum": "acik",
+   "durum": "tamam",
    "kabul": 1,
    "commits": [
-    "bu"
+    "4719d90"
    ],
    "test": [
     "gelişim #108"
