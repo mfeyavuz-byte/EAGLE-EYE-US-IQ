@@ -32,7 +32,7 @@ import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState, CANLI_YAS_DK } from "./ai.mjs";
 import { GUVENLI, ESLESTI, maxYasKurali } from "./ai-koruma.mjs";   // 🛡 #96 kanıta dayalı AI koruması
 import { kararOzet, kararlar } from "./karartakvim.mjs";
-import { hesapKomut, gunlukEkle, gunlukKarne, sabahBrifing, kararButonlari, kararAksiyon } from "./yeni-ozellik.mjs";
+import { hesapKomut, gunlukEkle, gunlukKarne, sabahBrifing, kararButonlari, kararAksiyon, kiyasKomut, kaymaKarne } from "./yeni-ozellik.mjs";
 // AI yorumu için veri yaşı sınırı yalnız seans içinde tanımlı (dataHealth kuralı); dışında null → yorum gösterilmez
 const aiVeri = (st, ts) => ({ ts, maxYasMs: maxYasKurali({ seansAcik: isRegularHours(), sonKapanisMs: sonKapanis() }), bayat: st?.data?.problem || null });
 const aiGuvenli = () => `🧠 ${GUVENLI}${aiState.lastErr ? ` Neden: ${aiState.lastErr}` : ""}`;
@@ -734,6 +734,13 @@ export async function userCommand(st, cmd, args) {
   if (cmd === "/hesap") { const eq = readMarket().paper?.equity || 100000; await sendTG(hesapKomut(args.join(" "), eq)); return true; }
   if (cmd === "/gunluk") { const sub = args[0]?.toLowerCase(); await sendTG(sub === "ekle" ? gunlukEkle(st, args.slice(1).join(" "), nyDate()) : gunlukKarne(st)); return true; }
   if (cmd === "/brifing") { const M = readMarket(), r = M.reg?.off ? "savunma / dağıtım" : "normal", rk = M.paper?.risk ? `ES %${(M.paper.risk.es * 100).toFixed(1)}` : "—"; await sendTG(sabahBrifing({ rejim: r, acikRisk: rk, makro: [], kararlar: kararlar(st), ulke: "ABD" })); return true; }
+  if (cmd === "/kiyas" || cmd === "/kıyas") {
+    const a = (args[0] || "").toUpperCase(), b = (args[1] || "").toUpperCase();
+    if (!a || !b) { await sendTG("Kullanım: /kiyas AAPL MSFT"); return true; }
+    const [rA, rB] = await Promise.all([dailyCache.get(a) || fetchDaily(a).catch(() => []), dailyCache.get(b) || fetchDaily(b).catch(() => [])]);
+    await sendTG(kiyasKomut(a, b, rA, rB)); return true;
+  }
+  if (cmd === "/kayma") { await sendTG(kaymaKarne(st)); return true; }
   if (cmd === "/sifir") { const M = readMarket(); await sendTG(fmtZsKarne(M.zs?.split, zsLiveOf(M), M.zs?.fsplit)); return true; }
   if (cmd === "/haftaozet") { const pOf = s => dailyCache.get(s)?.at(-1)?.close ?? null, tr = tradeSummary(st.tradeBook || [], pOf); tr.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end > shiftDays(nyDate(), -7)).map(t => ({ ret: t.ret }));
     await sendTG(fmtWeekly({ aim: st.aim, perf: null, trades: tr, optk: optStats(st.optKarne || []), paper: null, paperWk: null, today: nyDate() })); return true; }

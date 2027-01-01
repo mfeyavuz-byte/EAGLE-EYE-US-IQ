@@ -12,7 +12,7 @@ import { ucTest, fmtUc } from "./uctest.mjs";
 import { yol, stopKalite, fmtStopK } from "./stopk.mjs";
 import { gecikmeOlc, gecOzet, fmtGec } from "./gecikme.mjs";
 import { kararlar, kararStep, kaynakCarpan, hacimKiyas } from "./karartakvim.mjs";
-import { abdHafta, bistHafta, bistOku, kriptoHafta, kriptoOku, fmtHakem, bakim, paraNerede } from "./hakem.mjs";
+import { abdHafta, bistHafta, bistOku, kriptoHafta, kriptoOku, caprazKalpAtisi, fmtHakem, bakim, paraNerede } from "./hakem.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW, emRecord, emSettle, emStats } from "./optwatch.mjs";
 import { hedgeStudy, fmtHedge, HG } from "./hedge.mjs";
 import { league } from "./league.mjs";
@@ -411,6 +411,12 @@ function weekExtra(st, M) {
 }
 // 🔧 #107 BAKIM: haftada bir (Pazartesi seansta), yalnız kendiliğinden düzelmeyen eskime varsa
 async function bakimStep(st, today, mins, wd, paperErr) {
+  if (!st.hbAt || Date.now() - st.hbAt > 216e5) {
+    st.hbAt = Date.now();
+    const [bp, kp] = await Promise.all([bistOku(), kriptoOku()]);
+    const kalp = caprazKalpAtisi([{ ad: "kriptoIQ", ts: kp?.t, maxSaat: 6 }, { ad: "bistIQ", ts: bp?.lastRunAt || (bp?.equityLog?.at(-1)?.d ? Date.parse(bp.equityLog.at(-1).d + "T15:00:00Z") : 0), maxSaat: 72 }], Date.now());
+    if (kalp.length) await sendTG(["💓 ÇAPRAZ KALP ATIŞI", ...kalp.map(x => "• " + x.metin)].join("\n"));
+  }
   if (wd !== "Mon" || mins < 600 || mins > 960 || st.bakimD === today) return;
   const L = bakim(st, today, { paperErr }); if (!L.length || await sendTG(["🔧 BAKIM GEREKİYOR", ...L.map(x => "• " + x)].join("\n"))) st.bakimD = today;
 }

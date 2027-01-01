@@ -36,16 +36,28 @@ export function fmtHakem({ paper, paperWk, spy, a, b, k = null }) {
 }
 export const bistOku = async (f = fetch) => { try { const r = await f(`${BIST_URL}?t=${Date.now()}`, { signal: AbortSignal.timeout(15e3) }); return r.ok ? await r.json() : null; } catch { return null; } };
 export const kriptoOku = async (f = fetch) => { try { const r = await f(`${KRIPTO_URL}?t=${Date.now()}`, { signal: AbortSignal.timeout(15e3) }); return r.ok ? await r.json() : null; } catch { return null; } };
+// 💓 Çapraz kalp atışı: diğer botlar sessizce durursa uyarı üretir
+export function caprazKalpAtisi(kaynaklar, now = Date.now(), maxSaat = 6) {
+  const uyar = [];
+  for (const k of kaynaklar || []) {
+    if (!k?.ad) continue;
+    if (!(k.ts > 0)) { uyar.push({ ad: k.ad, saat: null, metin: `${k.ad} verisi okunamadı` }); continue; }
+    const saat = (now - k.ts) / 36e5;
+    if (saat > (k.maxSaat || maxSaat)) uyar.push({ ad: k.ad, saat: +saat.toFixed(1), metin: `${k.ad} ${saat.toFixed(1)} saattir güncellenmedi` });
+  }
+  return uyar;
+}
 
 // 🔧 BAKIM: kendiliğinden düzelmeyen eskimeler. Boş liste = mesaj yok. TAKVIM_SON: sitedeki NYSE_OFF listesinin son günü (testte eşitlik kilitli)
 export const BAKIM = { TAKVIM_SON: "2027-12-24", OLCUM_GUN: 10, ESLI_GUN: 7 };
 const gun = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
-export function bakim(st, today, { env = process.env, paperErr = null } = {}) {
+export function bakim(st, today, { env = process.env, paperErr = null, kalp = [] } = {}) {
   const L = [];
   if (gun(today, BAKIM.TAKVIM_SON) < 45) L.push("NYSE tatil listesi bitiyor: sitedeki NYSE_OFF'a yeni yılın günleri eklenmeli");
   if (st.vkBf?.d && gun(st.vkBf.d, today) > BAKIM.OLCUM_GUN) L.push(`Geçmiş ölçümü ${Math.round(gun(st.vkBf.d, today))} gündür yenilenmedi (Tutuş testi iş akışı)`);
   if (st.esli?.d && gun(st.esli.d, today) > BAKIM.ESLI_GUN) L.push("Hisse AL canlı ↔ geçmiş kıyası güncellenmiyor");
   if (paperErr) L.push(`Paper hesabı okunamıyor: ${String(paperErr).slice(0, 80)}`);
+  for (const u of kalp || []) if (u?.metin) L.push(u.metin);
   const ek = ["PANEL_KEY", "FINNHUB_KEY"].filter(k => !env[k]); if (ek.length) L.push(`Eksik anahtar (GitHub Secrets): ${ek.join(", ")}`);
   return L;
 }

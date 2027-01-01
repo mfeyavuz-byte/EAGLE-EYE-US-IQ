@@ -393,7 +393,11 @@ function render(p) {
     (p.audit ? `<div class="row" style="grid-template-columns:1fr auto auto"><span>Sayı denetimi</span><span class="kv">${p.audit.length ? esc(p.audit.slice(0, 3).join(" · ")) : "temiz"}</span><span class="${p.audit.length ? "P" : "C"}">${p.audit.length ? "⚠️" : "✅"}</span></div>` : "") +
     (MK.istek?.n ? `<div class="row" style="grid-template-columns:1fr auto auto"><span>İstek uyumu <i class="kv">kabul ölçütü + commit + test + canlı alan</i></span><span class="kv">${MK.istek.ok}/${MK.istek.n} · %${Math.round(MK.istek.puan * 100)}</span><span class="${MK.istek.eksik.length ? "P" : "C"}">${MK.istek.eksik.length ? "⚠️" : "✅"}</span></div>` +
       [...MK.istek.eksik.slice(0, 5).map(x => `⚠ #${x.id} ${esc(x.ozet)} — eksik: ${esc(x.eksik.join(", "))}`), ...MK.istek.acik.slice(0, 5).map(x => `⏳ #${x.id} ${esc(x.ozet)}`), ...(MK.istek.bekle || []).slice(0, 3).map(x => `👤 #${x.id} ${esc(x.ozet)} (senin adımın)`)].map(l => `<div class="t" style="margin:2px 0 0"><span>${l}</span></div>`).join("") : "") +
-    `<div class="t" style="margin:6px 0 0"><span>Bot sürümü ${esc(MK.ver?.sha || "—")} · site ${SITE_V}</span></div></div>`;
+    `<div class="t" style="margin:6px 0 0"><span>Bot sürümü ${esc(MK.ver?.sha || "—")} · site ${SITE_V}</span></div></div>` +
+    `<h2>🌐 3 Bot Komuta Özeti</h2><div class="card" id="cmd3">` +
+    `<div class="row" style="grid-template-columns:1fr auto"><span>🇺🇸 US IQ</span><span class="kv">${MK.paper?.equity ? "$" + Math.round(MK.paper.equity).toLocaleString("en-US") + " · " + (MK.paper.pos?.length || 0) + " poz · " : ""}${ago(p.ts)}</span></div>` +
+    `<div class="row" style="grid-template-columns:1fr auto"><span>🇹🇷 bistIQ</span><span class="kv" id="cmd3-bist"><a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-bistIQ/bot.html" target="_blank" rel="noopener">Panel →</a></span></div>` +
+    `<div class="row" style="grid-template-columns:1fr auto"><span>🪙 kriptoIQ</span><span class="kv" id="cmd3-kr"><a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/" target="_blank" rel="noopener">Panel →</a></span></div></div>`;
   const LG = MK.league, lgRow = (x, f) => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">${esc(x.src)}</span><span class="kv">${x.n} · kazanan %${Math.round(x.win * 100)}</span><span class="${sg(x.avg)}">${f(x.avg)}</span></div>`;
   const fR = x => `${x >= 0 ? "+" : ""}${(+x).toFixed(2)}R`, LC = ["#387744", "#0a3161", "#b7791f", "#7b4fa0", "#d54d4d"];
   const leagueHtml = `<h2>🏆 Strateji ligi (son 90 gün)</h2>` + (LG && (LG.stock.length || LG.opt.length || LG.r.length) ? `<div class="card">` +
@@ -558,6 +562,8 @@ function renderPort(MK) {
         (t.open.length ? t.open.map(x => `<div class="row"><span class="sym ${x.dir === "P" ? "P" : ""}">${symA(x.sym)}${x.dir === "P" ? " ↓" : ""}</span><span class="kv">${esc(x.src)} · ${esc(x.d)} · giriş ${(+x.entry).toFixed(2)}${x.target ? ` · hedef ${x.target}` : ""}${x.stop ? ` · stop ${x.stop}` : ""}</span><span class="${sg(x.ret)}">${pct(x.ret)}</span></div>`).join("") : `<div class="empty">Açık işlem yok.</div>`) +
         (t.last.length ? `<div class="t" style="margin:8px 0 0"><span>Son kapananlar: ${t.last.map(x => `${esc(x.sym)} ${x.res === "HEDEF" ? "🎯" : x.res === "STOP" ? "🛑" : "⏱️"} ${pct(x.ret)}`).join(" · ")}</span></div>` : "") + `</div>`; }).join("") +
     ((T.curve || []).length ? eqBox("tr", "Getiri eğrisi · her işleme 1.000$, 10.000$ hesap") : "") +
+    `<details class="fold" style="margin:10px 0"><summary><h2>📐 Pozisyon boyutu &amp; R:R hesaplayıcı</h2></summary><div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px"><label class="kv">Kasa ($)<input id="us-pk" value="${Math.round(MK.paper?.equity || 100000)}" inputmode="decimal" style="width:100%"></label><label class="kv">Risk %<input id="us-pr" value="1" inputmode="decimal" style="width:100%"></label><label class="kv">Giriş ($)<input id="us-pg" placeholder="140" inputmode="decimal" style="width:100%"></label><label class="kv">Stop ($)<input id="us-ps" placeholder="132" inputmode="decimal" style="width:100%"></label></div><div id="us-po" class="t" style="margin-top:8px"></div></div></details>` +
+    `<button type="button" class="calc" id="us-csv" style="margin-bottom:8px">⬇ Trade &amp; Paper CSV indir</button>` +
     `<p class="note">Son 90 gün · "1R'de yarı çıkış": fiyat stop mesafesi kadar kâra geçince yarısını kapatıp stopu girişe çekme kuralının ölçülen sonucu · Telegram: /trade</p>`;
   if ((T.curve || []).length) { const t0 = Date.parse(T.curve[0][0] + "T21:00:00Z") - 864e5;
     drawEq("tr", [{ t: t0, c: 1e4 }, ...T.curve.map(z => ({ t: Date.parse(z[0] + "T21:00:00Z"), c: 1e4 + z[1] * 1e3 }))], {}); }
@@ -1341,7 +1347,37 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v108";
+const SITE_V = "v109";
+document.addEventListener("input", e => {
+  if (!/^us-p[krgs]$/.test(e.target?.id || "")) return;
+  const k = +String($("#us-pk")?.value || "").replace(",", "."), r = +String($("#us-pr")?.value || "").replace(",", "."), g = +String($("#us-pg")?.value || "").replace(",", "."), s = +String($("#us-ps")?.value || "").replace(",", "."), o = $("#us-po");
+  if (!o) return;
+  if (!(k > 0 && r > 0 && g > 0 && s > 0 && s < g)) { o.textContent = "Kasa, risk %, giriş ve stop (< giriş) gir."; return; }
+  const ru = k * (r / 100), df = g - s, qty = Math.floor(ru / df), tut = qty * g;
+  o.innerHTML = `<span><b>${qty} adet</b> · $${Math.round(tut).toLocaleString("en-US")} (%${(tut / k * 100).toFixed(1)}) · risk $${Math.round(ru).toLocaleString("en-US")} · 2R <b>$${(g + 2 * df).toFixed(2)}</b> · 3R <b>$${(g + 3 * df).toFixed(2)}</b></span>`;
+});
+document.addEventListener("click", e => {
+  if (e.target?.id !== "us-csv") return;
+  const T = last?.market?.trades || {}, rows = [];
+  for (const k of ["intra", "d3", "w", "m", "q"]) for (const x of (T[k]?.last || [])) rows.push([k, x.sym || "", x.res || "", x.ret != null ? (x.ret * 100).toFixed(2) + "%" : ""]);
+  for (const x of (last?.market?.paper?.pos || [])) rows.push(["paper_acik", x.sym || "", "ACIK", x.plp != null ? (x.plp * 100).toFixed(2) + "%" : ""]);
+  if (!rows.length) return;
+  const csv = "\uFEFF" + [["Kaynak", "Sembol", "Sonuc", "Getiri"], ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const u = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), a = document.createElement("a"); a.href = u; a.download = "usiq_karne.csv"; a.click(); URL.revokeObjectURL(u);
+});
+setTimeout(() => {
+  const m = Math.floor(Date.now() / 3e5);
+  fetch("https://gist.githubusercontent.com/mfeyavuz-byte/1ed22561b2f2803380f3dfb99cda53e7/raw/feybot_paper.json?t=" + m).then(r => r.ok ? r.json() : null).then(b => {
+    const el = $("#cmd3-bist"); if (!el || !b) return;
+    const eq = b.equityLog?.at(-1)?.eq, pn = Object.keys(b.pos || {}).length, fn = Object.keys(b.fpos || {}).length;
+    el.innerHTML = `${eq ? Math.round(eq).toLocaleString("tr-TR") + "₺ · " : ""}${pn} hisse · ${fn} VİOP · <a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-bistIQ/bot.html" target="_blank" rel="noopener">Aç →</a>`;
+  }).catch(() => {});
+  fetch("https://raw.githubusercontent.com/mfeyavuz-byte/EAGLE-EYE-kripto-IQ/durum/panel.json?t=" + m).then(r => r.ok ? r.json() : null).then(k => {
+    const el = $("#cmd3-kr"); if (!el || !k) return;
+    const eq = k.defter?.kasa?.egri?.at(-1)?.[1], ac = k.defter?.acik?.length || 0, rj = k.rej?.durum || "—";
+    el.innerHTML = `${eq ? "$" + Math.round(eq) + " · " : ""}${ac} açık · ${esc(rj)} · <a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/" target="_blank" rel="noopener">Aç →</a>`;
+  }).catch(() => {});
+}, 1500);
 try { localStorage.removeItem("theme"); } catch {}
 // Alt bölümler (Tara/Sinyaller · Model/Trade/Paper)
 const segTo = (g, v) => { const box = document.querySelector(`.seg[data-g="${g}"]`); if (!box || !document.getElementById(v)) return;

@@ -135,3 +135,83 @@ export function kararAksiyon(st, args, list, today = new Date().toISOString().sl
   st.kararDurum = { ...(st.kararDurum || {}), [id]: { durum: act.toLowerCase(), d: today } };
   return `${act.toLowerCase() === "onayla" ? "✅ Onay kaydedildi" : "⏸ Beklemeye alındı"}: ${k.ad} (${today})`;
 }
+
+// 10) Hafta sonu BTC 48s şok köprüsü (gölge: Pazartesi açılış risk-off baskısı)
+export function haftaSonuBtcKoprusu(btcRows, esik = -0.06) {
+  const c = (btcRows || []).filter(x => (x?.close ?? x?.c) > 0).map(x => x.close ?? x.c);
+  if (c.length < 3) return null;
+  const chg = c.at(-1) / c.at(-3) - 1;
+  return { sok: chg <= esik, degisimPct: +(chg * 100).toFixed(2), metin: chg <= esik ? `⚠️ Hafta sonu BTC şoku (${(chg * 100).toFixed(1)}%) · açılışta temkin (bilgi)` : null };
+}
+
+// 11) Volatilite hedefli pozisyon çarpanı (gölge/ölçüm: 20g gerçekleşen portföy oynaklığı)
+export function volHedefCarpan(eqLog, hedefVol = 0.16, win = 20) {
+  const eq = (eqLog || []).map(x => +(x?.eq ?? x?.[1] ?? x)).filter(v => v > 0);
+  if (eq.length < win + 1) return { carpan: 1, gercekVol: null };
+  const sl = eq.slice(-(win + 1)), r = [];
+  for (let i = 1; i < sl.length; i++) r.push(Math.log(sl[i] / sl[i - 1]));
+  const m = r.reduce((s, v) => s + v, 0) / r.length;
+  const v = Math.sqrt(r.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, r.length - 1)) * Math.sqrt(252);
+  if (!(v > 0)) return { carpan: 1, gercekVol: 0 };
+  return { carpan: +Math.min(1, Math.max(0.35, hedefVol / v)).toFixed(2), gercekVol: +(v * 100).toFixed(1) };
+}
+
+// 12) Uzun opsiyon roll / kısmi kâr ölçümü (yalnız LONG CALL / LONG PUT — opsiyon satışı/yazma YOK)
+export function uzunRollOlcum(yol, { karEsik = 0.5, deltaEsik = 0.75, rollMaliyet = 0.03 } = {}) {
+  if (!Array.isArray(yol) || yol.length < 2) return null;
+  const p0 = +yol[0]?.px || 0; if (!(p0 > 0)) return null;
+  const tutRet = (+yol.at(-1).px / p0) - 1;
+  let kilit = 0, acik = 1, rollSay = 0, baz = p0;
+  for (let i = 1; i < yol.length; i++) {
+    const px = +yol[i]?.px || 0, dlt = Math.abs(+yol[i]?.delta || 0);
+    if (!(px > 0)) continue;
+    const r = px / baz - 1;
+    if (rollSay === 0 && (r >= karEsik || dlt >= deltaEsik)) {
+      kilit += 0.5 * (px / baz) * (1 - rollMaliyet);
+      acik = 0.5 * (1 - rollMaliyet);
+      baz = px; rollSay++;
+    }
+  }
+  const son = (+yol.at(-1).px / baz) * acik;
+  const rollRet = (kilit + son) - 1;
+  return { rollSay, tutRet: +tutRet.toFixed(4), rollRet: +rollRet.toFixed(4), fark: +(rollRet - tutRet).toFixed(4) };
+}
+
+// 13) Gerçek kayma (slippage) defteri (bps; pozitif = aleyhte kayma)
+export function kaymaKaydet(st, { sym, sinyalPx, dolumPx, yon = 1, tarih = new Date().toISOString().slice(0, 10) } = {}) {
+  if (!st || !sym || !(sinyalPx > 0) || !(dolumPx > 0)) return null;
+  const bps = +((((dolumPx - sinyalPx) / sinyalPx) * (yon < 0 ? -1 : 1)) * 10000).toFixed(1);
+  st.kayma = [...(st.kayma || []), { d: tarih, sym, bps }].slice(-400);
+  return { d: tarih, sym, bps };
+}
+export function kaymaKarne(st, obj = false) {
+  const L = st?.kayma || [];
+  if (!L.length) return obj ? null : "📉 Kayma defteri boş (henüz kaydedilmiş dolum yok).";
+  const ort = L.reduce((s, x) => s + x.bps, 0) / L.length;
+  const son = L.slice(-30), ort30 = son.reduce((s, x) => s + x.bps, 0) / son.length;
+  const kotu = [...L].sort((a, b) => b.bps - a.bps)[0];
+  if (obj) return { n: L.length, ort: +ort.toFixed(1), ort30: +ort30.toFixed(1) };
+  return `📉 KAYMA KARNESİ (${L.length} işlem)\nOrt. kayma: ${ort >= 0 ? "+" : ""}${ort.toFixed(1)} bps · son ${son.length}: ${ort30 >= 0 ? "+" : ""}${ort30.toFixed(1)} bps\nEn yüksek kayma: ${kotu.sym} ${kotu.bps >= 0 ? "+" : ""}${kotu.bps} bps (${kotu.d})`;
+}
+
+// 14) /kiyas SYM1 SYM2 — iki hissenin 1A/3A getiri, oynaklık ve korelasyon kıyası
+export function kiyasKomut(aSym, bSym, rowsA, rowsB, sigA = null, sigB = null) {
+  const rA = retsOf(rowsA, 60), rB = retsOf(rowsB, 60);
+  if (rA.length < 15 || rB.length < 15) return `Kıyas için yeterli veri yok: ${aSym} / ${bSym}`;
+  const stat = (rows, r) => {
+    const c = rows.filter(x => x?.close > 0).map(x => x.close);
+    const g1 = c.length > 21 ? (c.at(-1) / c.at(-22) - 1) * 100 : null;
+    const g3 = c.length > 63 ? (c.at(-1) / c.at(-64) - 1) * 100 : null;
+    const m = r.reduce((s, v) => s + v, 0) / r.length;
+    const vol = Math.sqrt(r.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, r.length - 1)) * Math.sqrt(252) * 100;
+    return { son: c.at(-1), g1, g3, vol };
+  };
+  const A = stat(rowsA, rA), B = stat(rowsB, rB), corr = pearson(rA, rB);
+  const f = v => v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+  return [
+    `⚖️ KIYAS · ${aSym} vs ${bSym}`,
+    `• ${aSym}: $${A.son.toFixed(2)} · 1A ${f(A.g1)} · 3A ${f(A.g3)} · oynaklık %${A.vol.toFixed(0)}${sigA?.signal ? ` · ${sigA.signal}` : ""}`,
+    `• ${bSym}: $${B.son.toFixed(2)} · 1A ${f(B.g1)} · 3A ${f(B.g3)} · oynaklık %${B.vol.toFixed(0)}${sigB?.signal ? ` · ${sigB.signal}` : ""}`,
+    `• 60g korelasyon: ${corr != null ? corr.toFixed(2) : "—"}`
+  ].join("\n");
+}

@@ -1,14 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { paperCloseLimit } from "../bot/optpaper.mjs";
-import { kriptoHafta, fmtHakem } from "../bot/hakem.mjs";
-import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon } from "../bot/yeni-ozellik.mjs";
+import { kriptoHafta, caprazKalpAtisi, fmtHakem } from "../bot/hakem.mjs";
+import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon, haftaSonuBtcKoprusu, volHedefCarpan, uzunRollOlcum, kaymaKaydet, kaymaKarne, kiyasKomut } from "../bot/yeni-ozellik.mjs";
 
-test("hakem 3. sütun: kriptoHafta ve fmtHakem", () => {
+test("hakem 3. sütun: kriptoHafta, caprazKalpAtisi ve fmtHakem", () => {
   const t0 = Date.parse("2026-12-20T00:00:00Z"), t1 = Date.parse("2027-01-01T00:00:00Z");
   const k = kriptoHafta({ defter: { kasa: { egri: [[t0, 10000], [t1, 10400]] }, kapali: [{ t1: t1 - 36e5, net: 0.02 }] }, rej: { durum: "RİSK AÇIK" } }, "2027-01-01");
   assert.equal(k.n, 1); assert.equal(k.kaz, 1); assert.ok(k.getiri > 0.03);
   assert.match(fmtHakem({ paper: null, paperWk: null, spy: 0.01, a: null, b: null, k }), /kriptoIQ: hafta \+%4\.0/);
+  assert.equal(caprazKalpAtisi([{ ad: "kriptoIQ", ts: t1 - 8 * 36e5 }], t1, 6).length, 1);
+  assert.equal(caprazKalpAtisi([{ ad: "kriptoIQ", ts: t1 - 2 * 36e5 }], t1, 6).length, 0);
+});
+
+test("haftaSonuBtcKoprusu, volHedefCarpan, uzunRollOlcum, kayma, kiyasKomut", () => {
+  assert.equal(haftaSonuBtcKoprusu([{ close: 100000 }, { close: 95000 }, { close: 92000 }]).sok, true);
+  const eqH = Array.from({ length: 25 }, (_, i) => ({ eq: 100000 * (i % 2 ? 1.04 : 0.96) }));
+  assert.ok(volHedefCarpan(eqH, 0.16, 20).carpan < 1);
+  const roll = uzunRollOlcum([{ px: 2.0, delta: 0.45 }, { px: 3.5, delta: 0.78 }, { px: 1.5, delta: 0.3 }]);
+  assert.equal(roll.rollSay, 1); assert.ok(roll.rollRet > roll.tutRet);
+  const st = {};
+  assert.equal(kaymaKaydet(st, { sym: "NVDA", sinyalPx: 100, dolumPx: 100.15, tarih: "2027-01-01" }).bps, 15);
+  assert.match(kaymaKarne(st), /\+15\.0 bps/);
+  const rA = Array.from({ length: 70 }, (_, i) => ({ close: 100 + i + Math.sin(i) }));
+  const rB = Array.from({ length: 70 }, (_, i) => ({ close: 200 + i * 2 + Math.sin(i) * 2 }));
+  assert.match(kiyasKomut("AAPL", "MSFT", rA, rB), /AAPL vs MSFT.*korelasyon/s);
 });
 
 test("paperCloseLimit: limit dolarsa piyasa satışı atmaz; dolmazsa iptal + piyasa", async () => {
