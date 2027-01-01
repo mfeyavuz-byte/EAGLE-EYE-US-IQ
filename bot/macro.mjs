@@ -58,6 +58,13 @@ export function fmtMacroDay(ev, dateIso) {
   if (!today.length) return null;
   return `📅 Bugün veri: ${today.map(e => `${hm(e.ts)} NY ${e.title}`).join(" · ")} — o saatlerde dikkat`;
 }
+export function fmtMacroTomorrow(ev, todayIso) {
+  const t = new Date(todayIso + "T12:00:00Z");
+  do { t.setUTCDate(t.getUTCDate() + 1); } while (t.getUTCDay() === 0 || t.getUTCDay() === 6);
+  const nextIso = t.toISOString().slice(0, 10), next = eventsOn(ev, nextIso);
+  if (!next.length) return null;
+  return `📅 Yarın kritik veri (${nextIso.slice(8, 10)}.${nextIso.slice(5, 7)}): ${next.map(e => `${hm(e.ts)} NY ${e.title}`).join(" · ")} — pozisyon/vade riskini gözden geçir`;
+}
 export function fmtNear(e, now = Date.now()) {
   if (!e) return null;
   const d = Math.round((e.ts - now) / 60e3);

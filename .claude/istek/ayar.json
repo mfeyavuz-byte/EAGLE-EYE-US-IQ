@@ -1,0 +1,48 @@
+{
+  "_not": "İstek zinciri repoya özgü ayar (ortak tools/istek.mjs + tools/istek-lib.mjs). Hassas bölgeler yalnız sözü o bölgeyi anan --hassas istekle değişir.",
+  "gist": "https://gist.githubusercontent.com/mfeyavuz-byte/d6f0a5c8a47c8e58d3f22b45312c82c0/raw/",
+  "isListesi": ".claude/skills/oneri/ISTEKLER.md",
+  "testKaynak": [
+    "test/*.test.mjs",
+    "tools/check.mjs"
+  ],
+  "testKomut": "npm test",
+  "serbest": [
+    "PROJECT.md",
+    ".claude/istek/",
+    "panel/sw.js",
+    "panel/version.json"
+  ],
+  "hassas": {
+    "canlı akış": {
+      "dosya": [
+        "bot/kural.mjs",
+        ".github/workflows/scan.yml",
+        "bot/gate.mjs"
+      ],
+      "soz": "kural|canlı|canlıya|aç|kapat|scan.yml|kapı|seans"
+    },
+    "sırlar": {
+      "dosya": [],
+      "satir": "secrets\\.[A-Z_]+|GIST_TOKEN|TG_TOKEN|TELEGRAM_TOKEN|PANEL_KEY|VAPID_PRIV|BEGIN [A-Z ]*PRIVATE KEY",
+      "soz": "sır|secret|anahtar|token|şifre"
+    },
+    "iş akışı izinleri": {
+      "dosya": [],
+      "satir": "^[+-]?\\s*permissions:|contents:\\s*write|actions:\\s*write|pull_request_target|workflow_run:",
+      "soz": "iş akışı|workflow|izin|actions"
+    },
+    "kilitler": {
+      "dosya": [
+        ".claude/hooks/kilit.mjs",
+        ".claude/hooks/dis-kod.mjs",
+        ".claude/settings.json",
+        ".claude/istek/ayar.json",
+        "tools/istek.mjs",
+        "tools/istek-lib.mjs"
+      ],
+      "soz": "kilit|kilid"
+    }
+  },
+  "hassasHaric": []
+}

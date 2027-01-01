@@ -12,7 +12,7 @@ export async function gecikmeOlc(book, { bars, now = Date.now(), today }) {
     for (const o of L) { const b = (r[o.occ] || []).find(x => x.d === o.d); if (b?.c > 0) { o.gd = { c: b.c, h: b.h, l: b.l }; n++; } else o.gdT = (o.gdT || 0) + 1; } }
   const G = dk.reduce((m, o) => ((m[o.d] ||= []).push(o), m), {});
   for (const L0 of Object.values(G)) for (const L of dilim(L0, 100)) { const t = L.map(o => o.ts), r = await bars([...new Set(L.map(o => o.occ))], new Date(Math.min(...t)).toISOString(), new Date(Math.max(...t) + 11 * 60e3).toISOString(), "1Min"); if (!r) continue;
-    for (const o of L) { const g = Object.fromEntries(GEC.K.map(k => [k, dkFiyat(r[o.occ], o.ts, k)])); if (Object.values(g).some(Boolean)) { o.gk = g; n++; } else o.gkT = (o.gkT || 0) + 1; } }
+    for (const o of L) { const g = Object.fromEntries(GEC.K.map(k => [k, dkFiyat(r[o.occ], o.ts, k)])), lows = (r[o.occ] || []).filter(x => x.t >= o.ts && x.t <= o.ts + 10 * 60e3 && x.l > 0).map(x => x.l); if (Object.values(g).some(Boolean)) { o.gk = g; if (lows.length) o.gl = Math.min(...lows); n++; } else o.gkT = (o.gkT || 0) + 1; } }
   return n;
 }
 export function gecOzet(book) {

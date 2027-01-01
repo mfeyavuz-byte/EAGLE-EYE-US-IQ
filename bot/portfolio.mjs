@@ -11,6 +11,7 @@ import { izleYaz, cikisIsle } from "./optcikis.mjs";
 import { ucTest, fmtUc } from "./uctest.mjs";
 import { yol, stopKalite, fmtStopK } from "./stopk.mjs";
 import { gecikmeOlc, gecOzet, fmtGec } from "./gecikme.mjs";
+import { hacimLimitOzet, fmtLimitOzet, hacimKirilim } from "./yeni-ozellik.mjs";
 import { kararlar, kararStep, kaynakCarpan, hacimKiyas } from "./karartakvim.mjs";
 import { abdHafta, bistHafta, bistOku, kriptoHafta, kriptoOku, caprazKalpAtisi, fmtHakem, bakim, paraNerede } from "./hakem.mjs";
 import { watchIdeas, tpStudy, earnWeek, fmtEarnWeek, OW, emRecord, emSettle, emStats } from "./optwatch.mjs";
@@ -314,7 +315,7 @@ export async function portfolioStep(st, today, mins, all, wd, ideaBooks, UNI, op
   writeMarket({ ver: VER(), istek: istekEval(readIstek(), M0), league: league({ tradeBook: st.tradeBook, optKarne: st.optKarne, fast: ideaBooks.fast?.ideas || [], morning: st.morning?.book || [] }),
     aim: st.aim ? { ...st.aim, perf, hist: (st.aimHist || []).slice(-26), eq: (st.aimEq || []).slice(-800), ...(aimPaper ? { paper: aimPaper } : {}) } : null,
     trades: tradeSummary(st.tradeBook || [], priceOf), optk: ok, reg: st.reg ? { off: st.reg.off, vix: st.reg.vix } : null,
-    esli: st.esli || null, fren: hisseFren(st.esli), hpay: kaynakCarpan(st.paperR?.hisse), gec: gecOzet(st.optKarne), kiyas: hacimKiyas(st.optKarne), karar: kararlar(st).map(({ id, ...k }) => ({ ...k, d: st.kararS?.[id] || null })), stopk: st.stopK || null, calib: { lv: confCalib(st.tradeBook || []), bf: st.vkBf?.calib || null }, elen: elenSum(st.elen || []),
+    esli: st.esli || null, fren: hisseFren(st.esli), hpay: kaynakCarpan(st.paperR?.hisse), gec: gecOzet(st.optKarne), lim: hacimLimitOzet(st.optKarne), hkr: hacimKirilim(st.optKarne, ideaBooks?.fast?.ideas || []), kiyas: hacimKiyas(st.optKarne), karar: kararlar(st).map(({ id, ...k }) => ({ ...k, d: st.kararS?.[id] || null })), stopk: st.stopK || null, calib: { lv: confCalib(st.tradeBook || []), bf: st.vkBf?.calib || null }, elen: elenSum(st.elen || []),
     opts: withMarks(optBest({ fast: ideaBooks.fast?.ideas || [], exits: ideaBooks.fast?.exits || {}, morning: st.morning?.book || [], ideas: st.optIdeas || [],
       learn: ok.src, secOf: s => UNI.meta?.[s]?.sec || null, off, zs: { ctx: { ...zsCtx(M0, mins), decay }, live: zsLiveSet } }, Date.now(), today), mk), zs: zsPub, vk: vkPub,
     ...(st.earnW ? { earnw: st.earnW } : {}),
@@ -352,7 +353,7 @@ async function optionsLive(st, today, mins) {
       st.ofIngest = of.ts;
       for (const x of of.rows) {
         const fk = flowKind({ dte: Math.round((Date.parse(x.exp) - Date.parse(today)) / 864e5), K: x.K, S: x.px, vol: x.vol }), z = zsTags({ sym: x.sym, dir: x.dir, hz: "short", exp: x.exp, d0: today, fk, sp: x.spr ?? null }, zsCtx(readMarket()));
-        if (x.iv > 0 && !x.wide && addOpt((st.optKarne ||= []), { src: x.newPos ? "Hacim ⚡" : "Hacim", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: x.K, exp: x.exp, prem: x.prem, iv: x.iv, occ: x.occ, target: x.target, stop: x.stop, zs: z, sp: x.spr ?? null })) {
+        if (x.iv > 0 && !x.wide && addOpt((st.optKarne ||= []), { src: x.newPos ? "Hacim ⚡" : "Hacim", hz: "short", sym: x.sym, dir: x.dir, d: today, S: x.px, K: x.K, exp: x.exp, prem: x.prem, iv: x.iv, occ: x.occ, target: x.target, stop: x.stop, zs: z, sp: x.spr ?? null, bid: x.bid ?? null, ask: x.ask ?? null, mid: x.mid ?? null })) {
           const e = st.optKarne.at(-1); e.ts = of.ts;                                        // 💵 #104: karnenin en iyi kaynağı paper'da hiç alınmıyordu (yalnız oi() yolu alıyordu) → günde HACIM_PAPER adede kadar
           if (hacimPaperOk(st.optKarne, e, today) && optPaperEnabled()) { const r = await paperBuy(e.occ, e.prem, `hc-${e.sym}-${e.dir}-${today}`, null, { pay: hacimKalan(st.optKarne, st.paperEq) }).catch(() => null); if (r?.qty) { e.pq = r.qty; e.pid = r.id; } }
         }
@@ -427,7 +428,7 @@ async function weeklySummary(st, today, mins, wd, priceOf, spyNow, paper) {
   const trades = tradeSummary(st.tradeBook || [], priceOf);
   trades.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end && t.end > shiftDays(today, -7)).map(t => ({ ret: t.ret }));
   const [bp, kp] = await Promise.all([bistOku(), kriptoOku()]), spyD = (dailyCache.get("SPY") || await fetchDaily("SPY").catch(() => [])).filter(b => b.close > 0), spy = spyD.length > 5 ? spyD.at(-1).close / spyD.at(-6).close - 1 : null;
-  const hk = fmtHakem({ paper, paperWk: st.paperWk, spy, a: abdHafta(st, today), b: bistHafta(bp, st.hakem, today), k: kriptoHafta(kp, today) }), olc = [fmtUc(ucTest(st.optKarne || [])), fmtGec(gecOzet(st.optKarne)), fmtStopK(st.stopK)].filter(Boolean);
+  const hk = fmtHakem({ paper, paperWk: st.paperWk, spy, a: abdHafta(st, today), b: bistHafta(bp, st.hakem, today), k: kriptoHafta(kp, today) }), olc = [fmtUc(ucTest(st.optKarne || [])), fmtGec(gecOzet(st.optKarne)), fmtLimitOzet(hacimLimitOzet(st.optKarne)), fmtStopK(st.stopK)].filter(Boolean);
   if (bp?.intEarned != null) st.hakem = { d: today, faiz: bp.intEarned };
   await sendTG(fmtWeekly({ aim: st.aim, perf: st.aim ? aimPerf(st.aim, priceOf, spyNow) : null, trades, optk: optStats(st.optKarne || []), paper, paperWk: st.paperWk, today }) + weekExtra(st, readMarket()) + "\n" + hk + (olc.length ? "\n" + olc.join("\n") : ""), { panel: "haftaozet" });
 }

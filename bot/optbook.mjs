@@ -37,7 +37,7 @@ export function addOpt(book, o) {
   if (!o?.sym || !(o.K > 0) || !(o.prem > 0) || !(o.iv > 0) || !o.exp || !OB.HOLD[o.hz]) return false;
   if (book.some(b => b.sym === o.sym && b.hz === o.hz && b.dir === o.dir && b.src === (o.src || "?") && !b.res)) return false;
   book.push({ src: o.src || "?", hz: o.hz, sym: o.sym, dir: o.dir === "P" ? "P" : "C", d: o.d, S: o.S, K: o.K, exp: o.exp, prem: o.prem, iv: o.iv,
-    target: o.target ?? null, stop: o.stop ?? null, occ: o.occ ?? null, ivr: o.ivr ?? null, ivhv: o.ivhv ?? null, ...(o.zs?.length ? { zs: o.zs } : {}), ...(o.sp != null ? { sp: o.sp } : {}), ...(o.mid > 0 ? { mid: o.mid } : {}), ...(o.shadow ? { shadow: true } : {}), res: null });
+    target: o.target ?? null, stop: o.stop ?? null, occ: o.occ ?? null, ivr: o.ivr ?? null, ivhv: o.ivhv ?? null, ...(o.zs?.length ? { zs: o.zs } : {}), ...(o.sp != null ? { sp: o.sp } : {}), ...(o.bid > 0 ? { bid: o.bid } : {}), ...(o.ask > 0 ? { ask: o.ask } : {}), ...(o.mid > 0 ? { mid: o.mid } : {}), ...(o.shadow ? { shadow: true } : {}), res: null });
   if (book.length > OB.MAX) book.splice(0, book.length - OB.MAX);
   return true;
 }

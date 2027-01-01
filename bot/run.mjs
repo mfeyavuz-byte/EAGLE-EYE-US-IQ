@@ -48,7 +48,7 @@ import { fmtAnalysis, fmtDailyIdeas } from "../options/format.mjs";
 import { histOf, snapshot } from "../options/ivhist.mjs";
 import { addIdeas, settle, stats, fmtStats, markBook, fmtClosed } from "../options/book.mjs";
 import { pathToFileURL } from "node:url";
-import { macroEvents, fmtMacroDay } from "./macro.mjs";
+import { macroEvents, fmtMacroDay, fmtMacroTomorrow } from "./macro.mjs";
 import { IDEA_FILES, fmtIdeaReport } from "./ideabook.mjs";
 import { rankEdge, fmtSectors, weakQuality, SECTOR_ETF } from "./edge.mjs";
 import { newsSentiment, newsTag, headlineScore } from "./news.mjs";
@@ -1083,7 +1083,7 @@ async function morningStep(st, ctx) {
     fearGreed: async () => fmtFG(fgNow),
     fg: fgNow?.fg ?? null,
   });
-  const macro = fmtMacroDay(await macroEvents().catch(() => []), today);   // CPI / istihdam / FOMC günü uyarısı
+  const macEv = await macroEvents().catch(() => []), macro = fmtMacroDay(macEv, today), macroNext = fmtMacroTomorrow(macEv, today);   // CPI / istihdam / FOMC bugün & yarın uyarısı
   const vl = await vixLine(today).catch(() => null), rl = await radarLine(today).catch(() => null), kl = await kalshiLine().catch(() => null);   // 🗓 #86 Kalshi ℹ
   const thf = await loadFiles([THEME_FILE]).catch(() => READ_FAILED), thCfg = thf === READ_FAILED ? null : thf[THEME_FILE];
   const thRows = Object.fromEntries(await Promise.all(THEMES.map(async ([e]) => [e, (await fetchDaily(e).catch(() => [])).filter(r => nyParts(new Date(r.ts)).date < today)])));
@@ -1096,7 +1096,7 @@ async function morningStep(st, ctx) {
   const extra = [ext.length ? `${sessionOf().lab}: ${ext.join(" · ")}` : null,
     favL,
     er.length ? `💼 Bugün bilanço: ${er.map(x => x.sym + (x.time === "bmo" ? "↑" : x.time === "amc" ? "↓" : "")).join(" ")} (↑ açılış öncesi · ↓ kapanış sonrası)` : null].filter(Boolean).join("\n") || null;
-  if (await sendTG([text, extra, vl, kl, rl, th, macro, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
+  if (await sendTG([text, extra, vl, kl, rl, th, macro, macroNext, cal].filter(Boolean).join("\n\n"), { panel: "sabah", buttons: [[{ text: "⚡ SPY/QQQ durumu", data: "/etf" }, { text: "🌅 Sabah karnesi", data: "/sabah" }]] })) {
     st.morning.day = today;
     st.morning.book.push(...calls);
     st.om ||= initOptModel(today);

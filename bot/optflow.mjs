@@ -33,6 +33,7 @@ export function flowOf(sig, chains, nowSec = Date.now() / 1e3, r = 0.04) {
         continue;
       }
       if (o.bid > 0 && o.ask >= o.bid && (!best || o.vol > best.vol)) best = { K: o.strike, exp: new Date(ch.exp * 1e3).toISOString().slice(0, 10), expSec: ch.exp, vol: o.vol || 0, oi: o.oi || 0,
+        bid: +o.bid.toFixed(2), ask: +o.ask.toFixed(2),
         mid: +((o.bid + o.ask) / 2).toFixed(2), spr: +((o.ask - o.bid) / ((o.bid + o.ask) / 2)).toFixed(3), occ: o.sym || null, prem: +((o.bid + o.ask) / 2 + 0.3 * (o.ask - o.bid)).toFixed(2) };
     }
   }

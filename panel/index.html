@@ -395,7 +395,7 @@ function render(p) {
       [...MK.istek.eksik.slice(0, 5).map(x => `⚠ #${x.id} ${esc(x.ozet)} — eksik: ${esc(x.eksik.join(", "))}`), ...MK.istek.acik.slice(0, 5).map(x => `⏳ #${x.id} ${esc(x.ozet)}`), ...(MK.istek.bekle || []).slice(0, 3).map(x => `👤 #${x.id} ${esc(x.ozet)} (senin adımın)`)].map(l => `<div class="t" style="margin:2px 0 0"><span>${l}</span></div>`).join("") : "") +
     `<div class="t" style="margin:6px 0 0"><span>Bot sürümü ${esc(MK.ver?.sha || "—")} · site ${SITE_V}</span></div></div>` +
     `<h2>🌐 3 Bot Komuta Özeti</h2><div class="card" id="cmd3">` +
-    `<div class="row" style="grid-template-columns:1fr auto"><span>🇺🇸 US IQ</span><span class="kv">${MK.paper?.equity ? "$" + Math.round(MK.paper.equity).toLocaleString("en-US") + " · " + (MK.paper.pos?.length || 0) + " poz · " : ""}${ago(p.ts)}</span></div>` +
+    `<div class="row" style="grid-template-columns:1fr auto"><span>🇺🇸 US IQ</span><span class="kv">${MK.paper?.equity ? "$" + Math.round(MK.paper.equity).toLocaleString("en-US") + " · " + (MK.paper.pos?.length || 0) + " poz · " : ""}${MK.reg ? (MK.reg.off ? "savunma" : "normal") + (MK.reg.vix ? " (VIX " + (+MK.reg.vix).toFixed(1) + ")" : "") + " · " : ""}${ago(p.ts)}</span></div>` +
     `<div class="row" style="grid-template-columns:1fr auto"><span>🇹🇷 bistIQ</span><span class="kv" id="cmd3-bist"><a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-bistIQ/bot.html" target="_blank" rel="noopener">Panel →</a></span></div>` +
     `<div class="row" style="grid-template-columns:1fr auto"><span>🪙 kriptoIQ</span><span class="kv" id="cmd3-kr"><a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/" target="_blank" rel="noopener">Panel →</a></span></div></div>`;
   const LG = MK.league, lgRow = (x, f) => `<div class="row" style="grid-template-columns:1fr auto auto"><span class="sym">${esc(x.src)}</span><span class="kv">${x.n} · kazanan %${Math.round(x.win * 100)}</span><span class="${sg(x.avg)}">${f(x.avg)}</span></div>`;
@@ -431,6 +431,8 @@ function render(p) {
       (() => { const k = MK.stopk, w = v => (v == null ? "—" : `%${Math.round(v * 100)}`); return !k || k.az ? "" : `<div class="t" style="margin:4px 0 0"><span>🎯 Stop kalitesi (${k.n} Hisse AL): çıkıştan önce ortanca en kötü ${pct(k.mae)}, en iyi ${pct(k.mfe)}${k.stop ? ` · stopla kapanan ${k.stop}: ilk 2 seansta ${w(k.erken)}, önce 1R kârda ${w(k.kar1)}${k.geriN ? `, sonra girişe dönen ${w(k.geri)}` : ""}` : ""}</span></div>`; })() +
       (() => { const u = MK.optk?.uc; return !u || u.az ? "" : `<div class="t" style="margin:4px 0 0"><span>🧪 Hacim uç testi (${u.n} işlem): ortalama ${pct(u.avg)} · en iyi 3 çıkınca ${pct(u.avg3)} · ortanca ${pct(u.med)} · %95 alt sınır ${pct(u.lo)} → ${u.ok ? "kâr birkaç işleme bağlı değil" : "kâr birkaç büyük işleme bağlı"}</span></div>`; })() +
       (() => { const g = MK.gec; if (!g) return ""; const L = Object.entries(g.k || {}).map(([k, x]) => `${k} dk sonra ${pct(x.gercek)} (karne ${pct(x.karne)}, ${x.n} işlem)`); if (g.gun) L.push(`gün kapanışından alınsaydı ${pct(g.gun.gercek)} (karne ${pct(g.gun.karne)}, ${g.gun.n} işlem)`); if (g.disi) L.push(`fikir fiyatı gün aralığının dışında: %${Math.round(g.disi.p * 100)}`); return `<div class="t" style="margin:4px 0 0"><span>⏱ Hacim, gerçek alış fiyatıyla: ${L.join(" · ")}</span></div>`; })() +
+      (() => { const l = MK.lim; if (!l?.n) return ""; return `<div class="t" style="margin:4px 0 0"><span>🎯 Pasif limit (bid-mid, gölge): ${l.dol}/${l.n} dolum (%${Math.round(l.dolumOran * 100)}) · limit ${pct(l.limitOrt)} ↔ kovalama ${pct(l.kovalaOrt)}${l.tasarrufBps != null ? ` · tasarruf ${l.tasarrufBps} bps` : ""}</span></div>`; })() +
+      (() => { const h = MK.hkr; if (!h) return ""; const S = h.spread || {}, H = h.hacim || {}, fS = (lab, x) => x ? `${lab} ${x.n} (%${Math.round(x.win * 100)}, ${pct(x.avg)})` : null, fR2 = (lab, x) => x ? `${lab} ${x.n} (%${Math.round(x.win * 100)}, ${x.avgR >= 0 ? "+" : ""}${x.avgR}R)` : null, sp = [fS("≤%5", S.dar), fS("%5-8", S.orta), fS(">%8", S.genis)].filter(Boolean), vh = [fR2("2.26-3.08×", H.standart), fR2("≥3.08×", H.guclu)].filter(Boolean); return (sp.length || vh.length) ? `<div class="t" style="margin:4px 0 0"><span>📊 Hacim kırılımı: ${[sp.length ? "spread " + sp.join(" · ") : null, vh.length ? "ani " + vh.join(" · ") : null].filter(Boolean).join(" | ")}</span></div>` : ""; })() +
       (() => { const K = MK.karar; if (!K?.length) return ""; return `<div class="t" style="margin:8px 0 2px"><span>🗓 Karar Takvimi</span></div>${K.map(k => `<div class="row"><span class="sym" style="white-space:normal">${esc(k.ad)}</span><span class="kv">${k.n}/${k.hedef}${k.ek ? ` · ${esc(k.ek)}` : ""}${k.hazir ? " ✓" : ""}</span></div><div class="t" style="margin:0 0 4px"><span>${esc(k.kural)}${k.sonuc ? `. Şu an: ${esc(k.sonuc)}` : ""}</span></div>`).join("")}`; })() +
       (() => { const e = MK.esli; if (!e?.n) return ""; const w = v => (v == null ? "—" : `%${Math.round(v * 100)}`); return `<div class="t" style="margin:4px 0 0"><span>🔬 Hisse AL canlı ↔ geçmiş (${e.n} alım, ort. ${Math.round(e.yas)} seans): ${pct(e.avg)} ↔ aynı yaşta ${pct(e.avgG)}${e.t != null ? ` · ${Math.abs(e.t) >= 2 ? "fark anlamlı" : "fark şans sınırında"}` : ""} · kapananda isabet ${w(e.win)} ↔ ${w(e.winG)}${e.kapAL.n + e.kapYok.n ? ` · kapanışta AL kalan ${e.kapAL.n}: ${pct(e.kapAL.avg)}, sönen ${e.kapYok.n}: ${pct(e.kapYok.avg)}` : ""}</span></div>`; })() +
       (() => { const C = MK.calib, row = (lab, a) => (a?.some(x => x.n) ? `<div class="t" style="margin:4px 0 0"><span>Güven kalibrasyonu (${lab}): ${a.filter(x => x.n).map(x => `${x.lo}–${x.hi > 100 ? 100 : x.hi - 1}: ${x.n} · isabet %${Math.round(x.win * 100)} · ${pct(x.avg)}`).join(" | ")}</span></div>` : ""); const bf = (C?.bf || []).filter(x => x.n >= 300), mono = bf.length >= 2 && bf.every((x, i) => !i || x.avg >= bf[i - 1].avg);
@@ -1347,7 +1349,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = e => {
   if (e.isTrusted && location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + location.search);   // yalnız kullanıcı sekmeye dokununca
   try { localStorage.setItem("tab", b.dataset.s); } catch {}
 });
-const SITE_V = "v109";
+const SITE_V = "v110";
 document.addEventListener("input", e => {
   if (!/^us-p[krgs]$/.test(e.target?.id || "")) return;
   const k = +String($("#us-pk")?.value || "").replace(",", "."), r = +String($("#us-pr")?.value || "").replace(",", "."), g = +String($("#us-pg")?.value || "").replace(",", "."), s = +String($("#us-ps")?.value || "").replace(",", "."), o = $("#us-po");
@@ -1369,13 +1371,14 @@ setTimeout(() => {
   const m = Math.floor(Date.now() / 3e5);
   fetch("https://gist.githubusercontent.com/mfeyavuz-byte/1ed22561b2f2803380f3dfb99cda53e7/raw/feybot_paper.json?t=" + m).then(r => r.ok ? r.json() : null).then(b => {
     const el = $("#cmd3-bist"); if (!el || !b) return;
-    const eq = b.equityLog?.at(-1)?.eq, pn = Object.keys(b.pos || {}).length, fn = Object.keys(b.fpos || {}).length;
-    el.innerHTML = `${eq ? Math.round(eq).toLocaleString("tr-TR") + "₺ · " : ""}${pn} hisse · ${fn} VİOP · <a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-bistIQ/bot.html" target="_blank" rel="noopener">Aç →</a>`;
+    const eqL = b.equityLog || [], eq = eqL.at(-1)?.eq, eq0 = eqL.length > 5 ? eqL[eqL.length - 6]?.eq : eqL[0]?.eq, wk = eq > 0 && eq0 > 0 ? (eq / eq0 - 1) * 100 : null, dt = eqL.at(-1)?.d || "";
+    const pn = Object.keys(b.pos || {}).length, fn = Object.keys(b.fpos || {}).length;
+    el.innerHTML = `${eq ? Math.round(eq).toLocaleString("tr-TR") + "₺" : ""}${wk != null ? ` (${wk >= 0 ? "+" : ""}${wk.toFixed(1)}% hf)` : ""} · ${pn} hisse · ${fn} VİOP${dt ? " · " + esc(dt.slice(5)) : ""} · <a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-bistIQ/bot.html" target="_blank" rel="noopener">Aç →</a>`;
   }).catch(() => {});
   fetch("https://raw.githubusercontent.com/mfeyavuz-byte/EAGLE-EYE-kripto-IQ/durum/panel.json?t=" + m).then(r => r.ok ? r.json() : null).then(k => {
     const el = $("#cmd3-kr"); if (!el || !k) return;
-    const eq = k.defter?.kasa?.egri?.at(-1)?.[1], ac = k.defter?.acik?.length || 0, rj = k.rej?.durum || "—";
-    el.innerHTML = `${eq ? "$" + Math.round(eq) + " · " : ""}${ac} açık · ${esc(rj)} · <a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/" target="_blank" rel="noopener">Aç →</a>`;
+    const eg = k.defter?.kasa?.egri || [], eq = eg.at(-1)?.[1], e0 = eg.find(x => x[0] >= Date.now() - 7 * 864e5)?.[1], wk = eq > 0 && e0 > 0 ? (eq / e0 - 1) * 100 : null, ac = k.defter?.acik?.length || 0, rj = k.rej?.durum || "—";
+    el.innerHTML = `${eq ? "$" + Math.round(eq) : ""}${wk != null ? ` (${wk >= 0 ? "+" : ""}${wk.toFixed(1)}% hf)` : ""} · ${ac} açık · ${esc(rj)}${k.t ? " · " + ago(k.t) : ""} · <a href="https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/" target="_blank" rel="noopener">Aç →</a>`;
   }).catch(() => {});
 }, 1500);
 try { localStorage.removeItem("theme"); } catch {}

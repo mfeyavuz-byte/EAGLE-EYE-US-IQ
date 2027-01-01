@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { paperCloseLimit } from "../bot/optpaper.mjs";
 import { kriptoHafta, caprazKalpAtisi, fmtHakem } from "../bot/hakem.mjs";
-import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon, haftaSonuBtcKoprusu, volHedefCarpan, uzunRollOlcum, kaymaKaydet, kaymaKarne, kiyasKomut, limitGirisOlcum } from "../bot/yeni-ozellik.mjs";
+import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon, haftaSonuBtcKoprusu, volHedefCarpan, uzunRollOlcum, kaymaKaydet, kaymaKarne, kiyasKomut, limitGirisOlcum, hacimLimitOzet, fmtLimitOzet, hacimKirilim } from "../bot/yeni-ozellik.mjs";
+import { fmtMacroTomorrow } from "../bot/macro.mjs";
 
 test("hakem 3. sütun: kriptoHafta, caprazKalpAtisi ve fmtHakem", () => {
   const t0 = Date.parse("2026-12-20T00:00:00Z"), t1 = Date.parse("2027-01-01T00:00:00Z");
@@ -83,4 +84,28 @@ test("hesapKomut, yaklasmaUyari, gunluk, brifing, aylik ve kararButonlari", () =
   const btns = kararButonlari(ks, {}); assert.equal(btns.length, 1); assert.ok(btns[0][0].data.length <= 64);
   assert.match(kararAksiyon(st, "onayla hisseal", ks, "2027-01-01"), /Onay kaydedildi/);
   assert.equal(kararButonlari(ks, st.kararDurum).length, 0);
+});
+
+test("hacimLimitOzet, hacimKirilim ve fmtMacroTomorrow", () => {
+  const bk = [
+    { src: "Hacim", res: "SÜRE", rret: 0.4, prem: 2.0, bid: 1.9, ask: 2.1, gk: { 3: 2.08 }, gl: 1.95 },
+    { src: "Hacim ⚡", res: "SÜRE", rret: -0.2, prem: 3.0, bid: 2.88, ask: 3.12, gk: { 3: 3.05 }, gl: 3.02 },
+    { src: "Hacim", res: "SÜRE", rret: 0.1, prem: 1.5, sp: 0.04, mid: 1.5, gl: 1.48 },
+    { src: "Hacim", res: "SÜRE", rret: -0.1, prem: 1.5, sp: 0.07, mid: 1.5, gl: 1.55 },
+  ];
+  const lim = hacimLimitOzet(bk);
+  assert.equal(lim.n, 4); assert.ok(lim.dol >= 2);
+  assert.match(fmtLimitOzet(lim), /Pasif limit.*dolum/);
+  const hk = hacimKirilim(bk, [
+    { res: "HEDEF", r: 2.0, volX: 3.5 },
+    { res: "STOP", r: -1.0, volX: 2.5 },
+  ]);
+  assert.equal(hk.spread.dar.n, 1);
+  assert.equal(hk.spread.orta.n, 1);
+  assert.equal(hk.hacim.guclu.n, 1);
+  assert.equal(hk.hacim.standart.n, 1);
+  // Cuma (2027-01-01) → sonraki iş günü Pazartesi (2027-01-04)
+  const ev = [{ ts: Date.parse("2027-01-04T15:00:00Z"), title: "ISM Manufacturing" }];
+  assert.match(fmtMacroTomorrow(ev, "2027-01-01"), /Yarın kritik veri \(04\.01\).*ISM Manufacturing/);
+  assert.equal(fmtMacroTomorrow(ev, "2027-01-05"), null);
 });

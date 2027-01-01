@@ -240,3 +240,47 @@ export function limitGirisOlcum(kayitlar, { pay = 0.5, maksSpread = 0.15 } = {})
     tasarrufBps: dol ? +(tasarrufBps / dol).toFixed(1) : null
   };
 }
+
+// 16) Hacim opsiyonları için canlı pasif limit (bid-mid) özeti (yalnız ALIM, gölge)
+export function hacimLimitOzet(book) {
+  const rows = (book || [])
+    .filter(o => /^Hacim/.test(o?.src) && !o.shadow && o.res && Number.isFinite(o.rret) && o.prem > 0)
+    .map(o => {
+      const bid = o.bid > 0 ? o.bid : (o.mid > 0 && o.sp > 0 ? +(o.mid * (1 - o.sp / 2)).toFixed(4) : null);
+      const ask = o.ask > 0 ? o.ask : (o.mid > 0 && o.sp > 0 ? +(o.mid * (1 + o.sp / 2)).toFixed(4) : null);
+      return { bid, ask, kovalaPx: o.gk?.[3] > 0 ? o.gk[3] : o.prem, cikis: o.prem * (1 + o.rret), sonraLow: o.gl > 0 ? o.gl : (o.gd?.l > 0 ? o.gd.l : null) };
+    });
+  return limitGirisOlcum(rows);
+}
+export const fmtLimitOzet = r => {
+  if (!r?.n) return "";
+  const p = v => v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.round(Math.abs(v) * 100)}`;
+  return `🎯 Pasif limit (bid-mid, gölge): ${r.dol}/${r.n} dolum (%${Math.round(r.dolumOran * 100)}) · limit ${p(r.limitOrt)} ↔ kovalama ${p(r.kovalaOrt)}${r.tasarrufBps != null ? ` · tasarruf ${r.tasarrufBps} bps` : ""}`;
+};
+
+// 17) Hacim opsiyonlarında spread ve güçlü hacim (volX) kırılımı (yalnız ölçüm)
+export function hacimKirilim(book, fastIdeas = []) {
+  const H = (book || []).filter(o => /^Hacim/.test(o?.src) && !o.shadow && o.res && Number.isFinite(o.rret));
+  const oz = (arr, field) => arr.length ? {
+    n: arr.length,
+    win: +(arr.filter(x => x[field] > 0).length / arr.length).toFixed(2),
+    avg: +(arr.reduce((s, x) => s + x[field], 0) / arr.length).toFixed(4)
+  } : null;
+  const spread = {
+    dar: oz(H.filter(o => o.sp != null && o.sp <= 0.05), "rret"),
+    orta: oz(H.filter(o => o.sp != null && o.sp > 0.05 && o.sp <= 0.08), "rret"),
+    genis: oz(H.filter(o => o.sp != null && o.sp > 0.08), "rret")
+  };
+  const F = (fastIdeas || []).filter(x => x?.res && Number.isFinite(x.r) && x.volX >= 2.26);
+  const ozR = arr => arr.length ? {
+    n: arr.length,
+    win: +(arr.filter(x => x.r > 0).length / arr.length).toFixed(2),
+    avgR: +(arr.reduce((s, x) => s + x.r, 0) / arr.length).toFixed(2)
+  } : null;
+  const hacim = {
+    standart: ozR(F.filter(x => x.volX < 3.08)),
+    guclu: ozR(F.filter(x => x.volX >= 3.08))
+  };
+  if (!spread.dar && !spread.orta && !spread.genis && !hacim.standart && !hacim.guclu) return null;
+  return { spread, hacim };
+}
