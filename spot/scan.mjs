@@ -87,7 +87,7 @@ export function loadUniverse() {
 
 export async function analyze(sym, { live = null, spyRet60 = 0, daily: pre = null } = {}) {
   const daily = applyLive(pre && pre.length >= 60 ? pre : await fetchDaily(sym), live);
-  dailyCache.set(sym, daily);
+  if (!pre) dailyCache.set(sym, daily);
   if (daily.length < 60) return null;
   const ed = enrichData(daily);
   const last = ed[ed.length - 1];

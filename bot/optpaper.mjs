@@ -60,9 +60,15 @@ export async function paperFill(id) {
   const o = await call("GET", `/v2/orders/${encodeURIComponent(id)}`).catch(() => null);
   return o?.filled_avg_price ? +o.filled_avg_price : null;
 }
+export const sellLimitOf = (bid, ask, coarse = false) => {
+  if (!(bid > 0)) return null;
+  const mid = ask > bid ? (bid + ask) / 2 : bid, px = Math.max(bid, mid - (ask > bid ? (ask - bid) * 0.25 : 0)), t = tickOf(px, coarse);
+  return +Math.max(t, Math.floor(px / t + 1e-9) * t).toFixed(2);
+};
 // Pozisyonu tamamen kapat (satış). Pozisyon yoksa null.
-export async function paperClose(occ) {
+export async function paperClose(occ, { bid = null, ask = null } = {}) {
   if (!optPaperEnabled() || !occ) return null;
+  if (bid > 0 && ask > bid) console.log(`[Opsiyon paper] SAT çıkış bandı ${occ}: bid $${bid} · ask $${ask} · hedef limit $${sellLimitOf(bid, ask)}`);
   const o = await call("DELETE", `/v2/positions/${encodeURIComponent(occ)}`);
   if (o?.id) console.log(`[Opsiyon paper] SAT ${occ}`);
   return o;
@@ -94,7 +100,10 @@ export const VADE_DK = 90;
 export const occVade = occ => { const m = String(occ).match(/^[A-Z.]{1,6}(\d{2})(\d{2})(\d{2})[CP]\d{8}$/); return m ? `20${m[1]}-${m[2]}-${m[3]}` : null; };
 export async function vadeSat(pos, today, dkKala, { close = paperClose } = {}) {
   if (!(dkKala > 0 && dkKala <= VADE_DK)) return [];
-  const out = []; for (const p of pos || []) if (p.asset_class === "us_option" && +p.qty > 0 && +(p.qty_available ?? p.qty) > 0 && occVade(p.symbol) === today) { const r = await close(p.symbol).catch(() => null); if (r?.id) out.push(p.symbol); }
+  const out = []; for (const p of pos || []) if (p.asset_class === "us_option" && +p.qty > 0 && +(p.qty_available ?? p.qty) > 0 && occVade(p.symbol) === today) {
+    const r = await close(p.symbol).catch(e => { console.error(`[Vade sat] ${p.symbol} hata: ${e?.message || e}`); return null; });
+    if (r?.id) out.push(p.symbol); else console.error(`[Vade sat] ${p.symbol} geçmedi (değer $${p.market_value ?? "?"}, ${paperState.lastErr || "yanıt yok"})`);
+  }
   return out;
 }
 

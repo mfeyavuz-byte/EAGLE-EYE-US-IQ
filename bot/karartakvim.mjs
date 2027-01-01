@@ -26,4 +26,5 @@ export function kararlar(st) {
   ];
 }
 export const fmtKarar = k => [`🗓 KARAR ZAMANI: ${k.ad}`, `${k.n} işlem doldu (hedef ${k.hedef}).`, `Baştan yazılan kural: ${k.kural}.`, k.sonuc && `Sonuç: ${k.sonuc}`, "Karar senin; bot kendiliğinden değiştirmez."].filter(Boolean).join("\n");
+export const kararOzet = st => ["🗓 KARAR TAKVİMİ", ...kararlar(st).map(k => `${k.hazir ? "🔔" : "⏳"} ${k.ad}: ${k.n}/${k.hedef}${k.ek ? ` (${k.ek})` : ""}${k.sonuc ? " · " + k.sonuc : ""}`)].join("\n");
 export async function kararStep(st, today, send) { const S = (st.kararS ||= {}); let n = 0; for (const k of kararlar(st)) if (k.hazir && !S[k.id] && await send(fmtKarar(k))) { S[k.id] = today; n++; } return n; }

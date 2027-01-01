@@ -7,6 +7,24 @@ import { loadEst, saveEst, paperState } from "../bot/paper.mjs";
 import { eslestir, islemKanit, islemMetni, islemOzet } from "../bot/eslesme.mjs";
 import { huniOzet, huniMetni, girisAni } from "../bot/olcum-huni.mjs";
 import { maxYasKurali, CANLI_YAS_DK } from "../bot/ai-koruma.mjs";
+import { sellLimitOf } from "../bot/optpaper.mjs";
+import { kararOzet } from "../bot/karartakvim.mjs";
+import { analyze, dailyCache } from "../spot/scan.mjs";
+
+test("analyze pre-sliced daily ile canlı dailyCache'i ezmez (stopk bug koruması)", async () => {
+  const full = Array.from({ length: 80 }, (_, i) => ({ ts: Date.UTC(2026, 8, 1 + i), open: 100 + i * 0.2, high: 102 + i * 0.2, low: 99 + i * 0.2, close: 101 + i * 0.2, volume: 1e6 }));
+  dailyCache.set("TESTSYM", full);
+  await analyze("TESTSYM", { daily: full.slice(0, 65) });
+  assert.equal(dailyCache.get("TESTSYM").length, 80);
+  dailyCache.delete("TESTSYM");
+});
+
+test("sellLimitOf ve kararOzet", () => {
+  assert.equal(sellLimitOf(1.0, 1.2), 1.05);
+  assert.equal(sellLimitOf(0.5, 0.5), 0.5);
+  assert.equal(sellLimitOf(0, 1), null);
+  assert.match(kararOzet({ optKarne: [], esli: { n: 25, avg: -0.03, avgG: 0.01, t: -2.5 } }), /KARAR TAKVİMİ/);
+});
 
 test("eslesme: değişen işlem 0 ise geçersiz, fark varsa p/dönem döner", () => {
   const b = islemOzet([{ sym: "AAPL", open: "2026-01-02", close: "2026-01-10", pnl: 100, notional: 1000 }]);
