@@ -65,9 +65,35 @@ export const sellLimitOf = (bid, ask, coarse = false) => {
   const mid = ask > bid ? (bid + ask) / 2 : bid, px = Math.max(bid, mid - (ask > bid ? (ask - bid) * 0.25 : 0)), t = tickOf(px, coarse);
   return +Math.max(t, Math.floor(px / t + 1e-9) * t).toFixed(2);
 };
-// Pozisyonu tamamen kapat (satış). Pozisyon yoksa null.
-export async function paperClose(occ, { bid = null, ask = null } = {}) {
+// 2 aşamalı limit çıkış: önce sellLimitOf ile limit satış dener, waitMs sonunda dolmazsa iptal edip piyasa kapanışına düşer.
+export async function paperCloseLimit(occ, qty, { bid, ask, waitMs = 120000, api = call, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  if (!occ || !(qty > 0)) return null;
+  const lim = sellLimitOf(bid, ask);
+  if (lim > 0) {
+    const body = l => ({ symbol: occ, qty: String(qty), side: "sell", type: "limit", limit_price: String(l), time_in_force: "day" });
+    let o = await api("POST", "/v2/orders", body(lim));
+    if (!o?.id && /^422/.test(paperState.lastErr || "")) {
+      const limC = sellLimitOf(bid, ask, true);
+      if (limC > 0 && limC !== lim) { paperState.lastErr = null; o = await api("POST", "/v2/orders", body(limC)); }
+    }
+    if (o?.id) {
+      if (waitMs > 0) await sleep(waitMs);
+      const st = await api("GET", `/v2/orders/${encodeURIComponent(o.id)}`).catch(() => null);
+      if (st?.status === "filled") return { id: o.id, limit: true, px: +st.filled_avg_price || lim };
+      await api("DELETE", `/v2/orders/${encodeURIComponent(o.id)}`).catch(() => null);
+    }
+  }
+  const m = await api("DELETE", `/v2/positions/${encodeURIComponent(occ)}`);
+  return m?.id ? { id: m.id, limit: false } : m;
+}
+// Pozisyonu tamamen kapat (satış). limitFirst + bid + qty verilirse önce 2 aşamalı limit satış dener; yoksa doğrudan piyasa.
+export async function paperClose(occ, { bid = null, ask = null, qty = null, waitMs = 120000, limitFirst = false } = {}) {
   if (!optPaperEnabled() || !occ) return null;
+  if (limitFirst && bid > 0 && qty > 0) {
+    const r = await paperCloseLimit(occ, qty, { bid, ask, waitMs });
+    if (r?.id) console.log(`[Opsiyon paper] SAT ${occ} (${r.limit ? `limit $${r.px}` : "piyasa yedek"})`);
+    return r;
+  }
   if (bid > 0 && ask > bid) console.log(`[Opsiyon paper] SAT çıkış bandı ${occ}: bid $${bid} · ask $${ask} · hedef limit $${sellLimitOf(bid, ask)}`);
   const o = await call("DELETE", `/v2/positions/${encodeURIComponent(occ)}`);
   if (o?.id) console.log(`[Opsiyon paper] SAT ${occ}`);

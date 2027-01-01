@@ -31,7 +31,8 @@ import { kanitRows, fmtKanit, kanitTag, rebOk, measTag, KANIT } from "./kanit.mj
 import { chartUrl, chartsEnabled } from "./chart.mjs";
 import { aiComments, aiItem, AI_MODEL, aiEnabled, aiState, CANLI_YAS_DK } from "./ai.mjs";
 import { GUVENLI, ESLESTI, maxYasKurali } from "./ai-koruma.mjs";   // 🛡 #96 kanıta dayalı AI koruması
-import { kararOzet } from "./karartakvim.mjs";
+import { kararOzet, kararlar } from "./karartakvim.mjs";
+import { hesapKomut, gunlukEkle, gunlukKarne, sabahBrifing, kararButonlari, kararAksiyon } from "./yeni-ozellik.mjs";
 // AI yorumu için veri yaşı sınırı yalnız seans içinde tanımlı (dataHealth kuralı); dışında null → yorum gösterilmez
 const aiVeri = (st, ts) => ({ ts, maxYasMs: maxYasKurali({ seansAcik: isRegularHours(), sonKapanisMs: sonKapanis() }), bayat: st?.data?.problem || null });
 const aiGuvenli = () => `🧠 ${GUVENLI}${aiState.lastErr ? ` Neden: ${aiState.lastErr}` : ""}`;
@@ -729,7 +730,10 @@ export async function userCommand(st, cmd, args) {
   if (cmd === "/endeks") { await sendTG(fmtIxSig(readMarket())); return true; }   // 🦾 endeks / metal bot sinyali + karne (site ile aynı)
   if (cmd === "/egitim" || cmd === "/video") { const M = readMarket(); await sendTG(fmtVkKarne(M.vk, new Set(M.vk?.live || []), M)); return true; }
   if (cmd === "/kural") { const r = ruleCmd(st, args.join(" "), readMarket()); await sendTG(r.msg); return true; }   // 🔔 canlı kural aç/kapat (karar kullanıcıda)
-  if (cmd === "/karar") { await sendTG(kararOzet(st)); return true; }
+  if (cmd === "/karar") { const list = kararlar(st), act = kararAksiyon(st, args.join(" "), list, nyDate()); if (act) { await sendTG(act); return true; } const btns = kararButonlari(list, st.kararDurum); await sendTG(kararOzet(st), btns.length ? { buttons: btns } : {}); return true; }
+  if (cmd === "/hesap") { const eq = readMarket().paper?.equity || 100000; await sendTG(hesapKomut(args.join(" "), eq)); return true; }
+  if (cmd === "/gunluk") { const sub = args[0]?.toLowerCase(); await sendTG(sub === "ekle" ? gunlukEkle(st, args.slice(1).join(" "), nyDate()) : gunlukKarne(st)); return true; }
+  if (cmd === "/brifing") { const M = readMarket(), r = M.reg?.off ? "savunma / dağıtım" : "normal", rk = M.paper?.risk ? `ES %${(M.paper.risk.es * 100).toFixed(1)}` : "—"; await sendTG(sabahBrifing({ rejim: r, acikRisk: rk, makro: [], kararlar: kararlar(st), ulke: "ABD" })); return true; }
   if (cmd === "/sifir") { const M = readMarket(); await sendTG(fmtZsKarne(M.zs?.split, zsLiveOf(M), M.zs?.fsplit)); return true; }
   if (cmd === "/haftaozet") { const pOf = s => dailyCache.get(s)?.at(-1)?.close ?? null, tr = tradeSummary(st.tradeBook || [], pOf); tr.week = (st.tradeBook || []).filter(t => t.res && t.res !== "YOK" && t.ret != null && t.end > shiftDays(nyDate(), -7)).map(t => ({ ret: t.ret }));
     await sendTG(fmtWeekly({ aim: st.aim, perf: null, trades: tr, optk: optStats(st.optKarne || []), paper: null, paperWk: null, today: nyDate() })); return true; }

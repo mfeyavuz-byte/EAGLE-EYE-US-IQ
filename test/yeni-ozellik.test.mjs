@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { paperCloseLimit } from "../bot/optpaper.mjs";
+import { portKorelasyon, rsZirve52, ucuzVegaAday, hesapKomut, yaklasmaUyari, gunlukEkle, gunlukKarne, aylikBirlesikOzet, sabahBrifing, kararButonlari, kararAksiyon } from "../bot/yeni-ozellik.mjs";
+
+test("paperCloseLimit: limit dolarsa piyasa satışı atmaz; dolmazsa iptal + piyasa", async () => {
+  const calls1 = [];
+  const r1 = await paperCloseLimit("NVDA270115C00150000", 2, {
+    bid: 2.0, ask: 2.4, waitMs: 0,
+    api: async (m, p) => { calls1.push(`${m} ${p}`); return m === "POST" ? { id: "o1" } : { id: "o1", status: "filled", filled_avg_price: "2.15" }; }
+  });
+  assert.equal(r1.limit, true); assert.equal(r1.px, 2.15); assert.equal(calls1.length, 2);
+
+  const calls2 = [];
+  const r2 = await paperCloseLimit("NVDA270115C00150000", 2, {
+    bid: 2.0, ask: 2.4, waitMs: 0,
+    api: async (m, p) => {
+      calls2.push(`${m} ${p}`);
+      if (m === "POST") return { id: "o2" };
+      if (m === "GET") return { id: "o2", status: "new" };
+      return { id: "mkt1" };
+    }
+  });
+  assert.equal(r2.limit, false); assert.equal(r2.id, "mkt1");
+  assert.ok(calls2.some(c => c.startsWith("DELETE /v2/orders/o2")) && calls2.some(c => c.startsWith("DELETE /v2/positions/")));
+});
+
+test("portKorelasyon, rsZirve52, ucuzVegaAday", () => {
+  const mk = fn => Array.from({ length: 80 }, (_, i) => ({ close: fn(i), high: fn(i) * 1.01 }));
+  const s1 = mk(i => 100 + i * 0.5 + Math.sin(i) * 2), s2 = mk(i => 50 + i * 0.25 + Math.sin(i) * 1);
+  const k = portKorelasyon(s1, { A: s2 });
+  assert.ok(k.uyari && k.carpan === 0.5 && k.ort > 0.75);
+
+  const spy = Array.from({ length: 70 }, (_, i) => ({ close: 100 - i * 0.3, high: 101 - i * 0.3 }));
+  const stk = Array.from({ length: 70 }, (_, i) => ({ close: i === 10 ? 120 : 100 + i * 0.1, high: i === 10 ? 122 : 100 + i * 0.1 }));
+  const rs = rsZirve52(stk, spy);
+  assert.equal(rs.kirilim, true); assert.ok(rs.fiyatZirveUzak < 0);
+
+  const v = ucuzVegaAday([{ type: "C", dte: 75, bid: 4.0, ask: 4.2, delta: 0.5 }, { type: "C", dte: 20, bid: 1, ask: 1.1, delta: 0.5 }], { ivRank: 15, ttmOn: true, spot: 100 });
+  assert.equal(v.length, 1);
+});
+
+test("hesapKomut, yaklasmaUyari, gunluk, brifing, aylik ve kararButonlari", () => {
+  assert.match(hesapKomut("NVDA 140 132 1", 100000), /125 adet/);
+  assert.match(hesapKomut("NVDA 130 140", 100000), /stop < giriş/);
+  assert.equal(yaklasmaUyari([{ sym: "AAPL", tip: "tetik", seviye: 200 }], () => 198.5).length, 1);
+  const st = {};
+  assert.match(gunlukEkle(st, "NVDA +5.2 plan", "2027-01-01"), /Kaydedildi/);
+  assert.match(gunlukEkle(st, "TSLA -3.0 fomo", "2027-01-01"), /Kaydedildi/);
+  assert.match(gunlukKarne(st), /#plan: 1 işlem.*#fomo: 1 işlem/s);
+  assert.match(aylikBirlesikOzet({ ay: "2026-12", abd: { pnl: -500, es: 0.01, xg: -0.1 }, bist: { islem: 500, faiz: 80000 } }), /AYLIK BİRLEŞİK ÖZET/);
+  const ks = [{ id: "hisseal", ad: "Hisse AL paper", hazir: true }];
+  assert.match(sabahBrifing({ rejim: "normal", kararlar: ks }), /Hazır karar \(1\)/);
+  const btns = kararButonlari(ks, {}); assert.equal(btns.length, 1); assert.ok(btns[0][0].data.length <= 64);
+  assert.match(kararAksiyon(st, "onayla hisseal", ks, "2027-01-01"), /Onay kaydedildi/);
+  assert.equal(kararButonlari(ks, st.kararDurum).length, 0);
+});
